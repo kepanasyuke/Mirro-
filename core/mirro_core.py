@@ -2255,9 +2255,17 @@ def _sse_event(data):
     return line.encode("utf-8")
 
 
+_HEALTH_ALGO_TTL = 10.0
+_HEALTH_ALGO_CACHE = {"ts": 0.0, "data": None}
+
+
 def _health_algorithm_status():
     """Секция algorithms для /health. Не падает, если индекс/граф не прогрет.
-    Один return: dict."""
+    Метрики графа тяжело считать на каждый запрос, поэтому кэшируем их
+    на _HEALTH_ALGO_TTL секунд. Один return: dict."""
+    now = time.time()
+    if now - _HEALTH_ALGO_CACHE["ts"] < _HEALTH_ALGO_TTL:
+        return _HEALTH_ALGO_CACHE["data"] or {}
     status = {}
     try:
         status = _grab_algo().status()
@@ -2269,6 +2277,8 @@ def _health_algorithm_status():
         _health_attach_graph_metrics(status)
     except Exception:
         status = status if isinstance(status, dict) else {}
+    _HEALTH_ALGO_CACHE["ts"] = now
+    _HEALTH_ALGO_CACHE["data"] = status
     return status
 
 
