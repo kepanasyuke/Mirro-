@@ -827,7 +827,7 @@ document.querySelectorAll('.nav-item').forEach(b => {
 async function updateStatus() {
   const pill = document.getElementById('pill');
   try {
-    const d = await apiFetch('/health', {signal: AbortSignal.timeout(4000)});
+    const d = await apiFetch('/health', {signal: AbortSignal.timeout(10000)});
     const n = Number(d.total_examples) || 0;
     pill.className = 'status-pill on';
     pill.querySelector('span').textContent = 'онлайн · ' + (n / 1000).toFixed(0) + 'k';
