@@ -2255,7 +2255,7 @@ def _sse_event(data):
     return line.encode("utf-8")
 
 
-_HEALTH_ALGO_TTL = 10.0
+_HEALTH_ALGO_TTL = 30.0
 _HEALTH_ALGO_CACHE = {"ts": 0.0, "data": None}
 
 
