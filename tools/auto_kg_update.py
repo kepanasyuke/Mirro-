@@ -185,9 +185,18 @@ def main():
     have = table_keys()
     sys.path.insert(0, REPO)
     from algos.module_knowledge import _stem_ru
-    todo = [p for p in pool
-            if (p.get("a"), p.get("b")) not in rejected
-            and frozenset((_stem_ru(p["a"]), _stem_ru(p["b"]))) not in have]
+
+    def pick(items):
+        return [p for p in items
+                if (p.get("a"), p.get("b")) not in rejected
+                and frozenset((_stem_ru(p["a"]), _stem_ru(p["b"]))) not in have]
+
+    todo = pick(pool)
+    if not todo:
+        log("пул пуст — генерирую кандидатов")
+        run([PY, os.path.join(REPO, "tools", "pair_generator.py"), "--limit", "20"], timeout=300)
+        pool = load_json(POOL, [])
+        todo = pick(pool)
     if not todo:
         log("пул пуст — нечего добавлять")
         return 0
