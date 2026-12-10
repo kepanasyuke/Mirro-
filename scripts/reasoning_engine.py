@@ -59,6 +59,14 @@ def _content_words(text):
     return {_stem(w) for w in _tokenize(text) if w not in STOPWORDS}
 
 
+def _raw_words(text):
+    """Нормализованные слова без стоп-слов (сырые токены) — для проверки точной
+    словоформы. Стем совпадёт у разных слов («кабан»/«кабачок», «стол»/
+    «столица»), поэтому буквальное слово — отдельный, более сильный сигнал.
+    Один return: set."""
+    return {w for w in _tokenize(text) if w not in STOPWORDS and len(w) >= 3}
+
+
 def score_candidate(query, inst, out, cluster, tfidf_score, preferred=None):
     s = tfidf_score * 2.5
     reasons = []
@@ -85,6 +93,14 @@ def score_candidate(query, inst, out, cluster, tfidf_score, preferred=None):
         jac = overlap / max(len(q_content | ref), 1)
         s += overlap * 1.5
         reasons.append(f"тема:{overlap}")
+        # ТОЧНАЯ СЛОВОФОРМА ВАЖНЕЕ СТЕМА: если слово вопроса встретилось в
+        # кандидате буквально — это явно то понятие; стем-совпадение («кабан»↔
+        # «кабачок», «комар»↔«команда», «плов»↔«пловец») такую гарантию не даёт.
+        q_raw = _raw_words(query)
+        raw_hit = len(q_raw & _raw_words((inst or "") + " " + (out or "")))
+        if raw_hit:
+            s += raw_hit * 1.0
+            reasons.append(f"слово:{raw_hit}")
         if overlap == 0:
             # Ни одного смыслового слова вопроса в (вопрос+ответ) — это мимо темы.
             # Обнуляем вклад TF-IDF (он и выдал мусор) и сильно штрафуем,

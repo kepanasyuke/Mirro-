@@ -888,6 +888,28 @@ def try_web(query):
         ans = None
     return ans
 
+def _same_root(a, b):
+    """Считает ли словоформы a и b одним словом: точное равенство или равенство
+    стемов _stem_ru, плюс узкий случай «дружбы»/«дружба» (общий префикс 5 букв,
+    разница длин ≤1). Раньше сравнение шло по первым 3 буквам, из-за чего
+    «кабан/кабачок», «комар/команда», «плов/пловец», «стол/столица»,
+    «берет/берег» считались одним словом. Один return: bool."""
+    a, b = (a or "").lower(), (b or "").lower()
+    if not a or not b or len(a) < 3 or len(b) < 3:
+        return False
+    if a == b:
+        return True
+    try:
+        from algos.module_knowledge import _stem_ru
+        if _stem_ru(a) == _stem_ru(b):
+            return True
+    except Exception:
+        pass
+    # «дружб»/«дружба»: стемы разошлись на родовое окончание; 5-буквенный
+    # префикс у «кабан»/«кабачок» и «комар»/«команда» уже различается
+    return len(a) >= 5 and len(b) >= 5 and a[:5] == b[:5] and abs(len(a) - len(b)) <= 1
+
+
 def _mentions_query(query, text):
     """Есть ли в ответе слова вопроса. Один return: bool."""
     words = [word for word in _tokenize_for_search(query) if len(word) >= 4]
@@ -928,12 +950,6 @@ _COMPARE_STOP_ROOTS = {"отли", "похо", "сход", "обще", "чем",
                        "срав", "общ", "похо"}
 _COMPARE_MARKERS = ("отлича", "в отличие", "разница", "различ", "тогда как",
                     "по сравнению", "оба", "общее", "общего", "как и", "так и")
-
-
-def _word_roots(text):
-    """Основы слов (первые 4 буквы) — чтобы сравнивать словоформы.
-    Один return: set."""
-    return {word[:4] for word in _re.findall(r"[а-яёa-z]{3,}", (text or "").lower())}
 
 
 def _asks_compare(query):
@@ -1038,31 +1054,35 @@ def answer_looks_bad(query, answer):
                     stop = {"что", "такое", "кто", "такой", "такая", "значит", "расскажи", "про", "это", "как", "для", "или",
                             "общего", "похож", "похожи", "похожа", "подобны", "подобна", "сходства", "сходство", "отличаются", "отлича", "чем"}
                     key = q_words - stop
-                    # сверяем по основам, а не по словоформам: «дружбы» в вопросе
-                    # и «дружба» в ответе — одно и то же слово
-                    # сравниваем по трём первым буквам: «санки» и «сани» —
-                    # одна тема, а «колесо» и «лес» по-прежнему разные слова.
-                    # Латиницу приводим к кириллице: «ИИТ» и «IIT» — одно слово.
-                    a_roots = {w[:3] for w in a_words}
+                    # сверяем слова целиком/по стему, а не по первым буквам:
+                    # «кабан» и «кабачок», «комар» и «команда», «стол» и
+                    # «столица» — разные слова, и прокси по 3-буквенному
+                    # префиксу засчитывал чужое понятие. Латиницу приводим к
+                    # кириллице: «ИИТ» и «IIT» — одно слово.
+                    _translit_words = []
                     try:
                         from algos.bilingual import transliterate as _translit
-                        a_roots |= {_translit(w)[:3] for w in a_words}
+                        _translit_words = [_translit(w) for w in a_words]
                     except Exception:
-                        a_roots = a_roots
+                        _translit_words = []
+                    a_cands = list(a_words) + _translit_words
                     # латинский термин не сверить с русским ответом надёжно:
                     # «hamming» и «Хэмминга» дают разные основы, и верный ответ
                     # бракуется. Для таких вопросов проверку пропускаем
                     latin_key = key and all(
                         not any("а" <= char <= "я" or char == "ё" for char in word)
                         for word in key)
-                    if key and not latin_key and not {w[:3] for w in key} & a_roots:
+                    matched = any(_same_root(w, a) for w in key for a in a_cands)
+                    if key and not latin_key and not matched:
                         bad = True  # ответ вообще не про это
                     # «семиотический трансформер»: два слова в вопросе, а ответ
                     # говорит только об одном, причём пропущено прилагательное-
                     # определитель. Значит, спрашивали не про то, что в базе.
                     if (not bad and is_factual and len(key) >= 2
-                            and len({w[:3] for w in key} & a_roots) == 1):
-                        _qual = [w for w in key if w[:3] not in a_roots]
+                            and sum(1 for w in key
+                                    if any(_same_root(w, a) for a in a_cands)) == 1):
+                        _qual = [w for w in key
+                                 if not any(_same_root(w, a) for a in a_cands)]
                         # «двоичный поиск» → «Бинарный поиск»: пропущенное
                         # слово — другое имя того же понятия, и ответ его
                         # называет. Это не чужой ответ.
@@ -1078,10 +1098,25 @@ def answer_looks_bad(query, answer):
                 # Сравнение: ответ обязан назвать оба понятия и сравнивать их,
                 # иначе это просто текст, где встретилось одно из слов
                 if not bad and is_compare:
-                    asked = [w for w in _re.findall(r"[а-яёa-z]{4,}", q)
-                             if w[:4] not in _COMPARE_STOP_ROOTS]
-                    roots = _word_roots(answer)
-                    if any(w[:4] not in roots for w in asked[:3]):
+                    asked = [w for w in _re.findall(r"[а-яёa-z]{4,}", q)]
+                    named = {w for w in a_words}
+                    named |= set(_re.findall(r"[а-яёa-z0-9]{3,}", answer.lower()))
+                    try:
+                        from algos.bilingual import transliterate as _translit2
+                        named |= {_translit2(w) for w in named}
+                    except Exception:
+                        pass
+                    # каждое спрошенное понятие (кроме служебных оборотов)
+                    # должно прозвучать как слово/лемма, а не по 3-4 буквам
+                    def _named(w):
+                        return any(_same_root(w, a) for a in named)
+
+                    def _compare_word(w):
+                        letters = w.lower()
+                        return not any(letters.startswith(r)
+                                       for r in _COMPARE_STOP_ROOTS)
+
+                    if any(not _named(w) for w in asked if _compare_word(w)):
                         bad = True
                     elif not any(marker in answer.lower() for marker in _COMPARE_MARKERS):
                         bad = True
