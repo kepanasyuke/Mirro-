@@ -9,8 +9,9 @@
    "запросы по этим словам не отвечают чужим понятием",
    "регресс зелёный"
   ],
-  "status": "todo",
-  "source": "analysis"
+  "status": "done",
+  "source": "analysis",
+  "done_commit": "967f147"
  },
  {
   "id": "semantic-retrieval",
