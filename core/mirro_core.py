@@ -837,8 +837,12 @@ def _semantic_rerank_results(query, results):
                 continue
             a_set = set(algo.tokenize(ans))
             cov = len(q_tokens & a_set) / max(len(q_tokens), 1) if a_set else 0.0
-            # мягкий реранк: 0.7 старый score + 0.3 покрытие темы
-            combined = sc * 0.7 + cov * 3.0
+            # мягкий реранк: 0.7 прежний скор (score + покрытие) + 0.3 косинус
+            # CBOW-эмбеддингов. Без эмбеддингов sentence_similarity даёт 0.0,
+            # поэтому итоговый порядок совпадает с прежним.
+            sim = algo.sentence_similarity(query, ans)
+            old = sc * 0.7 + cov * 3.0
+            combined = old * 0.7 + sim * 0.9
             scored.append((combined, (inst, ans, cl), sc))
         scored.sort(key=lambda x: -x[0])
         out = [(item, sc) for _c, item, sc in scored]

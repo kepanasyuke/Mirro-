@@ -730,6 +730,22 @@ class MirroAlgorithms:
             sim = sum(x * y for x, y in zip(va, vb))
         return sim
 
+    def sentence_similarity(self, text_a, text_b):
+        """Косинус усреднённых CBOW-векторов двух текстов (0..1); 0.0 без эмбеддингов."""
+        sim = 0.0
+        if self._cbow_built and self.cbow_vectors:
+            vecs = []
+            for text in (text_a, text_b):
+                words = [w for w in self.tokenize(text) if w in self.cbow_vectors]
+                if not words:
+                    return 0.0
+                dim = len(self.cbow_vectors[words[0]])
+                avg = [sum(self.cbow_vectors[w][i] for w in words) / len(words) for i in range(dim)]
+                norm = math.sqrt(sum(x * x for x in avg)) or 1.0
+                vecs.append([x / norm for x in avg])
+            sim = max(0.0, sum(x * y for x, y in zip(vecs[0], vecs[1])))
+        return sim
+
     def cosine_similarity(self, text1, text2):
         """Cosine similarity between two texts."""
         words1 = set(self.tokenize(text1))
