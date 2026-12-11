@@ -108,8 +108,18 @@ def load():
 
 
 def save(tasks):
+    """Пишет бэклог только если он реально изменился: иначе плановая
+    перезапись пачкает рабочее дерево и мешает git pull у параллельных задач.
+    Один return: None."""
+    text = json.dumps(tasks, ensure_ascii=False, indent=1)
+    try:
+        with open(BACKLOG, encoding="utf-8") as fh:
+            if fh.read().strip() == text.strip():
+                return
+    except OSError:
+        pass
     with open(BACKLOG, "w", encoding="utf-8") as fh:
-        json.dump(tasks, fh, ensure_ascii=False, indent=1)
+        fh.write(text)
 
 
 def todo_markers():
