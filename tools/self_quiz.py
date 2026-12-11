@@ -67,13 +67,51 @@ def pair_questions(limit):
     return out
 
 
+def _stems(text):
+    """Стемы слов текста; латиница дублируется кириллицей, чтобы «Python»
+    и «питон» считались одним понятием."""
+    sys.path.insert(0, REPO)
+    from algos.module_knowledge import _stem_ru
+    words = re.findall(r"[а-яёa-z]+", (text or "").lower())
+    out = {_stem_ru(w) for w in words}
+    latin = [w for w in words if re.fullmatch(r"[a-z]+", w)]
+    if latin:
+        try:
+            from algos.bilingual import transliterate
+            out |= {_stem_ru(transliterate(w)) for w in latin}
+        except Exception:
+            pass
+    return out
+
+
 def check(item, answer):
-    low = (answer or "").lower()
-    return all(word.lower() in low for word in item["expect"])
+    got = _stems(answer)
+    return all(_stems(word) & got for word in item["expect"])
+
+
+def wait_for_server(minutes):
+    """Ждёт, пока сервер Mirro поднимется (после рестарта демоном)."""
+    import socket
+    deadline = time.time() + minutes * 60
+    while time.time() < deadline:
+        try:
+            with socket.create_connection(("127.0.0.1", 3443), timeout=2):
+                return True
+        except OSError:
+            time.sleep(15)
+    return False
 
 
 def main():
     limit = LIMIT
+    if "--wait" in sys.argv:
+        try:
+            minutes = int(sys.argv[sys.argv.index("--wait") + 1])
+        except Exception:
+            minutes = 60
+        if not wait_for_server(minutes):
+            print("сервер не поднялся за %d мин" % minutes)
+            return 2
     if "--limit" in sys.argv:
         try:
             limit = int(sys.argv[sys.argv.index("--limit") + 1])

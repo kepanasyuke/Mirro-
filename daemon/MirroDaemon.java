@@ -120,6 +120,7 @@ public class MirroDaemon {
         runPython("tools/auto_kg_update.py");
         runPython("tools/dev_planner.py", "--next");
         runPython("tools/dev_executor.py");
+        runPython("tools/code_checkup.py", "--tasks", "--if-due", "20");
     }
 
     public static void main(String[] args) throws Exception {

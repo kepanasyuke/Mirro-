@@ -55,6 +55,20 @@
   "source": "analysis"
  },
  {
+  "id": "llm-executor",
+  "title": "LLM-исполнитель задач в демоне (патчи + тесты + откат)",
+  "priority": "P1",
+  "area": "infra",
+  "status": "done",
+  "source": "session",
+  "spec": "tools/dev_executor.py: берёт задачу из бэклога, просит unified diff у провайдера, проверяет пути, применяет git apply, гоняет тесты, коммитит при успехе или откатывает. Активируется после добавления ключа в core/providers_secret.json.",
+  "accept": [
+   "без ключа не меняет репозиторий",
+   "патч вне allowlist отклоняется",
+   "при падении тестов откат"
+  ]
+ },
+ {
   "id": "nlg-from-triples",
   "title": "Шаблонная генерация ответа из фактов графа",
   "priority": "P1",
@@ -92,6 +106,33 @@
   ],
   "status": "todo",
   "source": "analysis"
+ },
+ {
+  "id": "skills-registry",
+  "title": "Реестр навыков Mirro (algos/skills)",
+  "priority": "P1",
+  "area": "features",
+  "status": "done",
+  "done_commit": "946a2f2",
+  "source": "session",
+  "spec": "Подключаемые умения: SKILLS + try_skill раньше базовых стратегий; первый навык — перевод единиц.",
+  "accept": [
+   "try_skill отвечает на перевод единиц",
+   "pytest tests/test_skills.py зелёный"
+  ]
+ },
+ {
+  "id": "checkup-single-return",
+  "title": "Нарушения правила «один return» из LINTER.md",
+  "priority": "P2",
+  "area": "quality",
+  "status": "todo",
+  "source": "checkup",
+  "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nСканировано функций: 2727\nНарушений: 435",
+  "accept": [
+   "python tools/check_single_return.py завершается кодом 0",
+   "pytest tests -q зелёный"
+  ]
  },
  {
   "id": "confidence-calibration",
@@ -135,20 +176,6 @@
   "note": "выполняет фоновый агент 11-12.12"
  },
  {
-  "id": "skills-registry",
-  "title": "Реестр навыков Mirro (algos/skills)",
-  "priority": "P1",
-  "area": "features",
-  "status": "done",
-  "done_commit": "946a2f2",
-  "source": "session",
-  "spec": "Подключаемые умения: SKILLS + try_skill раньше базовых стратегий; первый навык — перевод единиц.",
-  "accept": [
-   "try_skill отвечает на перевод единиц",
-   "pytest tests/test_skills.py зелёный"
-  ]
- },
- {
   "id": "skills-calculator-date",
   "title": "Навыки: калькулятор и дата/время",
   "priority": "P2",
@@ -162,17 +189,16 @@
   ]
  },
  {
-  "id": "llm-executor",
-  "title": "LLM-исполнитель задач в демоне (патчи + тесты + откат)",
-  "priority": "P1",
-  "area": "infra",
-  "status": "done",
-  "source": "session",
-  "spec": "tools/dev_executor.py: берёт задачу из бэклога, просит unified diff у провайдера, проверяет пути, применяет git apply, гоняет тесты, коммитит при успехе или откатывает. Активируется после добавления ключа в core/providers_secret.json.",
+  "id": "checkup-duplicates",
+  "title": "Одноимённые функции в разных файлах — кандидаты на вынос",
+  "priority": "P3",
+  "area": "quality",
+  "status": "todo",
+  "source": "checkup",
+  "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nНайденные повторения функций (кандидаты на общий код):\n  try_english  (19):\n      algos\\english_kb.py\n      core\\mirro_core.py\n      reports\\2026-11-14\\03-english-kb\\work\\305-dupes.py\n      reports\\2026-11-14\\03-english-kb\\work\\306-encoding.py\n      reports\\2026-11-14\\03-english-kb\\work\\307-all.py\n      reports\\2026-11-14\\03-english-kb\\work\\allfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\archive-d0-dupfix.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_base.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_head.py\n      reports\\2026-11-14\\03-english-kb\\work\\dupfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\encfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\topicfix\\english_kb.py\n      reports\\2026-11-14\\05-core-api\\work\\mirro_core.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-0734.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-1619.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-2159.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.001.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.002.py\n      reports\\2026-11-14\\06-tests",
   "accept": [
-   "без ключа не меняет репозиторий",
-   "патч вне allowlist отклоняется",
-   "при падении тестов откат"
+   "python tools/check_duplicates.py завершается кодом 0",
+   "pytest tests -q зелёный"
   ]
  }
 ]
