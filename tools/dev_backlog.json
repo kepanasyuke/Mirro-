@@ -32,13 +32,14 @@
   "title": "Расширить словарь CBOW-эмбеддингов (50k стемов мало)",
   "priority": "P1",
   "area": "retrieval",
-  "status": "todo",
+  "status": "in_progress",
   "source": "session",
   "spec": "sentence_similarity часто возвращает 0.0 из-за разреженного словаря; расширить обучение CBOW на частые бытовые слова или добавить фолбэк на символьные n-граммы.",
   "accept": [
    "доля ненулевых sim на 20 бытовых вопросах выше 50%",
    "pytest зелёный"
-  ]
+  ],
+  "note": "выполняет фоновый агент 11-12.12"
  },
  {
   "id": "index-limits",
@@ -115,8 +116,9 @@
    "отчёт с числом дублей",
    "ничего не удалено без подтверждения"
   ],
-  "status": "todo",
-  "source": "analysis"
+  "status": "in_progress",
+  "source": "analysis",
+  "note": "выполняет фоновый агент 11-12.12"
  },
  {
   "id": "quality-eval",
@@ -128,8 +130,9 @@
    "метрика печатается",
    "падение метрики ломает тест"
   ],
-  "status": "todo",
-  "source": "analysis"
+  "status": "in_progress",
+  "source": "analysis",
+  "note": "выполняет фоновый агент 11-12.12"
  },
  {
   "id": "skills-registry",
