@@ -130,5 +130,32 @@
   ],
   "status": "todo",
   "source": "analysis"
+ },
+ {
+  "id": "skills-registry",
+  "title": "Реестр навыков Mirro (algos/skills)",
+  "priority": "P1",
+  "area": "features",
+  "status": "done",
+  "done_commit": "946a2f2",
+  "source": "session",
+  "spec": "Подключаемые умения: SKILLS + try_skill раньше базовых стратегий; первый навык — перевод единиц.",
+  "accept": [
+   "try_skill отвечает на перевод единиц",
+   "pytest tests/test_skills.py зелёный"
+  ]
+ },
+ {
+  "id": "skills-calculator-date",
+  "title": "Навыки: калькулятор и дата/время",
+  "priority": "P2",
+  "area": "features",
+  "status": "todo",
+  "source": "session",
+  "spec": "Добавить в algos/skills калькулятор выражений и вопрос про текущую дату/день недели; каждому навыку — тест.",
+  "accept": [
+   "навыки отвечают без сети",
+   "pytest зелёный"
+  ]
  }
 ]
