@@ -67,7 +67,8 @@ def _resolve_key(provider):
     return key
 
 
-def _call_provider(provider, messages, timeout=DEFAULT_TIMEOUT):
+def _call_provider(provider, messages, timeout=DEFAULT_TIMEOUT,
+                   max_tokens=MAX_TOKENS):
     """Послать запрос провайдеру (OpenAI-совместимый формат). Вернуть текст ответа."""
     cfg = PROVIDERS.get(provider)
     key = _resolve_key(provider)
@@ -76,7 +77,7 @@ def _call_provider(provider, messages, timeout=DEFAULT_TIMEOUT):
         body = {
             "model": cfg["model"],
             "messages": messages,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": max_tokens,
             "temperature": 0.6,
         }
         req = urllib.request.Request(
@@ -134,17 +135,19 @@ def _parse_completion(raw, provider):
     return text or None
 
 
-def deepseek(prompt, system=None, timeout=DEFAULT_TIMEOUT):
+def deepseek(prompt, system=None, timeout=DEFAULT_TIMEOUT,
+             max_tokens=MAX_TOKENS):
     """Ответ DeepSeek на вопрос пользователя."""
     messages = [
         {"role": "system", "content": system or SYS_PROMPT},
         {"role": "user", "content": prompt},
     ]
-    return _call_provider("deepseek", messages, timeout)
+    return _call_provider("deepseek", messages, timeout, max_tokens)
 
 
-def fallback(prompt, system=None, timeout=DEFAULT_TIMEOUT):
-    """Финальный фоллбэк: пробуем по очереди провайдеров. Один return: str|None."""
+def fallback(prompt, system=None, timeout=DEFAULT_TIMEOUT,
+             max_tokens=MAX_TOKENS):
+    """Финальный фолбэк: пробуем по очереди провайдеров. Один return: str|None."""
     result = None
     for provider in ("deepseek", "openai"):
         if _resolve_key(provider):
@@ -152,7 +155,7 @@ def fallback(prompt, system=None, timeout=DEFAULT_TIMEOUT):
                 {"role": "system", "content": system or SYS_PROMPT},
                 {"role": "user", "content": prompt},
             ]
-            out = _call_provider(provider, messages, timeout)
+            out = _call_provider(provider, messages, timeout, max_tokens)
             if out and not out.startswith("[провайдер"):
                 result = out
                 break

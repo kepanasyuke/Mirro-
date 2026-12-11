@@ -119,6 +119,7 @@ public class MirroDaemon {
         ensureServer();
         runPython("tools/auto_kg_update.py");
         runPython("tools/dev_planner.py", "--next");
+        runPython("tools/dev_executor.py");
     }
 
     public static void main(String[] args) throws Exception {
