@@ -7,10 +7,13 @@
   * молчит ли там, где понятия нет (иначе это выдумка).
 
 Запуск:
-    python tools/ru_eval.py             # сводка
-    python tools/ru_eval.py --verbose   # ещё и каждый вопрос
+    python tools/ru_eval.py                   # сводка маршрута (legacy)
+    python tools/ru_eval.py --verbose         # ещё и каждый вопрос
+    python tools/ru_eval.py --golden          # accuracy/coverage эталона
+    python tools/ru_eval.py --golden --verbose
 """
 import argparse
+import json
 import os
 import sys
 
@@ -21,6 +24,18 @@ from algos import concepts
 from algos.neuro_answer import answer
 from algos.ru_bridge import bridge
 from tests.ru_eval_set import CASES
+
+GOLDEN_PATH = os.path.join(ROOT, "tools", "golden_questions.json")
+
+# Ответы-заглушки: система не нашла знания. Один список, чтобы coverage и
+# accuracy считали пустоту одинаково.
+_STUB_MARKERS = (
+    "не нашла нормального ответа",
+    "не нашла это ни в базе",
+    "не нашла сравнения",
+    "по-русски описания нет",
+    "внутренняя ошибка",
+)
 
 
 def resolve(query):
@@ -57,8 +72,81 @@ def check(case):
             "answered": bool(text), "russian": _is_russian(text or ""), "ok": ok}
 
 
+def load_golden(path=GOLDEN_PATH):
+    """Эталонные вопросы из JSON. Один return: list[dict]."""
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def is_stub(text):
+    """Ответ пустой или заглушка «не знаю». Один return: bool."""
+    low = (text or "").strip().lower()
+    if not low:
+        return True
+    return any(marker in low for marker in _STUB_MARKERS)
+
+
+def answer_question(question):
+    """Ответ build_response на вопрос в кластере ru. Один return: dict."""
+    from core.mirro_core import build_response
+
+    result = build_response(question, "ru")
+    return result if isinstance(result, dict) else {"content": "", "strategy": "error"}
+
+
+def eval_golden(cases=None):
+    """Прогон эталонных вопросов: accuracy и coverage. Один return: dict."""
+    cases = load_golden() if cases is None else cases
+    rows = []
+    for case in cases:
+        text = (answer_question(case["q"]).get("content") or "").strip()
+        stub = is_stub(text)
+        low = text.lower()
+        keys = [key.lower() for key in case.get("expect_any", [])]
+        hit = any(key in low for key in keys) if keys else not stub
+        rows.append({"q": case["q"], "cluster": case.get("cluster", ""),
+                     "hit": hit, "stub": stub, "answered": bool(text)})
+    total = len(rows) or 1
+    accuracy = 100.0 * sum(1 for row in rows if row["hit"]) / total
+    coverage = 100.0 * sum(1 for row in rows if row["answered"] and not row["stub"]) / total
+    return {"rows": rows, "total": total,
+            "accuracy": accuracy, "coverage": coverage,
+            "hits": sum(1 for row in rows if row["hit"])}
+
+
+def golden_main(argv):
+    """Прогон golden-набора и отчёт. Один return: int."""
+    parser = argparse.ArgumentParser(description="Эталонное качество ответов")
+    parser.add_argument("--threshold", type=float, default=80.0,
+                        help="минимальная accuracy для кода 0")
+    parser.add_argument("--verbose", action="store_true")
+    args = parser.parse_args(argv)
+
+    report = eval_golden()
+    print("вопросов:   %d" % report["total"])
+    print("попаданий:  %d" % report["hits"])
+    print("accuracy:   %.1f%%" % report["accuracy"])
+    print("coverage:   %.1f%%" % report["coverage"])
+    print("порог:      %.1f%%" % args.threshold)
+
+    misses = [row for row in report["rows"] if not row["hit"]]
+    if misses:
+        print("\nпромахи:")
+        for row in misses:
+            print("  [%s] %s" % (row["cluster"], row["q"]))
+    if args.verbose:
+        print("\nвсе вопросы:")
+        for row in report["rows"]:
+            print("  %-45s %-14s %s" % (row["q"], row["cluster"],
+                                        "OK" if row["hit"] else "промах"))
+    return 0 if report["accuracy"] >= args.threshold else 1
+
+
 def main(argv):
     """Точка входа. Один return: int."""
+    if "--golden" in argv:
+        return golden_main([arg for arg in argv if arg != "--golden"])
+
     parser = argparse.ArgumentParser(description="Оценка русских вопросов")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args(argv)
