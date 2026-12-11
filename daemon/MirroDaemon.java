@@ -136,6 +136,11 @@ public class MirroDaemon {
             Files.deleteIfExists(d.stopFlag);
             Runtime.getRuntime().addShutdownHook(new Thread(() -> d.log("остановка демона")));
             d.log("старт: repo=" + d.repo + ", интервал=" + d.intervalMinutes + " мин");
+            int firstDelay = Integer.parseInt(
+                    d.cfg.getProperty("firstCycleDelaySeconds", "0"));
+            for (int i = 0; i < firstDelay && !Files.exists(d.stopFlag); i++) {
+                Thread.sleep(1000);
+            }
             while (!Files.exists(d.stopFlag)) {
                 try {
                     d.cycle();
