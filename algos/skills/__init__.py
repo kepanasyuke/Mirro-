@@ -1,0 +1,26 @@
+"""Реестр навыков Mirro: подключаемые умения, которые отвечают раньше
+поиска по базе. Новый навык — функция (query) -> str|None; достаточно
+добавить её в SKILLS.
+
+Один return у try_skill: str-ответ или None.
+"""
+from .units import try_units
+
+SKILLS = (
+    ("units", try_units),
+)
+
+
+def try_skill(query):
+    """Первый подошедший навык. Один return: str|None."""
+    text = (query or "").strip()
+    if not text:
+        return None
+    for _name, handler in SKILLS:
+        try:
+            answer = handler(text)
+        except Exception:
+            answer = None
+        if answer:
+            return answer
+    return None

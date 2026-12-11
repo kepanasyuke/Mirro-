@@ -1,0 +1,99 @@
+"""Навык: перевод единиц измерения.
+
+Понимает «5 миль в километрах», «сколько километров в 5 милях»,
+«3 кг в фунтах». Один return у try_units: str|None.
+"""
+import re
+
+_UNITS = {
+    "мм": (0.001, ("мм", "миллиметр", "миллиметра", "миллиметров", "миллиметрах")),
+    "см": (0.01, ("см", "сантиметр", "сантиметра", "сантиметров", "сантиметрах")),
+    "м": (1.0, ("м", "метр", "метра", "метров", "метрах")),
+    "км": (1000.0, ("км", "километр", "километра", "километров", "километрах")),
+    "дюйм": (0.0254, ("дюйм", "дюйма", "дюймов", "дюймах")),
+    "фут": (0.3048, ("фут", "фута", "футов", "футах")),
+    "миля": (1609.344, ("миля", "мили", "миль", "милях", "милю")),
+    "ярд": (0.9144, ("ярд", "ярда", "ярдов", "ярдах")),
+    "кг": (1.0, ("кг", "килограмм", "килограмма", "килограммов", "килограммах")),
+    "г": (0.001, ("г", "грамм", "грамма", "граммов", "граммах")),
+    "мг": (1e-6, ("мг", "миллиграмм", "миллиграмма", "миллиграммов")),
+    "т": (1000.0, ("т", "тонна", "тонны", "тонн", "тоннах")),
+    "фунт": (0.45359237, ("фунт", "фунта", "фунтов", "фунтах")),
+    "унция": (0.028349523, ("унция", "унции", "унций", "унциях")),
+}
+
+_GROUPS = ("length", "mass")
+_LENGTH = {"мм", "см", "м", "км", "дюйм", "фут", "миля", "ярд"}
+_FORM_TO_UNIT = {}
+for _name, (_factor, _forms) in _UNITS.items():
+    for _form in _forms:
+        _FORM_TO_UNIT[_form] = _name
+
+_DISPLAY = {
+    "мм": "мм", "см": "см", "м": "м", "км": "км", "дюйм": "дюйма",
+    "фут": "фута", "миля": "мили", "ярд": "ярда",
+    "кг": "кг", "г": "г", "мг": "мг", "т": "т", "фунт": "фунта",
+    "унция": "унции",
+}
+_GEN_PL = {
+    "мм": "мм", "см": "см", "м": "м", "км": "км", "дюйм": "дюймов",
+    "фут": "футов", "миля": "миль", "ярд": "ярдов",
+    "кг": "кг", "г": "г", "мг": "мг", "т": "т", "фунт": "фунтов",
+    "унция": "унций",
+}
+_SING = {"дюйм": "дюйм", "фут": "фут", "миля": "миля", "ярд": "ярд",
+         "фунт": "фунт", "унция": "унция"}
+_PAUCAL = {"дюйм": "дюйма", "фут": "фута", "миля": "мили", "ярд": "ярда",
+           "фунт": "фунта", "унция": "унции"}
+
+
+def _source_form(unit, value):
+    """Форма единицы после числа: 1 дюйм, 2 дюйма, 5 дюймов."""
+    if value != int(value):
+        return _GEN_PL[unit]
+    number = abs(int(value))
+    if 11 <= number % 100 <= 14:
+        return _GEN_PL[unit]
+    tail = number % 10
+    if tail == 1:
+        return _SING.get(unit, _GEN_PL[unit])
+    if 2 <= tail <= 4:
+        return _PAUCAL.get(unit, _GEN_PL[unit])
+    return _GEN_PL[unit]
+
+
+def _group(unit):
+    return "length" if unit in _LENGTH else "mass"
+
+
+def _tokens(text):
+    return re.findall(r"[a-zа-яё0-9]+", text.lower())
+
+
+def try_units(query):
+    """Перевод, если в вопросе есть число и две совместимые единицы."""
+    tokens = _tokens(query)
+    if not tokens:
+        return None
+    numbers = [(i, t) for i, t in enumerate(tokens) if re.fullmatch(r"\d+(?:[.,]\d+)?", t)]
+    if not numbers:
+        return None
+    found = [(i, _FORM_TO_UNIT[t], t) for i, t in enumerate(tokens)
+             if t in _FORM_TO_UNIT]
+    if len(found) < 2:
+        return None
+    num_idx, num_text = numbers[0]
+    value = float(num_text.replace(",", "."))
+    near = [item for item in found if abs(item[0] - num_idx) == 1]
+    after = [item for item in found if item[0] == num_idx + 1]
+    chosen = (after or near or [None])[0]
+    if chosen is None:
+        return None
+    _idx, source, _source_text = chosen
+    target = next((u for _i, u, _t in found if u != source), None)
+    if target is None or _group(source) != _group(target):
+        return None
+    result = value * _UNITS[source][0] / _UNITS[target][0]
+    pretty = ("%.4f" % result).rstrip("0").rstrip(".")
+    return "%s %s — это %s %s." % (num_text, _source_form(source, value),
+                                   pretty, _DISPLAY[target])

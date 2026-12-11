@@ -1298,6 +1298,15 @@ def _try_direct_handlers(prompt):
     import sys as _sys
     if str(MIRRO_HOME) not in _sys.path:
         _sys.path.insert(0, str(MIRRO_HOME))
+    # навыки (algos/skills): подключаемые умения срабатывают раньше базовых
+    # стратегий; новый навык добавляется в SKILLS без правки этого файла
+    try:
+        from algos.skills import try_skill as _try_skill
+        _skill_answer = _try_skill(prompt)
+    except Exception:
+        _skill_answer = None
+    if _skill_answer:
+        return {"content": _skill_answer, "strategy": "skill"}
     def try_knowledge_graph(q):
         ans = None
         try:

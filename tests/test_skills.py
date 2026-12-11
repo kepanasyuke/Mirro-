@@ -1,0 +1,32 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from algos.skills import try_skill
+from algos.skills.units import try_units
+
+
+def test_miles_to_km():
+    answer = try_units("сколько километров в 5 милях")
+    assert answer is not None
+    assert "8.04" in answer or "8.05" in answer
+
+
+def test_kg_to_pounds():
+    answer = try_units("3 кг в фунтах")
+    assert answer is not None
+    assert "6.6" in answer
+
+
+def test_incompatible_units_skipped():
+    assert try_units("5 км в килограммах") is None
+
+
+def test_without_units_skipped():
+    assert try_units("сколько будет 2 плюс 2") is None
+
+
+def test_registry_returns_answer():
+    assert try_skill("сколько километров в 5 милях")
+    assert try_skill("привет") is None
