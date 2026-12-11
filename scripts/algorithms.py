@@ -730,20 +730,64 @@ class MirroAlgorithms:
             sim = sum(x * y for x, y in zip(va, vb))
         return sim
 
+    def _oov_vector(self, word, dim):
+        """Вектор для слова вне CBOW-словаря: среднее векторов CBOW-стемов,
+        делящих с ним префикс (обычно морфологическая форма вроде
+        «кормят» -> «кормить»). Проверка идёт по префиксному индексу, а не
+        сканом 50k стемов. None при отсутствии совпадения. Один return: list | None."""
+        cbow = self.cbow_vectors
+        key = word[:4]
+        if len(key) < 3:
+            return None
+        if getattr(self, "_cbow_prefix", None) is None:
+            index = defaultdict(list)
+            for k in cbow:
+                index[k[:4]].append(k)
+            self._cbow_prefix = index
+        # Стем начинается не ранее 3-го символа слова: «кормят» ~ «кормить»,
+        # но «кормом» ~ «корм». Пробуем всё более короткие префиксы от 4 до 3.
+        keys = {word[:4], word[:3]} if len(word) >= 4 else {word[:3]}
+        stems = [s for kk in keys for s in self._cbow_prefix.get(kk, [])]
+        stems = [s for s in stems if s != word]
+        if not stems:
+            return None
+        vecs = [cbow[s] for s in stems[:5]]
+        avg = [sum(v[i] for v in vecs) / len(vecs) for i in range(dim)]
+        norm = math.sqrt(sum(x * x for x in avg)) or 1.0
+        return [x / norm for x in avg]
+
+    def _text_vector(self, text):
+        """Усреднённый нормированный вектор текста. OOV-слова заменяются
+        эмбеддингом ближайшего стема (n-граммы); без аппроксимации они
+        пропускаются. None, если знакомых слов нет вовсе. Один return: list | None."""
+        cbow = self.cbow_vectors
+        words = self.tokenize(text)
+        if not words:
+            return None
+        dim = len(next(iter(cbow.values())))
+        vecs = []
+        for w in words:
+            vec = cbow.get(w)
+            if vec is None:
+                vec = self._oov_vector(w, dim)
+            if vec is not None:
+                vecs.append(vec)
+        if not vecs:
+            return None
+        avg = [sum(v[i] for v in vecs) / len(vecs) for i in range(dim)]
+        norm = math.sqrt(sum(x * x for x in avg)) or 1.0
+        return [x / norm for x in avg]
+
     def sentence_similarity(self, text_a, text_b):
-        """Косинус усреднённых CBOW-векторов двух текстов (0..1); 0.0 без эмбеддингов."""
+        """Косинус усреднённых CBOW-векторов двух текстов (0..1); 0.0 без эмбеддингов.
+        Слова вне словаря аппроксимируются по символьным n-граммам, поэтому
+        sim != 0 для бытовых фраз, где стема в топ-50k нет."""
         sim = 0.0
         if self._cbow_built and self.cbow_vectors:
-            vecs = []
-            for text in (text_a, text_b):
-                words = [w for w in self.tokenize(text) if w in self.cbow_vectors]
-                if not words:
-                    return 0.0
-                dim = len(self.cbow_vectors[words[0]])
-                avg = [sum(self.cbow_vectors[w][i] for w in words) / len(words) for i in range(dim)]
-                norm = math.sqrt(sum(x * x for x in avg)) or 1.0
-                vecs.append([x / norm for x in avg])
-            sim = max(0.0, sum(x * y for x, y in zip(vecs[0], vecs[1])))
+            va = self._text_vector(text_a)
+            vb = self._text_vector(text_b)
+            if va is not None and vb is not None:
+                sim = max(0.0, sum(x * y for x, y in zip(va, vb)))
         return sim
 
     def cosine_similarity(self, text1, text2):
