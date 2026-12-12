@@ -80,8 +80,9 @@
       "ответы на why/как собраны из фактов",
       "нет заглушек при наличии фактов"
     ],
-    "status": "todo",
-    "source": "analysis"
+    "status": "done",
+    "source": "analysis",
+    "done_commit": "4fe127f"
   },
   {
     "id": "pair-generator",
@@ -218,6 +219,7 @@
       "флаг --json пишет файл"
     ],
     "status": "todo",
-    "source": "user"
+    "source": "user",
+    "last_error": "3B: --json не объявлен в argparse, правка откатана"
   }
 ]
