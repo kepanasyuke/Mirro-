@@ -91,9 +91,9 @@ def pick_task(tasks, wanted=None):
     return ready[0] if ready else None
 
 
-def context_for(task):
+def context_for(task, total=14000):
     files = CONTEXT.get(task.get("area"), CONTEXT["code"])
-    budget = max(2500, 14000 // max(len(files), 1))
+    budget = max(1500, total // max(len(files), 1))
     parts = []
     for rel in files:
         path = os.path.join(REPO, rel)
@@ -106,7 +106,7 @@ def context_for(task):
     return "\n\n".join(parts)
 
 
-def make_prompt(task):
+def make_prompt(task, total=14000):
     accept = "; ".join(task.get("accept") or []) or "тесты проходят"
     return (
         "Ты — разработчик Python-проекта Mirro (Windows, без новых зависимостей).\n"
@@ -116,7 +116,8 @@ def make_prompt(task):
         "(строки --- a/путь и +++ b/путь), без пояснений и без markdown-текста "
         "вне diff. Если задача требует невозможного — верни пустую строку.\n\n"
         "Файлы (начала файлов, ориентируйся по именам функций):\n%s"
-        % (task.get("title", ""), task.get("spec", ""), accept, context_for(task))
+        % (task.get("title", ""), task.get("spec", ""), accept,
+           context_for(task, total))
     )
 
 
@@ -234,9 +235,10 @@ def main():
 
 
 def _execute(task, tasks, dry):
-    prompt = make_prompt(task)
-    log("задача %s: запрос к провайдеру (%d симв. контекста)"
-        % (task["id"], len(prompt)))
+    small = "--small" in sys.argv
+    prompt = make_prompt(task, total=3000 if small else 14000)
+    log("задача %s: запрос к провайдеру (%d симв. контекста%s)"
+        % (task["id"], len(prompt), ", режим малой задачи" if small else ""))
     # локальная модель 1.5B на длинном контексте патчи не пишет (пустой ответ),
     # поэтому по умолчанию код правим через агентов; включается вручную
     from scripts.providers import fallback, local, local_available
@@ -244,7 +246,8 @@ def _execute(task, tasks, dry):
     local_coding = os.environ.get("MIRRO_LOCAL_CODING", "").strip() in (
         "1", "true", "yes", "on")
     if local_coding and local_available():
-        answer = local(prompt, system=system, max_tokens=4096)
+        answer = local(prompt, system=system,
+                       max_tokens=1200 if small else 4096)
     else:
         answer = fallback(prompt, system=system, timeout=120, max_tokens=4096)
     patch = extract_patch(answer)
@@ -256,6 +259,9 @@ def _execute(task, tasks, dry):
         log("патч отклонён: " + why)
         return 1
     paths = patch_paths(patch)
+    if small and len(set(paths)) > 1:
+        log("малая задача: патч трогает больше одного файла — отклонён")
+        return 1
     log("патч на файлы: " + ", ".join(paths))
     if dry:
         log("dry-run: патч валиден, применение пропущено")
