@@ -1734,7 +1734,8 @@ def _answer_explain(q):
     if "объясн" in q:
         topic = _extract_topic(q)
         if topic:
-            ans = kg.explain(topic)
+            from algos import nlg
+            ans = nlg.compose(topic, q) or kg.explain(topic)
     return ans
 
 
@@ -7084,6 +7085,9 @@ def try_why(query):
         reason, benefit = _WHY_REASONS[topic]
         ans = (f"{topic.capitalize()}: потому что {reason}. "
                f"Зачем это нужно: {benefit}.")
+    if ans is None and topic:
+        from algos import nlg
+        ans = nlg.compose(topic, "почему")
     return ans
 
 

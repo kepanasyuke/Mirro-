@@ -1315,6 +1315,15 @@ def _try_direct_handlers(prompt):
         except Exception:
             ans = None
         return ans
+    def try_graph_more(q):
+        # «а что ещё про X?» — иначе глосса повторяет то же определение
+        ans = None
+        try:
+            from algos.nlg import try_more as _f
+            ans = _f(q)
+        except Exception:
+            ans = None
+        return ans
     def try_graph_infer(q):
         ans = None
         try:
@@ -1575,6 +1584,9 @@ def _try_direct_handlers(prompt):
         # сравнение, связи, причина, подсчёт и статистика — до общего определения,
         # иначе ответ на любое упоминание темы съедает их
         ("concept_special", try_concept_special),
+        # «а что ещё про X?» — раньше общего определения, иначе глосса
+        # повторяет тот же ответ и диалог зацикливается
+        ("graph_more", try_graph_more),
         # определение раньше роутера: если русская база знает само слово, это точнее
         # ответа по английской теме через синоним («связь» → bond → «узы»)
         ("definition", try_definition),
