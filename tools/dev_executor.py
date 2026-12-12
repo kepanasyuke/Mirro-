@@ -186,6 +186,38 @@ def parse_edits(text):
             for m in EDIT_RE.finditer(text)]
 
 
+def _declared_args(text):
+    """Объявленные argparse-атрибуты файла: set имён."""
+    names = set()
+    for m in re.finditer(r"add_argument\(([^)]*)\)", text, re.S):
+        call = m.group(1)
+        for lit in re.findall(r"[--][A-Za-z0-9_-]+|[\"']-[A-Za-z0-9_-]+[\"']",
+                              call):
+            names.add(lit.strip("\"'").lstrip("-").replace("-", "_"))
+        for lit in re.findall(r"[\"']([A-Za-z0-9_]+)[\"']", call):
+            names.add(lit)
+    return names
+
+
+def _arg_guard(path, text):
+    """Правка не должна обращаться к args.X без add_argument.
+
+    3B добавила «args.json» без «--json» в argparse: тесты проходят, а
+    инструмент падает при любом запуске. Один return: (bool, причина)."""
+    if "add_argument" not in text:
+        return True, ""
+    declared = _declared_args(text)
+    used = {m.group(1) for m in
+            re.finditer(r"\bargs\.([A-Za-z_][A-Za-z0-9_]*)", text)}
+    # служебные атрибуты стандартных парсеров
+    allowed = {"help", "func", "command", "subcommand", "parser", "name"}
+    unknown = sorted(used - declared - allowed)
+    if unknown:
+        return False, ("аргументы argparse без объявления в %s: %s"
+                       % (path, ", ".join(unknown)))
+    return True, ""
+
+
 def verify_edits(edits):
     total = sum(len(e["old"]) + len(e["new"]) for e in edits)
     if total > PATCH_LIMIT:
@@ -206,6 +238,12 @@ def verify_edits(edits):
         hits = text.count(e["old"])
         if hits != 1:
             return False, "SEARCH не уникален в %s (совпадений: %d)" % (path, hits)
+        # проверяем файл после правки, а не до: ошибка обычно в новой строке
+        guarded = text.replace(e["old"], e["new"], 1)
+        if path.endswith(".py"):
+            ok_args, why = _arg_guard(path, guarded)
+            if not ok_args:
+                return False, why
     return True, ""
 
 

@@ -77,5 +77,45 @@ class TestVerifyEdits(unittest.TestCase):
         self.assertTrue(ok, why)
 
 
+class TestArgGuard(unittest.TestCase):
+    """3B добавила args.json без --json: правка не должна проходить."""
+
+    def test_detects_undeclared_arg(self):
+        src = ("p = argparse.ArgumentParser()\n"
+               "p.add_argument(\"--verbose\", action=\"store_true\")\n"
+               "if args.json:\n    pass\n")
+        ok, why = ex._arg_guard("tools/x.py", src)
+        self.assertFalse(ok)
+        self.assertIn("json", why)
+
+    def test_accepts_declared_arg(self):
+        src = ("p.add_argument(\"--json\")\n"
+               "p.add_argument(\"--out-file\", dest=\"out_file\")\n"
+               "p.add_argument(\"--verbose\", action=\"store_true\")\n"
+               "use(args.json, args.out_file, args.verbose)\n")
+        ok, why = ex._arg_guard("tools/x.py", src)
+        self.assertTrue(ok, why)
+
+    def test_ignores_files_without_argparse(self):
+        ok, why = ex._arg_guard("x.py", "args.json = 1\n")
+        self.assertTrue(ok, why)
+
+    def test_verify_edits_rejects_broken_arg(self):
+        rel = "tests/_tmp_arg_target.py"
+        fp = os.path.join(ex.REPO, rel)
+        with open(fp, "w", encoding="utf-8") as fh:
+            fh.write("parser = argparse.ArgumentParser()\n"
+                     "parser.add_argument('--verbose')\n"
+                     "done = 1\n")
+        try:
+            ok, why = ex.verify_edits([{
+                "path": rel, "old": "done = 1",
+                "new": "if args.json:\n    done = 2"}])
+            self.assertFalse(ok)
+            self.assertIn("json", why)
+        finally:
+            os.remove(fp)
+
+
 if __name__ == "__main__":
     unittest.main()
