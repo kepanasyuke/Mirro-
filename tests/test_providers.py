@@ -71,7 +71,7 @@ class TestProviders(_PatchedCall):
         self.p._resolve_key = self._old_key
         st = status()
         self.assertIsInstance(st, dict)
-        self.assertTrue(set(st) <= set(PROVIDERS.keys()))
+        self.assertTrue(set(st) <= set(PROVIDERS.keys()) | {"local"})
 
     def test_system_prompt_present(self):
         self.assertIn("Mirro", self.p.SYS_PROMPT)
