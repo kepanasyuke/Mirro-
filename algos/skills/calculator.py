@@ -50,7 +50,7 @@ def _to_expr(query):
         else:
             return ""
     expr = "".join(parts)
-    return "" if len(expr) < 2 else expr
+    return "" if len(expr) < 2 or not re.search(r"[-+*/%]", expr) else expr
 
 
 def _eval(node):
@@ -93,7 +93,8 @@ def try_calc(query):
         result = _eval(tree)
     except ZeroDivisionError:
         return "Делить на ноль нельзя."
-    except (SyntaxError, ValueError, TypeError, OverflowError, RecursionError):
+    except (SyntaxError, ValueError, TypeError, OverflowError, RecursionError,
+            MemoryError, ZeroDivisionError):
         return None
     pretty = _fmt(result)
     if pretty is None or (isinstance(result, (int, float)) and abs(result) > 10 ** 15):
