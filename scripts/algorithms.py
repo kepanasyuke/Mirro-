@@ -297,6 +297,9 @@ class MirroAlgorithms:
                 elif LITE_MODE:
                     self.doc_tf = None
                     self._apply_lite_cap()
+                if len(self.examples) < MAX_INMEMORY_EXAMPLES:
+                    print(f"  внимание: в кэше {len(self.examples)} примеров < лимита "
+                          f"{MAX_INMEMORY_EXAMPLES}; остальное ищет RAG по корпусу (data/corpus_big)")
                 print(f"  Индекс загружен из кэша за {time.time()-t0:.1f}s ({len(self.examples)} ex, {len(self.doc_freq)} terms)")
         except Exception as e:
             print(f"  Кэш индекса не загрузился: {e}")

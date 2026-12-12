@@ -90,22 +90,29 @@ class MirroRAG:
         if _is_index_payload(data, "global"):
             self.global_index = data.get("global") or {}
             self.seg_built = set(data.get("seg_built") or ())
+            # legacy-индекс без "full" собран по сэмплу первых 100k строк:
+            # часть слов не находит сегмент — пересобрать build_tier1()
+            tail = "" if data.get("full") else " (неполный сэмпл — пересобери build_tier1())"
             print(f"  [RAG] глобальный индекс загружен: {len(self.global_index)} слов, "
-                  f"{len(self.seg_built)} сегментов")
+                  f"{len(self.seg_built)} сегментов{tail}")
         else:
             print("  [RAG] глобальный индекс не найден — сначала вызови build_tier1()")
 
     def build_tier1(self):
-        """Строит глобальный индекс: слово -> сегменты. Быстро."""
+        """Строит глобальный индекс: слово -> сегменты. Читает ВСЕ строки сегментов.
+
+        Сэмпл первых 100k строк терял 42% словаря (20k слов есть в сегментных
+        pkl, но отсутствовали в global): такие запросы не находили свой сегмент.
+        Память ограничена тем, что в индекс идут только слова инструкций (set).
+        """
         t0 = time.time()
         gidx = defaultdict(set)
+        n_rows = 0
         for i, seg in enumerate(self.segments):
             self.seg_files[i] = seg
-            # читаем только инструкции первых 100k строк сэмплом (голосование)
             with open(seg, encoding="utf-8", errors="replace") as f:
-                for j, line in enumerate(f):
-                    if j > 100_000:
-                        break
+                for line in f:
+                    n_rows += 1
                     if line.strip():
                         try:
                             inst = json.loads(line).get("instruction", "")
@@ -116,9 +123,9 @@ class MirroRAG:
         self.global_index = dict(gidx)
         with open(_ensure_index_dir() / GLOBAL_INDEX_NAME, "wb") as f:
             pickle.dump({"version": INDEX_VERSION, "global": self.global_index,
-                         "seg_built": sorted(self.seg_built)}, f, protocol=4)
-        print(f"  [RAG] глобальный индекс: {len(gidx)} слов, {len(self.segments)} сегментов "
-              f"за {time.time()-t0:.0f}с")
+                         "seg_built": sorted(self.seg_built), "full": True}, f, protocol=4)
+        print(f"  [RAG] глобальный индекс: {len(gidx)} слов, {len(self.segments)} сегментов, "
+              f"{n_rows} строк за {time.time()-t0:.0f}с")
 
     def load_segment_file(self, i, path):
         """Регистрирует сегмент по номеру (для альтернативных каталогов).
