@@ -99,24 +99,42 @@ def context_for(task, total=14000):
         path = os.path.join(REPO, rel)
         try:
             with open(path, encoding="utf-8", errors="replace") as fh:
-                text = fh.read(budget)
+                text = fh.read()
         except OSError:
             continue
-        parts.append("=== %s ===\n%s" % (rel, text))
+        if len(text) <= budget:
+            shown = text
+        else:
+            # при малом бюджете хвост важнее: main()/argparse обычно внизу,
+            # а одним началом файла правку не построить
+            head = budget // 3
+            tail = budget - head
+            shown = (text[:head] + "\n... (середина опущена) ...\n" + text[-tail:])
+        parts.append("=== %s ===\n%s" % (rel, shown))
     return "\n\n".join(parts)
 
 
-def make_prompt(task, total=14000):
+DIFF_RULES = (
+    "ответь ТОЛЬКО unified diff в формате git (строки --- a/путь и +++ b/путь), "
+    "без пояснений и без markdown-текста вне diff.")
+EDIT_RULES = (
+    "ответь блоками правок строго в формате:\n"
+    "### FILE: путь\n<<<<<<< SEARCH\nстарые строки (ровно как в файле)\n"
+    "=======\nновые строки\n>>>>>>> REPLACE\n"
+    "SEARCH — уникальный кусок файла, который заменяется; пояснений вне блоков нет.")
+
+
+def make_prompt(task, total=14000, local=False):
     accept = "; ".join(task.get("accept") or []) or "тесты проходят"
+    rules = EDIT_RULES if local else DIFF_RULES
     return (
         "Ты — разработчик Python-проекта Mirro (Windows, без новых зависимостей).\n"
         "Задача: %s\nСпецификация: %s\nКритерии приёмки: %s\n\n"
         "Правила: меняй код минимально; не трогай секреты, данные, модели и "
-        "algos/knowledge_graph.py; ответь ТОЛЬКО unified diff в формате git "
-        "(строки --- a/путь и +++ b/путь), без пояснений и без markdown-текста "
-        "вне diff. Если задача требует невозможного — верни пустую строку.\n\n"
-        "Файлы (начала файлов, ориентируйся по именам функций):\n%s"
-        % (task.get("title", ""), task.get("spec", ""), accept,
+        "algos/knowledge_graph.py; %s "
+        "Если задача требует невозможного — верни пустую строку.\n\n"
+        "Файлы (фрагменты, ориентируйся по именам функций):\n%s"
+        % (task.get("title", ""), task.get("spec", ""), accept, rules,
            context_for(task, total))
     )
 
@@ -153,6 +171,51 @@ def validate(patch):
         if path in DENIED or not path.startswith(ALLOWED):
             return False, "запрещённый путь: " + path
     return True, ""
+
+
+EDIT_RE = re.compile(
+    r"###\s*FILE:\s*(\S+)\s*\n<<<<<<< SEARCH\n(.*?)\n=======\n(.*?)\n>>>>>>> REPLACE",
+    re.S)
+
+
+def parse_edits(text):
+    """Блоки SEARCH/REPLACE: локальной 3B так надёжнее, чем unified diff."""
+    if not text:
+        return []
+    return [{"path": m.group(1).strip(), "old": m.group(2), "new": m.group(3)}
+            for m in EDIT_RE.finditer(text)]
+
+
+def verify_edits(edits):
+    total = sum(len(e["old"]) + len(e["new"]) for e in edits)
+    if total > PATCH_LIMIT:
+        return False, "правки слишком большие"
+    for e in edits:
+        path = e["path"]
+        if path in DENIED or not path.startswith(ALLOWED):
+            return False, "запрещённый путь: " + path
+        if not e["old"].strip():
+            return False, "пустой SEARCH в " + path
+        if e["old"] == e["new"]:
+            return False, "правка без изменений в " + path
+        full = os.path.join(REPO, path)
+        if not os.path.isfile(full):
+            return False, "файла нет: " + path
+        with open(full, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        hits = text.count(e["old"])
+        if hits != 1:
+            return False, "SEARCH не уникален в %s (совпадений: %d)" % (path, hits)
+    return True, ""
+
+
+def apply_edits(edits):
+    for e in edits:
+        full = os.path.join(REPO, e["path"])
+        with open(full, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(full, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text.replace(e["old"], e["new"], 1))
 
 
 def acquire_lock():
@@ -236,18 +299,35 @@ def main():
 
 def _execute(task, tasks, dry):
     small = "--small" in sys.argv
-    prompt = make_prompt(task, total=3000 if small else 14000)
+    from scripts.providers import fallback, local, local_available
+    use_local = (os.environ.get("MIRRO_LOCAL_CODING", "").strip() in
+                 ("1", "true", "yes", "on")) and local_available()
+    prompt = make_prompt(task, total=3000 if small else 14000, local=use_local)
     log("задача %s: запрос к провайдеру (%d симв. контекста%s)"
         % (task["id"], len(prompt), ", режим малой задачи" if small else ""))
-    # локальная модель 1.5B на длинном контексте патчи не пишет (пустой ответ),
-    # поэтому по умолчанию код правим через агентов; включается вручную
-    from scripts.providers import fallback, local, local_available
-    system = "Ты пишешь патчи для Python-проекта. Отвечай только unified diff."
-    local_coding = os.environ.get("MIRRO_LOCAL_CODING", "").strip() in (
-        "1", "true", "yes", "on")
-    if local_coding and local_available():
-        answer = local(prompt, system=system,
-                       max_tokens=1200 if small else 4096)
+    system = ("Ты пишешь правки для Python-проекта. "
+              "Отвечай строго в заданном формате.")
+    if use_local:
+        # 3B на CPU: короткий ответ ~40 с; блокам правок нужно ~1600 токенов
+        answer = local(prompt, system=system, timeout=600,
+                       max_tokens=1600 if small else 4096)
+        edits = parse_edits(answer or "")
+        if edits:
+            paths = [e["path"] for e in edits]
+            ok, why = verify_edits(edits)
+            if not ok:
+                log("правки отклонены: " + why)
+                return 1
+            if small and len(set(paths)) > 1:
+                log("малая задача: правки трогают больше одного файла — отклонены")
+                return 1
+            log("правки на файлы: " + ", ".join(paths))
+            if dry:
+                log("dry-run: правки применимы, применение пропущено")
+                return 0
+            apply_edits(edits)
+            return finish(task, tasks, paths)
+        log("модель не вернула блоков правок — пробую unified diff")
     else:
         answer = fallback(prompt, system=system, timeout=120, max_tokens=4096)
     patch = extract_patch(answer)
@@ -263,9 +343,6 @@ def _execute(task, tasks, dry):
         log("малая задача: патч трогает больше одного файла — отклонён")
         return 1
     log("патч на файлы: " + ", ".join(paths))
-    if dry:
-        log("dry-run: патч валиден, применение пропущено")
-        return 0
     patch_file = os.path.join(os.environ.get("TEMP", "."), "mirro_dev.patch")
     with open(patch_file, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(patch)
@@ -273,10 +350,18 @@ def _execute(task, tasks, dry):
     if code != 0:
         log("git apply --check не прошёл: " + out[-300:])
         return 1
+    if dry:
+        log("dry-run: патч применяется, применение пропущено")
+        return 0
     code, out = run(["git", "apply", patch_file], timeout=60)
     if code != 0:
         log("git apply упал: " + out[-300:])
         return 1
+    return finish(task, tasks, paths)
+
+
+def finish(task, tasks, paths):
+    """Компиляция, тесты, коммит или откат — общее для патчей и правок."""
     changed_py = [p for p in paths if p.endswith(".py")]
     for path in changed_py:
         code, out = run([PY, "-m", "py_compile", path], timeout=120)
@@ -315,7 +400,8 @@ def _execute(task, tasks, dry):
     task["done_commit"] = commit
     save_backlog(tasks)
     run(["git", "add", BACKLOG], timeout=60)
-    run(["git", "commit", "-m", "chore(backlog): %s done" % task["id"]], timeout=120)
+    run(["git", "commit", "-m", "chore(backlog): %s done" % task["id"]],
+        timeout=120)
     run(["git", "push", "origin", "main"], timeout=180)
     with open(STAMP, "w", encoding="utf-8") as fh:
         fh.write(str(int(time.time())))

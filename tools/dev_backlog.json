@@ -206,5 +206,18 @@
       "python tools/check_duplicates.py завершается кодом 0",
       "pytest tests -q зелёный"
     ]
+  },
+  {
+    "id": "ru-eval-json",
+    "title": "Отчёт ru_eval в JSON",
+    "priority": "P3",
+    "area": "quality",
+    "spec": "В tools/ru_eval.py добавь флаг --json PATH: после прогона сохранять машинно-читаемый отчёт (список вопросов с полями question, ok, expected, got) в указанный файл. Без флага поведение не меняется.",
+    "accept": [
+      "тесты проходят",
+      "флаг --json пишет файл"
+    ],
+    "status": "todo",
+    "source": "user"
   }
 ]
