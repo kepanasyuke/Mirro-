@@ -185,7 +185,7 @@
     "title": "Навыки: калькулятор и дата/время",
     "priority": "P2",
     "area": "features",
-    "status": "in_progress",
+    "status": "done",
     "source": "session",
     "spec": "Добавить в algos/skills калькулятор выражений и вопрос про текущую дату/день недели; каждому навыку — тест.",
     "accept": [
