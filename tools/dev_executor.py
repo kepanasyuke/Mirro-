@@ -237,10 +237,13 @@ def _execute(task, tasks, dry):
     prompt = make_prompt(task)
     log("задача %s: запрос к провайдеру (%d симв. контекста)"
         % (task["id"], len(prompt)))
-    # локальная модель — приоритетно для патчей: длинный ответ и свой таймаут
+    # локальная модель 1.5B на длинном контексте патчи не пишет (пустой ответ),
+    # поэтому по умолчанию код правим через агентов; включается вручную
     from scripts.providers import fallback, local, local_available
     system = "Ты пишешь патчи для Python-проекта. Отвечай только unified diff."
-    if local_available():
+    local_coding = os.environ.get("MIRRO_LOCAL_CODING", "").strip() in (
+        "1", "true", "yes", "on")
+    if local_coding and local_available():
         answer = local(prompt, system=system, max_tokens=4096)
     else:
         answer = fallback(prompt, system=system, timeout=120, max_tokens=4096)
