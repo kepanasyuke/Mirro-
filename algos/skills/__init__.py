@@ -4,9 +4,13 @@
 
 Один return у try_skill: str-ответ или None.
 """
+from .calculator import try_calc
+from .datetime_skill import try_date
 from .units import try_units
 
 SKILLS = (
+    ("calc", try_calc),
+    ("date", try_date),
     ("units", try_units),
 )
 

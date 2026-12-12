@@ -30,6 +30,13 @@ SYS_PROMPT = (
 DEFAULT_TIMEOUT = 30
 MAX_TOKENS = 600
 
+# Локальная модель через OpenAI-совместимый сервер (Ollama по умолчанию).
+# Ключ не нужен: запросы идут на localhost.
+LOCAL_URL = os.environ.get("MIRRO_LOCAL_URL",
+                           "http://127.0.0.1:11434/v1/chat/completions")
+LOCAL_MODEL = os.environ.get("MIRRO_LOCAL_MODEL", "qwen2.5-coder:1.5b")
+LOCAL_TIMEOUT = int(os.environ.get("MIRRO_LOCAL_TIMEOUT", "180"))
+
 PROVIDERS = {
     "deepseek": {
         "env": "DEEPSEEK_API_KEY",
@@ -149,6 +156,13 @@ def fallback(prompt, system=None, timeout=DEFAULT_TIMEOUT,
              max_tokens=MAX_TOKENS):
     """Финальный фолбэк: пробуем по очереди провайдеров. Один return: str|None."""
     result = None
+    if local_available():
+        # локальная модель отвечает медленнее внешних: для обычных ответов
+        # держим потолок 60 с и короткий ответ, чтобы чат не висел
+        out = local(prompt, system, timeout=min(LOCAL_TIMEOUT, 60),
+                    max_tokens=min(max_tokens, 800))
+        if out and not out.startswith("["):
+            return out
     for provider in ("deepseek", "openai"):
         if _resolve_key(provider):
             messages = [
@@ -162,11 +176,50 @@ def fallback(prompt, system=None, timeout=DEFAULT_TIMEOUT,
     return result
 
 
+def local_available():
+    """Есть ли локальный OpenAI-совместимый сервер на LOCAL_URL."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(LOCAL_URL)
+    host = parts.hostname or "127.0.0.1"
+    port = parts.port or 11434
+    try:
+        with socket.create_connection((host, port), timeout=0.7):
+            return True
+    except OSError:
+        return False
+
+
+def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS):
+    """Ответ локальной модели (Ollama). Один return: str|None."""
+    messages = [
+        {"role": "system", "content": system or SYS_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    body = {
+        "model": LOCAL_MODEL,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": 0.2,
+    }
+    req = urllib.request.Request(
+        LOCAL_URL, data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST")
+    out = None
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+        out = _parse_completion(raw, "local")
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+        out = None
+    return out
+
+
 def status():
     """Статус подключённых провайдеров (без ключей)."""
     out = {}
     for name in PROVIDERS:
         out[name] = bool(_resolve_key(name))
+    out["local"] = local_available()
     return out
 
 

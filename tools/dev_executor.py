@@ -237,10 +237,13 @@ def _execute(task, tasks, dry):
     prompt = make_prompt(task)
     log("задача %s: запрос к провайдеру (%d симв. контекста)"
         % (task["id"], len(prompt)))
-    from scripts.providers import fallback
-    answer = fallback(prompt, system="Ты пишешь патчи для Python-проекта. "
-                                    "Отвечай только unified diff.",
-                      timeout=120, max_tokens=4096)
+    # локальная модель — приоритетно для патчей: длинный ответ и свой таймаут
+    from scripts.providers import fallback, local, local_available
+    system = "Ты пишешь патчи для Python-проекта. Отвечай только unified diff."
+    if local_available():
+        answer = local(prompt, system=system, max_tokens=4096)
+    else:
+        answer = fallback(prompt, system=system, timeout=120, max_tokens=4096)
     patch = extract_patch(answer)
     if not patch:
         log("провайдер не вернул патч — пропуск")
