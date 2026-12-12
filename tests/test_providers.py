@@ -129,11 +129,14 @@ class TestFallback(_PatchedCall):
             return next(answers)
 
         old_call = self.p._call_provider
+        old_local = self.p.local_available
         self.p._call_provider = fake_call
+        self.p.local_available = lambda: False  # без живой Ollama в тесте
         try:
             self.assertEqual(self.p.fallback("q"), "второй провайдер")
         finally:
             self.p._call_provider = old_call
+            self.p.local_available = old_local
 
 
 if __name__ == "__main__":

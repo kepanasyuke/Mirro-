@@ -34,7 +34,7 @@ MAX_TOKENS = 600
 # Ключ не нужен: запросы идут на localhost.
 LOCAL_URL = os.environ.get("MIRRO_LOCAL_URL",
                            "http://127.0.0.1:11434/v1/chat/completions")
-LOCAL_MODEL = os.environ.get("MIRRO_LOCAL_MODEL", "qwen2.5-coder:1.5b")
+LOCAL_MODEL = os.environ.get("MIRRO_LOCAL_MODEL", "qwen2.5-coder:3b")
 LOCAL_TIMEOUT = int(os.environ.get("MIRRO_LOCAL_TIMEOUT", "180"))
 
 PROVIDERS = {
