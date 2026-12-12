@@ -32,14 +32,15 @@
   "title": "Расширить словарь CBOW-эмбеддингов (50k стемов мало)",
   "priority": "P1",
   "area": "retrieval",
-  "status": "in_progress",
+  "status": "done",
   "source": "session",
   "spec": "sentence_similarity часто возвращает 0.0 из-за разреженного словаря; расширить обучение CBOW на частые бытовые слова или добавить фолбэк на символьные n-граммы.",
   "accept": [
    "доля ненулевых sim на 20 бытовых вопросах выше 50%",
    "pytest зелёный"
   ],
-  "note": "выполняет фоновый агент 11-12.12"
+  "note": "выполняет фоновый агент 11-12.12",
+  "done_commit": "e125c4c"
  },
  {
   "id": "index-limits",
@@ -51,8 +52,9 @@
    "индекс отдаёт >1.5M примеров или честно логирует cap",
    "RAM в пределах"
   ],
-  "status": "todo",
-  "source": "analysis"
+  "status": "in_progress",
+  "source": "analysis",
+  "note": "агент работает 12.12"
  },
  {
   "id": "llm-executor",
@@ -144,8 +146,9 @@
    "уверенность ниже 40% реально реже верна",
    "нет ложных 90%+"
   ],
-  "status": "todo",
-  "source": "analysis"
+  "status": "in_progress",
+  "source": "analysis",
+  "note": "агент работает 12.12"
  },
  {
   "id": "db-dedup",
@@ -157,9 +160,10 @@
    "отчёт с числом дублей",
    "ничего не удалено без подтверждения"
   ],
-  "status": "in_progress",
+  "status": "done",
   "source": "analysis",
-  "note": "выполняет фоновый агент 11-12.12"
+  "note": "выполняет фоновый агент 11-12.12",
+  "done_commit": "8dfd9a0"
  },
  {
   "id": "quality-eval",
@@ -171,22 +175,24 @@
    "метрика печатается",
    "падение метрики ломает тест"
   ],
-  "status": "in_progress",
+  "status": "done",
   "source": "analysis",
-  "note": "выполняет фоновый агент 11-12.12"
+  "note": "выполняет фоновый агент 11-12.12",
+  "done_commit": "8502d83"
  },
  {
   "id": "skills-calculator-date",
   "title": "Навыки: калькулятор и дата/время",
   "priority": "P2",
   "area": "features",
-  "status": "todo",
+  "status": "in_progress",
   "source": "session",
   "spec": "Добавить в algos/skills калькулятор выражений и вопрос про текущую дату/день недели; каждому навыку — тест.",
   "accept": [
    "навыки отвечают без сети",
    "pytest зелёный"
-  ]
+  ],
+  "note": "агент работает 12.12"
  },
  {
   "id": "checkup-duplicates",
