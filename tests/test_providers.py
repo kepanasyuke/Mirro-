@@ -125,7 +125,7 @@ class TestFallback(_PatchedCall):
         answers = iter(["", "второй провайдер"])
         self.p._resolve_key = lambda provider: "key"
 
-        def fake_call(provider, messages, timeout=30):
+        def fake_call(provider, messages, timeout=30, max_tokens=600):
             return next(answers)
 
         old_call = self.p._call_provider
