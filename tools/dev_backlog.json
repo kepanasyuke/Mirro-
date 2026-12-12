@@ -1,210 +1,210 @@
 [
- {
-  "id": "exact-word-priority",
-  "title": "Точная словоформа важнее стема в поиске",
-  "priority": "P0",
-  "area": "retrieval",
-  "spec": "При ранжировании кандидатов отдавать приоритет точному совпадению слова, затем лемме, затем стему. Убирает коллизии кабан/кабачок, комар/команда, плов/пловец, берет/берег, стол/столица.",
-  "accept": [
-   "запросы по этим словам не отвечают чужим понятием",
-   "регресс зелёный"
-  ],
-  "status": "done",
-  "source": "analysis",
-  "done_commit": "967f147"
- },
- {
-  "id": "semantic-retrieval",
-  "title": "Гибридный поиск: BM25 + cosine по CBOW-эмбеддингам",
-  "priority": "P0",
-  "area": "retrieval",
-  "spec": "В _search_best/search_tfidf добавить семантический скор из готовых CBOW-эмбеддингов (scripts/algorithms.py) и смешать его с лексическим (например 0.7 лексика + 0.3 cosine). Без новых зависимостей.",
-  "accept": [
-   "pytest tests -q проходит",
-   "на 10 эталонных вопросах ответ не хуже текущего"
-  ],
-  "status": "done",
-  "source": "analysis",
-  "done_commit": "15cbda5"
- },
- {
-  "id": "embedding-coverage",
-  "title": "Расширить словарь CBOW-эмбеддингов (50k стемов мало)",
-  "priority": "P1",
-  "area": "retrieval",
-  "status": "done",
-  "source": "session",
-  "spec": "sentence_similarity часто возвращает 0.0 из-за разреженного словаря; расширить обучение CBOW на частые бытовые слова или добавить фолбэк на символьные n-граммы.",
-  "accept": [
-   "доля ненулевых sim на 20 бытовых вопросах выше 50%",
-   "pytest зелёный"
-  ],
-  "note": "выполняет фоновый агент 11-12.12",
-  "done_commit": "e125c4c"
- },
- {
-  "id": "index-limits",
-  "title": "Расширить покрытие индекса (100k/1.5M при базе 2.79M)",
-  "priority": "P1",
-  "area": "retrieval",
-  "spec": "Разобраться, включён ли MIRRO_LITE; поднять MAX_INMEMORY_EXAMPLES / перейти на сегментный поиск вне памяти, чтобы искались все примеры базы.",
-  "accept": [
-   "индекс отдаёт >1.5M примеров или честно логирует cap",
-   "RAM в пределах"
-  ],
-  "status": "in_progress",
-  "source": "analysis",
-  "note": "агент работает 12.12"
- },
- {
-  "id": "llm-executor",
-  "title": "LLM-исполнитель задач в демоне (патчи + тесты + откат)",
-  "priority": "P1",
-  "area": "infra",
-  "status": "done",
-  "source": "session",
-  "spec": "tools/dev_executor.py: берёт задачу из бэклога, просит unified diff у провайдера, проверяет пути, применяет git apply, гоняет тесты, коммитит при успехе или откатывает. Активируется после добавления ключа в core/providers_secret.json.",
-  "accept": [
-   "без ключа не меняет репозиторий",
-   "патч вне allowlist отклоняется",
-   "при падении тестов откат"
-  ]
- },
- {
-  "id": "nlg-from-triples",
-  "title": "Шаблонная генерация ответа из фактов графа",
-  "priority": "P1",
-  "area": "generation",
-  "spec": "Собирать ответ из триплетов (объект-признак-значение) вместо сырых кусков, с шаблонами по типу вопроса.",
-  "accept": [
-   "ответы на why/как собраны из фактов",
-   "нет заглушек при наличии фактов"
-  ],
-  "status": "todo",
-  "source": "analysis"
- },
- {
-  "id": "pair-generator",
-  "title": "Генератор пар из графа существующих сравнений",
-  "priority": "P1",
-  "area": "data",
-  "status": "done",
-  "source": "session",
-  "spec": "tools/pair_generator.py: соседи по графу сравнений + текст из what; пул пополняется автоматически.",
-  "accept": [
-   "пул > 0 после запуска",
-   "воркер потребляет пул"
-  ]
- },
- {
-  "id": "provider-generation",
-  "title": "Генерация через провайдера поверх найденного контекста",
-  "priority": "P1",
-  "area": "generation",
-  "spec": "Если в базе нет прямого ответа — отдать найденный контекст провайдеру (scripts/providers) и вернуть сгенерированный ответ с честной уверенностью.",
-  "accept": [
-   "без ключей поведение не меняется",
-   "с ключом ответ лучше заглушки"
-  ],
-  "status": "todo",
-  "source": "analysis"
- },
- {
-  "id": "skills-registry",
-  "title": "Реестр навыков Mirro (algos/skills)",
-  "priority": "P1",
-  "area": "features",
-  "status": "done",
-  "done_commit": "946a2f2",
-  "source": "session",
-  "spec": "Подключаемые умения: SKILLS + try_skill раньше базовых стратегий; первый навык — перевод единиц.",
-  "accept": [
-   "try_skill отвечает на перевод единиц",
-   "pytest tests/test_skills.py зелёный"
-  ]
- },
- {
-  "id": "checkup-single-return",
-  "title": "Нарушения правила «один return» из LINTER.md",
-  "priority": "P2",
-  "area": "quality",
-  "status": "todo",
-  "source": "checkup",
-  "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nСканировано функций: 2727\nНарушений: 435",
-  "accept": [
-   "python tools/check_single_return.py завершается кодом 0",
-   "pytest tests -q зелёный"
-  ]
- },
- {
-  "id": "confidence-calibration",
-  "title": "Калибровка уверенности",
-  "priority": "P2",
-  "area": "quality",
-  "spec": "Сопоставить confidence_from_score с фактической точностью на эталонах, поправить пороги.",
-  "accept": [
-   "уверенность ниже 40% реально реже верна",
-   "нет ложных 90%+"
-  ],
-  "status": "in_progress",
-  "source": "analysis",
-  "note": "агент работает 12.12"
- },
- {
-  "id": "db-dedup",
-  "title": "Чистка и дедупликация базы примеров",
-  "priority": "P2",
-  "area": "quality",
-  "spec": "Найти дубликаты и шаблонный шум в processed/*.jsonl, подготовить отчёт без удаления данных.",
-  "accept": [
-   "отчёт с числом дублей",
-   "ничего не удалено без подтверждения"
-  ],
-  "status": "done",
-  "source": "analysis",
-  "note": "выполняет фоновый агент 11-12.12",
-  "done_commit": "8dfd9a0"
- },
- {
-  "id": "quality-eval",
-  "title": "Набор эталонных вопросов и метрика качества",
-  "priority": "P2",
-  "area": "quality",
-  "spec": "tools/ru_eval.py расширить до набора вопрос-эталон и считать точность/покрытие; добавить в регресс порог.",
-  "accept": [
-   "метрика печатается",
-   "падение метрики ломает тест"
-  ],
-  "status": "done",
-  "source": "analysis",
-  "note": "выполняет фоновый агент 11-12.12",
-  "done_commit": "8502d83"
- },
- {
-  "id": "skills-calculator-date",
-  "title": "Навыки: калькулятор и дата/время",
-  "priority": "P2",
-  "area": "features",
-  "status": "in_progress",
-  "source": "session",
-  "spec": "Добавить в algos/skills калькулятор выражений и вопрос про текущую дату/день недели; каждому навыку — тест.",
-  "accept": [
-   "навыки отвечают без сети",
-   "pytest зелёный"
-  ],
-  "note": "агент работает 12.12"
- },
- {
-  "id": "checkup-duplicates",
-  "title": "Одноимённые функции в разных файлах — кандидаты на вынос",
-  "priority": "P3",
-  "area": "quality",
-  "status": "todo",
-  "source": "checkup",
-  "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nНайденные повторения функций (кандидаты на общий код):\n  try_english  (19):\n      algos\\english_kb.py\n      core\\mirro_core.py\n      reports\\2026-11-14\\03-english-kb\\work\\305-dupes.py\n      reports\\2026-11-14\\03-english-kb\\work\\306-encoding.py\n      reports\\2026-11-14\\03-english-kb\\work\\307-all.py\n      reports\\2026-11-14\\03-english-kb\\work\\allfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\archive-d0-dupfix.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_base.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_head.py\n      reports\\2026-11-14\\03-english-kb\\work\\dupfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\encfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\topicfix\\english_kb.py\n      reports\\2026-11-14\\05-core-api\\work\\mirro_core.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-0734.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-1619.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-2159.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.001.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.002.py\n      reports\\2026-11-14\\06-tests",
-  "accept": [
-   "python tools/check_duplicates.py завершается кодом 0",
-   "pytest tests -q зелёный"
-  ]
- }
+  {
+    "id": "exact-word-priority",
+    "title": "Точная словоформа важнее стема в поиске",
+    "priority": "P0",
+    "area": "retrieval",
+    "spec": "При ранжировании кандидатов отдавать приоритет точному совпадению слова, затем лемме, затем стему. Убирает коллизии кабан/кабачок, комар/команда, плов/пловец, берет/берег, стол/столица.",
+    "accept": [
+      "запросы по этим словам не отвечают чужим понятием",
+      "регресс зелёный"
+    ],
+    "status": "done",
+    "source": "analysis",
+    "done_commit": "967f147"
+  },
+  {
+    "id": "semantic-retrieval",
+    "title": "Гибридный поиск: BM25 + cosine по CBOW-эмбеддингам",
+    "priority": "P0",
+    "area": "retrieval",
+    "spec": "В _search_best/search_tfidf добавить семантический скор из готовых CBOW-эмбеддингов (scripts/algorithms.py) и смешать его с лексическим (например 0.7 лексика + 0.3 cosine). Без новых зависимостей.",
+    "accept": [
+      "pytest tests -q проходит",
+      "на 10 эталонных вопросах ответ не хуже текущего"
+    ],
+    "status": "done",
+    "source": "analysis",
+    "done_commit": "15cbda5"
+  },
+  {
+    "id": "embedding-coverage",
+    "title": "Расширить словарь CBOW-эмбеддингов (50k стемов мало)",
+    "priority": "P1",
+    "area": "retrieval",
+    "status": "done",
+    "source": "session",
+    "spec": "sentence_similarity часто возвращает 0.0 из-за разреженного словаря; расширить обучение CBOW на частые бытовые слова или добавить фолбэк на символьные n-граммы.",
+    "accept": [
+      "доля ненулевых sim на 20 бытовых вопросах выше 50%",
+      "pytest зелёный"
+    ],
+    "note": "выполняет фоновый агент 11-12.12",
+    "done_commit": "e125c4c"
+  },
+  {
+    "id": "index-limits",
+    "title": "Расширить покрытие индекса (100k/1.5M при базе 2.79M)",
+    "priority": "P1",
+    "area": "retrieval",
+    "spec": "Разобраться, включён ли MIRRO_LITE; поднять MAX_INMEMORY_EXAMPLES / перейти на сегментный поиск вне памяти, чтобы искались все примеры базы.",
+    "accept": [
+      "индекс отдаёт >1.5M примеров или честно логирует cap",
+      "RAM в пределах"
+    ],
+    "status": "done",
+    "source": "analysis",
+    "note": "агент работает 12.12"
+  },
+  {
+    "id": "llm-executor",
+    "title": "LLM-исполнитель задач в демоне (патчи + тесты + откат)",
+    "priority": "P1",
+    "area": "infra",
+    "status": "done",
+    "source": "session",
+    "spec": "tools/dev_executor.py: берёт задачу из бэклога, просит unified diff у провайдера, проверяет пути, применяет git apply, гоняет тесты, коммитит при успехе или откатывает. Активируется после добавления ключа в core/providers_secret.json.",
+    "accept": [
+      "без ключа не меняет репозиторий",
+      "патч вне allowlist отклоняется",
+      "при падении тестов откат"
+    ]
+  },
+  {
+    "id": "nlg-from-triples",
+    "title": "Шаблонная генерация ответа из фактов графа",
+    "priority": "P1",
+    "area": "generation",
+    "spec": "Собирать ответ из триплетов (объект-признак-значение) вместо сырых кусков, с шаблонами по типу вопроса.",
+    "accept": [
+      "ответы на why/как собраны из фактов",
+      "нет заглушек при наличии фактов"
+    ],
+    "status": "todo",
+    "source": "analysis"
+  },
+  {
+    "id": "pair-generator",
+    "title": "Генератор пар из графа существующих сравнений",
+    "priority": "P1",
+    "area": "data",
+    "status": "done",
+    "source": "session",
+    "spec": "tools/pair_generator.py: соседи по графу сравнений + текст из what; пул пополняется автоматически.",
+    "accept": [
+      "пул > 0 после запуска",
+      "воркер потребляет пул"
+    ]
+  },
+  {
+    "id": "provider-generation",
+    "title": "Генерация через провайдера поверх найденного контекста",
+    "priority": "P1",
+    "area": "generation",
+    "spec": "Если в базе нет прямого ответа — отдать найденный контекст провайдеру (scripts/providers) и вернуть сгенерированный ответ с честной уверенностью.",
+    "accept": [
+      "без ключей поведение не меняется",
+      "с ключом ответ лучше заглушки"
+    ],
+    "status": "todo",
+    "source": "analysis"
+  },
+  {
+    "id": "skills-registry",
+    "title": "Реестр навыков Mirro (algos/skills)",
+    "priority": "P1",
+    "area": "features",
+    "status": "done",
+    "done_commit": "946a2f2",
+    "source": "session",
+    "spec": "Подключаемые умения: SKILLS + try_skill раньше базовых стратегий; первый навык — перевод единиц.",
+    "accept": [
+      "try_skill отвечает на перевод единиц",
+      "pytest tests/test_skills.py зелёный"
+    ]
+  },
+  {
+    "id": "checkup-single-return",
+    "title": "Нарушения правила «один return» из LINTER.md",
+    "priority": "P2",
+    "area": "quality",
+    "status": "todo",
+    "source": "checkup",
+    "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nСканировано функций: 2727\nНарушений: 435",
+    "accept": [
+      "python tools/check_single_return.py завершается кодом 0",
+      "pytest tests -q зелёный"
+    ]
+  },
+  {
+    "id": "confidence-calibration",
+    "title": "Калибровка уверенности",
+    "priority": "P2",
+    "area": "quality",
+    "spec": "Сопоставить confidence_from_score с фактической точностью на эталонах, поправить пороги.",
+    "accept": [
+      "уверенность ниже 40% реально реже верна",
+      "нет ложных 90%+"
+    ],
+    "status": "done",
+    "source": "analysis",
+    "note": "агент работает 12.12"
+  },
+  {
+    "id": "db-dedup",
+    "title": "Чистка и дедупликация базы примеров",
+    "priority": "P2",
+    "area": "quality",
+    "spec": "Найти дубликаты и шаблонный шум в processed/*.jsonl, подготовить отчёт без удаления данных.",
+    "accept": [
+      "отчёт с числом дублей",
+      "ничего не удалено без подтверждения"
+    ],
+    "status": "done",
+    "source": "analysis",
+    "note": "выполняет фоновый агент 11-12.12",
+    "done_commit": "8dfd9a0"
+  },
+  {
+    "id": "quality-eval",
+    "title": "Набор эталонных вопросов и метрика качества",
+    "priority": "P2",
+    "area": "quality",
+    "spec": "tools/ru_eval.py расширить до набора вопрос-эталон и считать точность/покрытие; добавить в регресс порог.",
+    "accept": [
+      "метрика печатается",
+      "падение метрики ломает тест"
+    ],
+    "status": "done",
+    "source": "analysis",
+    "note": "выполняет фоновый агент 11-12.12",
+    "done_commit": "8502d83"
+  },
+  {
+    "id": "skills-calculator-date",
+    "title": "Навыки: калькулятор и дата/время",
+    "priority": "P2",
+    "area": "features",
+    "status": "in_progress",
+    "source": "session",
+    "spec": "Добавить в algos/skills калькулятор выражений и вопрос про текущую дату/день недели; каждому навыку — тест.",
+    "accept": [
+      "навыки отвечают без сети",
+      "pytest зелёный"
+    ],
+    "note": "агент работает 12.12"
+  },
+  {
+    "id": "checkup-duplicates",
+    "title": "Одноимённые функции в разных файлах — кандидаты на вынос",
+    "priority": "P3",
+    "area": "quality",
+    "status": "todo",
+    "source": "checkup",
+    "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nНайденные повторения функций (кандидаты на общий код):\n  try_english  (19):\n      algos\\english_kb.py\n      core\\mirro_core.py\n      reports\\2026-11-14\\03-english-kb\\work\\305-dupes.py\n      reports\\2026-11-14\\03-english-kb\\work\\306-encoding.py\n      reports\\2026-11-14\\03-english-kb\\work\\307-all.py\n      reports\\2026-11-14\\03-english-kb\\work\\allfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\archive-d0-dupfix.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_base.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_head.py\n      reports\\2026-11-14\\03-english-kb\\work\\dupfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\encfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\topicfix\\english_kb.py\n      reports\\2026-11-14\\05-core-api\\work\\mirro_core.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-0734.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-1619.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-2159.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.001.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.002.py\n      reports\\2026-11-14\\06-tests",
+    "accept": [
+      "python tools/check_duplicates.py завершается кодом 0",
+      "pytest tests -q зелёный"
+    ]
+  }
 ]
