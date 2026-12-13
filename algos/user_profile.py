@@ -106,36 +106,35 @@ def save_profile(prof, user_id="default"):
     """Атомарно сохраняет профиль пользователя (мультипрофиль: по ключу user_id).
     Пустой/None-профиль не сохраняется. Один return: bool."""
     ok = False
-    if not isinstance(prof, dict):
-        return False
-    try:
-        all_p = _load_all()
-        name = prof.get("name")
+    if isinstance(prof, dict):
         try:
-            verbosity = max(-1.0, min(1.0, float(prof.get("verbosity") or 0.0)))
+            all_p = _load_all()
+            name = prof.get("name")
+            try:
+                verbosity = max(-1.0, min(1.0, float(prof.get("verbosity") or 0.0)))
+            except Exception:
+                verbosity = 0.0
+            topics = []
+            for t in (prof.get("topics") or []):
+                if isinstance(t, str) and t and t not in topics:
+                    topics.append(t)
+            remarks = []
+            for r in (prof.get("remarks") or []):
+                if isinstance(r, str) and r not in remarks:
+                    remarks.append(r)
+            all_p[str(user_id)] = {
+                "name": str(name) if name else None,
+                "topics": topics[:20],
+                "verbosity": verbosity,
+                "remarks": remarks[:30],
+            }
+            tmp = str(_path()) + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(all_p, f, ensure_ascii=False)
+            os.replace(tmp, str(_path()))
+            ok = True
         except Exception:
-            verbosity = 0.0
-        topics = []
-        for t in (prof.get("topics") or []):
-            if isinstance(t, str) and t and t not in topics:
-                topics.append(t)
-        remarks = []
-        for r in (prof.get("remarks") or []):
-            if isinstance(r, str) and r not in remarks:
-                remarks.append(r)
-        all_p[str(user_id)] = {
-            "name": str(name) if name else None,
-            "topics": topics[:20],
-            "verbosity": verbosity,
-            "remarks": remarks[:30],
-        }
-        tmp = str(_path()) + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(all_p, f, ensure_ascii=False)
-        os.replace(tmp, str(_path()))
-        ok = True
-    except Exception:
-        ok = False
+            ok = False
     return ok
 
 
@@ -144,9 +143,7 @@ def _extract_name(query):
     Слишком длинные «имена» (>30 симв.) отбрасываются. Не-строка → None.
     Один return: str|None."""
     name = None
-    if not isinstance(query, str):
-        return None
-    m = _NAME_RE.search(query.strip())
+    m = _NAME_RE.search(query.strip()) if isinstance(query, str) else None
     if m:
         cand = m.group(1).strip(" ,.!?")
         # имя — отдельное слово (не «Мария Петрова», берём первое)
@@ -159,40 +156,39 @@ def _extract_name(query):
 def _extract_topic(query):
     """Пытается вытащить тему интереса из фразы «(мне, расскажи) про X» /
     «люблю X» / «интересуюсь X». Не-строка → None. Один return: str|None."""
-    if not isinstance(query, str):
-        return None
-    q = query.strip().lower()
     topic = None
-    for marker in ("интересуюсь", "люблю", "нравится", "увлекаюсь", "хочу знать про"):
-        if marker in q:
-            idx = q.find(marker) + len(marker)
-            tail = q[idx:].strip(" ,.!?;:—")
-            # убираем хвост-вопрос («...?», «...и подробнее»)
-            for stop in (" и", " про", " пожалуйста", "?"):
-                cut = tail.find(stop)
-                if cut > 0:
-                    tail = tail[:cut]
+    if isinstance(query, str):
+        q = query.strip().lower()
+        for marker in ("интересуюсь", "люблю", "нравится", "увлекаюсь", "хочу знать про"):
+            if marker in q:
+                idx = q.find(marker) + len(marker)
+                tail = q[idx:].strip(" ,.!?;:—")
+                # убираем хвост-вопрос («...?», «...и подробнее»)
+                for stop in (" и", " про", " пожалуйста", "?"):
+                    cut = tail.find(stop)
+                    if cut > 0:
+                        tail = tail[:cut]
+                        break
+                words = [w for w in tail.split() if w and w not in _TOPIC_EXTRACT_STOP][:4]
+                if words:
+                    joined = " ".join(words)
+                    # слишком длинные «темы» (>40 симв.) отбрасываем
+                    topic = joined.capitalize() if len(joined) <= 40 else joined[:40].capitalize()
                     break
-            words = [w for w in tail.split() if w and w not in _TOPIC_EXTRACT_STOP][:4]
-            if words:
-                joined = " ".join(words)
-                # слишком длинные «темы» (>40 симв.) отбрасываем
-                topic = joined.capitalize() if len(joined) <= 40 else joined[:40].capitalize()
-                break
-    if not topic:
-        # «расскажи про X» или просто «про X» — тема после «про»
-        m = _re.search(r"\bпро\s+([а-яёa-z]{4,})", q)
-        if m:
-            cand = m.group(1).strip()
-            first = cand.split()[0].strip(" ,.!?;:—")
-            if first not in _TOPIC_EXTRACT_STOP and len(first) >= 4:
-                topic = first[:40].capitalize()
-    # не копим служебное в качестве темы
-    if topic and topic.lower() in ("расскажи", "про", "подробнее", "меня", "мне"):
-        topic = None
-    # чисто числовые «темы» («про 2026») темой не считаем: нужна хоть одна буква
-    if topic and not _re.search(r"[а-яёa-z]", topic):
-        topic = None
+        if not topic:
+            # «расскажи про X» или просто «про X» — тема после «про»
+            m = _re.search(r"\bпро\s+([а-яёa-z]{4,})", q)
+            if m:
+                cand = m.group(1).strip()
+                first = cand.split()[0].strip(" ,.!?;:—")
+                if first not in _TOPIC_EXTRACT_STOP and len(first) >= 4:
+                    topic = first[:40].capitalize()
+        # не копим служебное в качестве темы
+        if topic and topic.lower() in ("расскажи", "про", "подробнее", "меня", "мне"):
+            topic = None
+        # чисто числовые «темы» («про 2026») темой не считаем: нужна хоть одна буква
+        if topic and not _re.search(r"[а-яёa-z]", topic):
+            topic = None
     return topic
 
 
@@ -201,33 +197,32 @@ def learn_from_message(prof, message):
     Некорректный профиль → новый пустой. Один return: tuple."""
     prof = dict(prof) if isinstance(prof, dict) else _default_profile()
     msg = (message or "").strip()
-    if not msg:
-        return prof, 0
     changed = 0
-    name = _extract_name(msg)
-    if name and prof.get("name") != name:
-        prof["name"] = name
-        note = f"познакомились: {name}"[:120]
-        if note not in prof.get("remarks", []):
-            prof["remarks"].append(note)
-            prof["remarks"] = prof["remarks"][-30:]
-        changed += 1
-    topic = _extract_topic(msg)
-    if topic:
-        topics = list(prof.get("topics", []))
-        if not any(isinstance(t, str) and t.lower() == topic.lower() for t in topics):
-            topics.append(topic)
-            prof["topics"] = topics[-20:]
-            prof["remarks"].append(f"интерес: {topic}")
+    if msg:
+        name = _extract_name(msg)
+        if name and prof.get("name") != name:
+            prof["name"] = name
+            note = f"познакомились: {name}"[:120]
+            if note not in prof.get("remarks", []):
+                prof["remarks"].append(note)
+                prof["remarks"] = prof["remarks"][-30:]
             changed += 1
-    low = msg.lower()
-    v = prof.get("verbosity", 0.0)
-    if any(m in low for m in _VERBOSE_MARKERS):
-        prof["verbosity"] = max(-1.0, min(1.0, v + 0.2))
-        changed += 1
-    if any(m in low for m in _BRIEF_MARKERS):
-        prof["verbosity"] = max(-1.0, min(1.0, v - 0.2))
-        changed += 1
+        topic = _extract_topic(msg)
+        if topic:
+            topics = list(prof.get("topics", []))
+            if not any(isinstance(t, str) and t.lower() == topic.lower() for t in topics):
+                topics.append(topic)
+                prof["topics"] = topics[-20:]
+                prof["remarks"].append(f"интерес: {topic}")
+                changed += 1
+        low = msg.lower()
+        v = prof.get("verbosity", 0.0)
+        if any(m in low for m in _VERBOSE_MARKERS):
+            prof["verbosity"] = max(-1.0, min(1.0, v + 0.2))
+            changed += 1
+        if any(m in low for m in _BRIEF_MARKERS):
+            prof["verbosity"] = max(-1.0, min(1.0, v - 0.2))
+            changed += 1
     return prof, changed
 
 
@@ -241,15 +236,19 @@ def _remember_text(prof, query):
             parts.append(f"зовут тебя {name}")
         if topics:
             parts.append("любишь " + ", ".join(topics[:3]))
-        return "Я помню: " + (" и ".join(parts)) + "."
-    return "Я пока мало знаю о тебе. Расскажи: как тебя зовут и что интересно?"
+        ans = "Я помню: " + (" и ".join(parts)) + "."
+    else:
+        ans = "Я пока мало знаю о тебе. Расскажи: как тебя зовут и что интересно?"
+    return ans
 
 
 def _say_remember(prof, q):
     """Разговорная фраза «помнишь меня». Один return: str."""
     if prof and prof.get("name"):
-        return f"Конечно помню, {prof['name']}! " + _remember_text(prof, q)
-    return _remember_text(prof, q)
+        ans = f"Конечно помню, {prof['name']}! " + _remember_text(prof, q)
+    else:
+        ans = _remember_text(prof, q)
+    return ans
 
 
 def try_user_profile(query, user_id="default"):
@@ -257,20 +256,19 @@ def try_user_profile(query, user_id="default"):
     а также молча запоминает имя/темы/длину и отвечает None (не перебивает).
     Многопользовательский режим: user_id выбирает профиль.
     Пустой/не-строковый запрос → None. Один return: str или None."""
-    if not isinstance(query, str) or not query.strip():
-        return None
-    q = query.strip().lower()
     ans = None
-    prof = load_profile(user_id)
-    if any(w in q for w in ("как меня зовут", "как зовут", "помнишь меня",
-                            "что ты обо мне", "ты меня знаешь", "моё имя")):
-        ans = _say_remember(prof, q)
-    elif any(w in q for w in ("меня зовут", "моё имя", "люблю ", "интересуюсь",
-                              "увлекаюсь", "нравится ", "расскажи про", "подробнее",
-                              "покороче", "коротко", "в двух словах", "кратко")):
-        new_prof, _ch = learn_from_message(prof, query)
-        if _ch:
-            save_profile(new_prof, user_id)
+    if isinstance(query, str) and query.strip():
+        q = query.strip().lower()
+        prof = load_profile(user_id)
+        if any(w in q for w in ("как меня зовут", "как зовут", "помнишь меня",
+                                "что ты обо мне", "ты меня знаешь", "моё имя")):
+            ans = _say_remember(prof, q)
+        elif any(w in q for w in ("меня зовут", "моё имя", "люблю ", "интересуюсь",
+                                  "увлекаюсь", "нравится ", "расскажи про", "подробнее",
+                                  "покороче", "коротко", "в двух словах", "кратко")):
+            new_prof, _ch = learn_from_message(prof, query)
+            if _ch:
+                save_profile(new_prof, user_id)
     return ans
 
 

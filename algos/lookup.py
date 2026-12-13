@@ -62,9 +62,10 @@ def _fleeting_forms(base):
 
 def _restore_forms(base):
     """Возврат конечной гласной: «вод» → «вода», «сон» остаётся собой."""
+    forms = []
     if len(base) >= 2 and base[-1] not in VOWELS:
-        return [base + tail for tail in ("а", "я", "о", "е", "ы", "ь")]
-    return []
+        forms = [base + tail for tail in ("а", "я", "о", "е", "ы", "ь")]
+    return forms
 
 
 def _word_concept(registry, word):
@@ -86,38 +87,40 @@ def _word_concept(registry, word):
             unique.append(base)
     forms = unique
     spare = None
+    result = None
     for base in forms:
-        candidates = []
-        direct = registry.get(concepts._normal(base))
-        if direct is not None:
-            candidates.append((direct, direct.get("name")))
-        hit = concepts.find(base)
-        if hit is not None:
-            candidates.append((hit["concept"], hit.get("alias")))
-        # Сначала кандидаты, где слово совпало целиком: «банк» — это «банк»,
-        # а «банка» (сосуд) только похожа основой. Совпадение по основе берём,
-        # если целого слова нет вовсе
-        exact = [(c, l) for c, l in candidates
-                 if str(l or "").replace("_", " ").strip().lower() == word.strip().lower()]
-        loose = [(c, l) for c, l in candidates if (c, l) not in exact]
-        for concept, label in exact:
-            if _too_short_alias(label, word):
-                continue
-            if (concept.get("en") or "").strip():
-                return concept
-            spare = spare or concept
-        if spare is not None:
-            return spare
-        for concept, label in loose:
-            # «хеш-функция» — не «функция»: часть сложного слова не тема
-            if _too_short_alias(label, word):
-                continue
-            if (concept.get("en") or "").strip():
-                return concept
-            spare = spare or concept
-        if spare is not None:
-            return spare
-    return None
+        if result is None:
+            candidates = []
+            direct = registry.get(concepts._normal(base))
+            if direct is not None:
+                candidates.append((direct, direct.get("name")))
+            hit = concepts.find(base)
+            if hit is not None:
+                candidates.append((hit["concept"], hit.get("alias")))
+            # Сначала кандидаты, где слово совпало целиком: «банк» — это «банк»,
+            # а «банка» (сосуд) только похожа основой. Совпадение по основе берём,
+            # если целого слова нет вовсе
+            exact = [(c, l) for c, l in candidates
+                     if str(l or "").replace("_", " ").strip().lower() == word.strip().lower()]
+            loose = [(c, l) for c, l in candidates if (c, l) not in exact]
+            for concept, label in exact:
+                if result is None and not _too_short_alias(label, word):
+                    if (concept.get("en") or "").strip():
+                        result = concept
+                    spare = spare or concept
+            if result is None:
+                if spare is not None:
+                    result = spare
+                for concept, label in loose:
+                    if result is None:
+                        # «хеш-функция» — не «функция»: часть сложного слова не тема
+                        if not _too_short_alias(label, word):
+                            if (concept.get("en") or "").strip():
+                                result = concept
+                            spare = spare or concept
+                if result is None and spare is not None:
+                    result = spare
+    return result
 
 
 def _bare(text):
@@ -125,7 +128,8 @@ def _bare(text):
     value = (text or "").strip().lower()
     for end in ENDINGS:
         if value.endswith(end) and len(value) - len(end) >= 3:
-            return value[:-len(end)]
+            value = value[:-len(end)]
+            break
     return value
 
 
@@ -153,15 +157,14 @@ def _best_by_words(registry, query):
     seen = []
     for word in _content_words(query):
         concept = _word_concept(registry, word)
-        if concept is None or any(concept is item for item in seen):
-            continue
-        seen.append(concept)
-        hay = " ".join([concept.get("name") or ""] + list(concept.get("aliases") or ()))
-        score = len(wanted & _stems(hay))
-        richer = (score == best_score and best is not None
-                  and (concept.get("en") or "").strip() and not (best.get("en") or "").strip())
-        if best is None or score > best_score or richer:
-            best, best_score = concept, score
+        if concept is not None and not any(concept is item for item in seen):
+            seen.append(concept)
+            hay = " ".join([concept.get("name") or ""] + list(concept.get("aliases") or ()))
+            score = len(wanted & _stems(hay))
+            richer = (score == best_score and best is not None
+                      and (concept.get("en") or "").strip() and not (best.get("en") or "").strip())
+            if best is None or score > best_score or richer:
+                best, best_score = concept, score
     return best
 
 
@@ -186,14 +189,16 @@ def _too_short_alias(alias, query):
     Часть сложного слова не тема вовсе: «хеш-функция» — не «функция».
     """
     alias = (alias or "").strip().lower()
-    if len(alias) < 3:
-        return True
-    for word in WORD.findall((query or "").lower()):
-        if "-" in word and alias in word.split("-") and len(word) - len(alias) >= 3:
-            return True
-        if word.startswith(alias) and len(word) - len(alias) >= 4:
-            return True
-    return False
+    is_short = len(alias) < 3
+    if not is_short:
+        for word in WORD.findall((query or "").lower()):
+            if "-" in word and alias in word.split("-") and len(word) - len(alias) >= 3:
+                is_short = True
+                break
+            if word.startswith(alias) and len(word) - len(alias) >= 4:
+                is_short = True
+                break
+    return is_short
 
 
 def find(query):
@@ -202,11 +207,10 @@ def find(query):
     registry = concepts.build()
     result = None
     for term in latin_terms(query):
-        if term in STOP:
-            continue
-        concept = registry.get(concepts._normal(term))
-        if concept is not None and result is None:
-            result = {"concept": concept, "alias": term, "score": 1.0, "via": "latin"}
+        if term not in STOP:
+            concept = registry.get(concepts._normal(term))
+            if concept is not None and result is None:
+                result = {"concept": concept, "alias": term, "score": 1.0, "via": "latin"}
     if result is None:
         # фраза целиком важнее отдельных слов: «двоичный поиск» — это
         # binary_search, а не «поиск» вообще

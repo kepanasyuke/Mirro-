@@ -18,23 +18,23 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 def calculate_vector_distance(vec_a, vec_b):
     """Евклидово расстояние между векторами. Разная длина → минимум по паре,
     хвост считается разницей. Один return: float."""
-    if vec_a is None or vec_b is None:
-        return 0.0
     dist = 0.0
-    n = max(len(vec_a), len(vec_b))
-    for i in range(n):
-        a = vec_a[i] if i < len(vec_a) else 0.0
-        b = vec_b[i] if i < len(vec_b) else 0.0
-        dist += (a - b) ** 2
+    if vec_a is not None and vec_b is not None:
+        n = max(len(vec_a), len(vec_b))
+        for i in range(n):
+            a = vec_a[i] if i < len(vec_a) else 0.0
+            b = vec_b[i] if i < len(vec_b) else 0.0
+            dist += (a - b) ** 2
     return dist ** 0.5
 
 
 def _edge_conductance(graph, key):
     """Активная проводимость ребра (текущий вес). Один return: float."""
     try:
-        return float(graph.edges.get(key, 0.0))
+        value = float(graph.edges.get(key, 0.0))
     except Exception:
-        return 0.0
+        value = 0.0
+    return value
 
 
 def conductance_of(graph, key):
@@ -64,11 +64,13 @@ def _meta_route_budget(graph, cap=META_ROUTE_CAP):
         limit = int(cap)
     except Exception:
         limit = META_ROUTE_CAP
-    if limit <= 0:
-        return 0
-    meta = getattr(graph, "meta_routes", None)
-    used = len(meta) if isinstance(meta, dict) else 0
-    return max(0, limit - used)
+    if limit > 0:
+        meta = getattr(graph, "meta_routes", None)
+        used = len(meta) if isinstance(meta, dict) else 0
+        limit = max(0, limit - used)
+    else:
+        limit = 0
+    return limit
 
 
 def _node_pairs(graph, edge_limit=120):
@@ -78,16 +80,15 @@ def _node_pairs(graph, edge_limit=120):
     Пустой граф → []. Один return: list [(edge_a, edge_b), ...]."""
     pairs = []
     keys = list(graph.edges.keys()) if isinstance(getattr(graph, "edges", None), dict) else []
-    if len(keys) < 2:
-        return pairs
-    try:
-        limit = max(2, int(edge_limit))
-    except Exception:
-        limit = 120
-    probe = [(k, _edge_conductance(graph, k)) for k in keys[:limit]]
-    probe.sort(key=lambda kv: kv[1])
-    for i in range(len(probe) - 1):
-        pairs.append((probe[i][0], probe[i + 1][0]))
+    if len(keys) >= 2:
+        try:
+            limit = max(2, int(edge_limit))
+        except Exception:
+            limit = 120
+        probe = [(k, _edge_conductance(graph, k)) for k in keys[:limit]]
+        probe.sort(key=lambda kv: kv[1])
+        for i in range(len(probe) - 1):
+            pairs.append((probe[i][0], probe[i + 1][0]))
     return pairs
 
 
@@ -103,32 +104,28 @@ def try_bridge_resonant_edges(graph, resonance_threshold=0.15, max_routes=META_R
 
     Пустой граф/некорректный порог → 0. Возвращает число созданных роу-ссылок.
     Один return: int."""
-    if graph is None or not hasattr(graph, "edges") or not isinstance(graph.edges, dict):
-        return 0
-    try:
-        threshold = float(resonance_threshold)
-    except Exception:
-        threshold = 0.15
-    if not (threshold > 0):
-        return 0
-    from neural_electric import add_meta_route
-    budget = _meta_route_budget(graph, max_routes)
+    threshold = 0.0
+    if graph is not None and hasattr(graph, "edges") and isinstance(graph.edges, dict):
+        try:
+            threshold = float(resonance_threshold)
+        except Exception:
+            threshold = 0.15
     created = 0
-    if budget <= 0:
-        return 0
-    meta = getattr(graph, "meta_routes", None)
-    meta = meta if isinstance(meta, dict) else {}
-    for ea, eb in _node_pairs(graph, edge_limit):
-        if created >= budget:
-            break
-        diff = abs(conductance_of(graph, ea) - conductance_of(graph, eb))
-        if diff >= threshold:
-            continue
-        # уже существующая роу-ссылка не пересчитывается: шаг должен быть
-        # идемпотентным и не затирать сильные mod от Хебба/иммунного стража
-        if not _has_strong_route(meta, ea, eb):
-            add_meta_route(graph, ea, eb, mod=0.35)
-            created += 1
+    if threshold > 0:
+        from neural_electric import add_meta_route
+        budget = _meta_route_budget(graph, max_routes)
+        if budget > 0:
+            meta = getattr(graph, "meta_routes", None)
+            meta = meta if isinstance(meta, dict) else {}
+            for ea, eb in _node_pairs(graph, edge_limit):
+                if created >= budget:
+                    break
+                diff = abs(conductance_of(graph, ea) - conductance_of(graph, eb))
+                # уже существующая роу-ссылка не пересчитывается: шаг должен быть
+                # идемпотентным и не затирать сильные mod от Хебба/иммунного стража
+                if diff < threshold and not _has_strong_route(meta, ea, eb):
+                    add_meta_route(graph, ea, eb, mod=0.35)
+                    created += 1
     return created
 
 

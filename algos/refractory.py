@@ -26,16 +26,15 @@ def init_refractory_counters(graph):
     """Инициализирует нулевые счётчики для всех узлов и рёбер.
     Пустой/некорректный граф → пустой стейт. Один return: RefractoryState."""
     st = RefractoryState()
-    if graph is None or not hasattr(graph, "nodes") or not hasattr(graph, "edges") \
-        or graph.nodes is None or graph.edges is None:
-        return st
-    try:
-        for name in graph.nodes:
-            st.node_fatigue[name] = 0.0
-        for key in graph.edges:
-            st.edge_exhaustion[key] = 0.0
-    except Exception:
-        return RefractoryState()
+    if graph is not None and hasattr(graph, "nodes") and hasattr(graph, "edges") \
+            and graph.nodes is not None and graph.edges is not None:
+        try:
+            for name in graph.nodes:
+                st.node_fatigue[name] = 0.0
+            for key in graph.edges:
+                st.edge_exhaustion[key] = 0.0
+        except Exception:
+            st = RefractoryState()
     return st
 
 
@@ -45,45 +44,43 @@ def update_refractory_states(graph, st, activated_nodes=(), recovery_rate=0.1,
     Ставки клампятся в [0,1]; activated_nodes нормализуется в множество.
     None-граф или граф без edges → пустой стейт. Возвращает новый
     RefractoryState. Один return: RefractoryState."""
-    if graph is None or not hasattr(graph, "edges") or not isinstance(graph.edges, dict) \
-        or not hasattr(graph, "nodes") or not isinstance(graph.nodes, (list, tuple, set, dict, frozenset)):
-        return RefractoryState()
-    try:
-        recovery_rate = float(recovery_rate or 0.0)
-        fatigue_rate = float(fatigue_rate or 0.25)
-    except Exception:
-        recovery_rate, fatigue_rate = 0.1, 0.25
-    recovery_rate = max(0.0, min(1.0, recovery_rate)) if recovery_rate == recovery_rate else 0.1
-    fatigue_rate = max(0.0, min(1.0, fatigue_rate)) if fatigue_rate == fatigue_rate else 0.25
-    if st is None or not isinstance(st, RefractoryState):
-        st = init_refractory_counters(graph)
     new_st = RefractoryState()
-    if isinstance(activated_nodes, (list, tuple, set)):
-        act = {str(x) for x in activated_nodes}
-    else:
-        act = set()
-    for name in graph.nodes:
+    if graph is not None and hasattr(graph, "edges") and isinstance(graph.edges, dict) \
+            and hasattr(graph, "nodes") and isinstance(graph.nodes, (list, tuple, set, dict, frozenset)):
         try:
-            cur = float(st.node_fatigue.get(name, 0.0) or 0.0)
+            recovery_rate = float(recovery_rate or 0.0)
+            fatigue_rate = float(fatigue_rate or 0.25)
         except Exception:
-            cur = 0.0
-        if name in act:
-            new_st.node_fatigue[name] = min(1.0, cur + fatigue_rate)
+            recovery_rate, fatigue_rate = 0.1, 0.25
+        recovery_rate = max(0.0, min(1.0, recovery_rate)) if recovery_rate == recovery_rate else 0.1
+        fatigue_rate = max(0.0, min(1.0, fatigue_rate)) if fatigue_rate == fatigue_rate else 0.25
+        if st is None or not isinstance(st, RefractoryState):
+            st = init_refractory_counters(graph)
+        if isinstance(activated_nodes, (list, tuple, set)):
+            act = {str(x) for x in activated_nodes}
         else:
-            new_st.node_fatigue[name] = max(0.0, cur - recovery_rate)
-    for key in graph.edges:
-        try:
-            cur = float(st.edge_exhaustion.get(key, 0.0) or 0.0)
-        except Exception:
-            continue
-        try:
-            w = abs(float(graph.edges.get(key, 0.0)))
-        except Exception:
-            continue
-        if w > 0.5:
-            new_st.edge_exhaustion[key] = min(1.0, cur + fatigue_rate * w)
-        else:
-            new_st.edge_exhaustion[key] = max(0.0, cur - recovery_rate)
+            act = set()
+        for name in graph.nodes:
+            try:
+                cur = float(st.node_fatigue.get(name, 0.0) or 0.0)
+            except Exception:
+                cur = 0.0
+            if name in act:
+                new_st.node_fatigue[name] = min(1.0, cur + fatigue_rate)
+            else:
+                new_st.node_fatigue[name] = max(0.0, cur - recovery_rate)
+        for key in graph.edges:
+            try:
+                cur = float(st.edge_exhaustion.get(key, 0.0) or 0.0)
+                w = abs(float(graph.edges.get(key, 0.0)))
+            except Exception:
+                cur = None
+                w = 0.0
+            if cur is not None:
+                if w > 0.5:
+                    new_st.edge_exhaustion[key] = min(1.0, cur + fatigue_rate * w)
+                else:
+                    new_st.edge_exhaustion[key] = max(0.0, cur - recovery_rate)
     return new_st
 
 
@@ -100,27 +97,27 @@ def apply_fatigue_to_weights(graph, st, floor=0.2):
         floor = 0.2
     if floor != floor or floor in (float("inf"), float("-inf")):
         floor = 0.2
-    if graph is None or not hasattr(graph, "edges") or not isinstance(graph.edges, dict) \
-        or st is None or floor < 0:
-        return out
-    exhaust = getattr(st, "edge_exhaustion", None)
-    if not isinstance(exhaust, dict):
-        exhaust = {}
-    for key, w in graph.edges.items():
-        try:
-            w = float(w)
-        except Exception:
-            continue
-        try:
-            exhaustion = float(exhaust.get(key, 0.0) or 0.0)
-        except Exception:
-            exhaustion = 0.0
-        if exhaustion != exhaustion or exhaustion in (float("inf"), float("-inf")):
-            exhaustion = 0.0
-        retention = max(0.0, 1.0 - 0.8 * exhaustion)
-        fatigued = w * retention
-        # не завышаем исходно малые веса и не увеличиваем при утомлении
-        out[key] = fatigued if (w >= floor and fatigued >= floor) else w
+    if graph is not None and hasattr(graph, "edges") and isinstance(graph.edges, dict) \
+            and st is not None and floor >= 0:
+        exhaust = getattr(st, "edge_exhaustion", None)
+        if not isinstance(exhaust, dict):
+            exhaust = {}
+        for key, w in graph.edges.items():
+            try:
+                w = float(w)
+            except Exception:
+                w = None
+            if w is not None:
+                try:
+                    exhaustion = float(exhaust.get(key, 0.0) or 0.0)
+                except Exception:
+                    exhaustion = 0.0
+                if exhaustion != exhaustion or exhaustion in (float("inf"), float("-inf")):
+                    exhaustion = 0.0
+                retention = max(0.0, 1.0 - 0.8 * exhaustion)
+                fatigued = w * retention
+                # не завышаем исходно малые веса и не увеличиваем при утомлении
+                out[key] = fatigued if (w >= floor and fatigued >= floor) else w
     return out
 
 

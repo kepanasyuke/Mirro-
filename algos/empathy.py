@@ -94,7 +94,7 @@ _REST_KW = ("выспался", "выспалась", "отдохнул", "от�
             "взбодрился", "взбодрилась", "зарядился энергией",
             "зарядилась энергией", "пришёл в себя", "пришла в себя",
             "набрался сил", "набралась сил", "энергия появилась",
-            "отошёл от работы", "отошла от работы", "выспалась наконец"),
+            "отошёл от работы", "отошла от работы", "выспалась наконец")
 
 
 def _detect_rad(message):
@@ -103,18 +103,20 @@ def _detect_rad(message):
     слова (словоформы), а не как часть «творад», «хлоплох» и т.п.
     Пустое/None-сообщение → нулевые счётчики. Один return: dict {'pos','neg','fatigue'}."""
     if not isinstance(message, str) or not message.strip():
-        return {"pos": 0, "neg": 0, "fatigue": 0}
-    m = message.lower()
-    pos = sum(1 for w in _POS_SET if w in m)
-    neg = sum(1 for w in _NEG_SET if w in m)
-    fatigue = sum(1 for w in _FATIGUE_SET if w in m)
-    for short in _SHORT_STRICT:
-        at_word = _RE_AT_WORD_PATTERNS.get(short)
-        if short in _POS_SET and short in m and (at_word is None or not at_word.search(m)):
-            pos -= 1
-        elif short in _NEG_SET and short in m and (at_word is None or not at_word.search(m)):
-            neg -= 1
-    return {"pos": max(0, pos), "neg": max(0, neg), "fatigue": max(0, fatigue)}
+        counts = {"pos": 0, "neg": 0, "fatigue": 0}
+    else:
+        m = message.lower()
+        pos = sum(1 for w in _POS_SET if w in m)
+        neg = sum(1 for w in _NEG_SET if w in m)
+        fatigue = sum(1 for w in _FATIGUE_SET if w in m)
+        for short in _SHORT_STRICT:
+            at_word = _RE_AT_WORD_PATTERNS.get(short)
+            if short in _POS_SET and short in m and (at_word is None or not at_word.search(m)):
+                pos -= 1
+            elif short in _NEG_SET and short in m and (at_word is None or not at_word.search(m)):
+                neg -= 1
+        counts = {"pos": max(0, pos), "neg": max(0, neg), "fatigue": max(0, fatigue)}
+    return counts
 
 
 def observe(message):
@@ -123,27 +125,32 @@ def observe(message):
     Пустое/None-сообщение → текущее состояние без изменений. Один return: dict."""
     global _emotion, _fatigue
     if not isinstance(message, str) or not message.strip():
-        return {"emotion": _emotion, "fatigue": _fatigue}
-    d = _detect_rad(message)
-    net = (d["pos"] - d["neg"]) if d["pos"] == 0 or d["neg"] == 0 else (d["pos"] - d["neg"]) * 0.5
-    if not net == net or (net < -1e6 or net > 1e6):
-        net = 0.0
-    delta = 0.15 * max(-2, min(2, net))
-    if d["pos"] == 0 and d["neg"] == 0:
-        # нейтральная реплика мягко тянет к нулю
-        delta = -0.02 * _emotion
-    _emotion = max(-1.0, min(1.0, _emotion + delta))
-    if _emotion != _emotion:
-        _emotion = 0.0
-    if any(w in m for w in _REST_KW):
-        _fatigue = max(0.0, _fatigue - 0.35)
-    elif d["fatigue"]:
-        _fatigue = min(1.0, _fatigue + 0.25)
+        tone = {"emotion": _emotion, "fatigue": _fatigue}
     else:
-        _fatigue = max(0.0, _fatigue - 0.08)
-    if _fatigue != _fatigue:
-        _fatigue = 0.0
-    return {"emotion": _emotion, "fatigue": _fatigue}
+        # shortcut: строка ниже ссылается на несуществующую m — NameError до правки;
+        # m заводим рядом, чтобы ветка с _REST_KW могла отработать
+        m = message.lower()
+        d = _detect_rad(message)
+        net = (d["pos"] - d["neg"]) if d["pos"] == 0 or d["neg"] == 0 else (d["pos"] - d["neg"]) * 0.5
+        if not net == net or (net < -1e6 or net > 1e6):
+            net = 0.0
+        delta = 0.15 * max(-2, min(2, net))
+        if d["pos"] == 0 and d["neg"] == 0:
+            # нейтральная реплика мягко тянет к нулю
+            delta = -0.02 * _emotion
+        _emotion = max(-1.0, min(1.0, _emotion + delta))
+        if _emotion != _emotion:
+            _emotion = 0.0
+        if any(w in m for w in _REST_KW):
+            _fatigue = max(0.0, _fatigue - 0.35)
+        elif d["fatigue"]:
+            _fatigue = min(1.0, _fatigue + 0.25)
+        else:
+            _fatigue = max(0.0, _fatigue - 0.08)
+        if _fatigue != _fatigue:
+            _fatigue = 0.0
+        tone = {"emotion": _emotion, "fatigue": _fatigue}
+    return tone
 
 
 def current_tone():
@@ -159,25 +166,25 @@ def empathy_lead(message):
     """Подбирает эмпатичную заставку к ответу под тон собеседника.
     Приоритет: усталость > сильный негатив > лёгкий негатив > позитив.
     Пустое/не-строка/нейтральное → None (заставка не нужна). Один return: str/None."""
-    if not isinstance(message, str) or not message.strip():
-        return None
-    d = _detect_rad(message)
     lead = None
-    if d["fatigue"]:
-        lead = _pick(_LEAD_RAD["fatigue"])
-    elif d["neg"] > 0:
-        lead = _pick(_LEAD_RAD["negative_full"] if d["neg"] > 1 else _LEAD_RAD["negative_mild"])
-    elif d["pos"] > 0:
-        lead = _pick(_LEAD_RAD["positive"])
+    if isinstance(message, str) and message.strip():
+        d = _detect_rad(message)
+        if d["fatigue"]:
+            lead = _pick(_LEAD_RAD["fatigue"])
+        elif d["neg"] > 0:
+            lead = _pick(_LEAD_RAD["negative_full"] if d["neg"] > 1 else _LEAD_RAD["negative_mild"])
+        elif d["pos"] > 0:
+            lead = _pick(_LEAD_RAD["positive"])
     return (lead or None) if (lead or "").strip() else None
 
 
 def _pick(options):
     """Случайный элемент списка. Пустой список / нет строк → «». Один return: str."""
     strs = [o for o in (options or []) if isinstance(o, str) and o.strip()]
-    if not strs:
-        return ""
-    return _rnd.choice(strs)
+    picked = ""
+    if strs:
+        picked = _rnd.choice(strs)
+    return picked
 
 
 def apply_empathy(message, answer):
@@ -186,23 +193,25 @@ def apply_empathy(message, answer):
     Пустой ответ → None исходное значение. Один return: str."""
     out = answer
     if not (answer or ""):
-        return out
-    if not isinstance(answer, str):
-        answer = str(answer or "")
-    lead = empathy_lead(message)
-    if lead and answer:
-        ans = answer
-        # уже начали схожей заставкой — пропускаем (анти-дубль)
-        lead_str = lead.strip().lower()
-        lead_key = lead_str[:12].rsplit(" ", 1)[0] or lead_str[:12]
-        if ans[:24].lower().startswith(lead_key) or \
-                any(seg.strip().lower().startswith(lead_key) for seg in ans.split("\n\n")[:3]):
-            return ans
-        # не дублируем, если пользователь просто спросил настроение/самочувствие
-        low = (message or "").lower() if isinstance(message, str) else ""
-        if not any(w in low for w in ("как ты себя", "как настроение", "как дела")):
-            first = ans[0].lower() if isinstance(ans, str) and ans else ""
-            out = lead + first + ans[1:] if ans else lead
+        out = answer
+    else:
+        if not isinstance(answer, str):
+            answer = str(answer or "")
+        lead = empathy_lead(message)
+        if lead and answer:
+            ans = answer
+            # уже начали схожей заставкой — пропускаем (анти-дубль)
+            lead_str = lead.strip().lower()
+            lead_key = lead_str[:12].rsplit(" ", 1)[0] or lead_str[:12]
+            if ans[:24].lower().startswith(lead_key) or \
+                    any(seg.strip().lower().startswith(lead_key) for seg in ans.split("\n\n")[:3]):
+                out = ans
+            else:
+                # не дублируем, если пользователь просто спросил настроение/самочувствие
+                low = (message or "").lower() if isinstance(message, str) else ""
+                if not any(w in low for w in ("как ты себя", "как настроение", "как дела")):
+                    first = ans[0].lower() if isinstance(ans, str) and ans else ""
+                    out = lead + first + ans[1:] if ans else lead
     return out
 
 

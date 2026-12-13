@@ -40,9 +40,7 @@ _STOP = set(("и","или","а","но","то","как","что","это","мне
 
 
 def _keywords(text):
-    if not isinstance(text, str):
-        return []
-    words = _re.findall(r"[а-яёa-z]{3,}", text.lower())
+    words = _re.findall(r"[а-яёa-z]{3,}", text.lower()) if isinstance(text, str) else []
     return [w for w in words if w not in _STOP]
 
 
@@ -135,57 +133,56 @@ class DialogueMemory:
     def remember(self, user_text, bot_reply=""):
         """Фиксирует реплику: тему + тональность + контекст + резюме-накопление.
         Пустой/не-строковый вход не фиксируется. Один return: list (ключевые слова)."""
-        if not isinstance(user_text, str) or not user_text.strip():
-            return []
-        if not isinstance(bot_reply, str):
-            bot_reply = str(bot_reply or "")
-        kw = _keywords(user_text)
-        if kw:
-            t = tuple(kw[:4])
-            # не накапливаем одну и ту же тему подряд (анти-спам повторных реплик)
-            if not self.topics or self.topics[-1] != t:
-                self.topics.append(t)
-        # тональность простым счётчиком совпадений
-        seg = (user_text + " " + bot_reply).lower()
-        pos = sum(w in seg for w in self.pos_words)
-        neg = sum(w in seg for w in self.neg_words)
-        delta = 0.1 if pos > neg else (-0.1 if neg > pos else 0.0)
-        self.emotion = max(-1.0, min(1.0, self.emotion + delta))
-        # deque вытеснит самую старую реплику — она должна идти в резюме,
-        # а не исчезать: раньше срез '[:-4]' брался уже ПОСЛЕ вытеснения,
-        # и суть диалога терялась навсегда
-        if self.context.maxlen and len(self.context) >= self.context.maxlen:
-            dropped = self.context[0]
-            if dropped and dropped[0]:
-                self._pending.append(dropped)
-                self._evicted += 1
-        self.context.append((kw, _keywords(bot_reply)))
-        # резюме-накопление: когда реплик становится много — сжимаем старые ключевые
-        # темы в краткое резюме, чтобы долгий диалог не терял суть между сессиями
-        try:
-            if len(self.context) >= self._summary_target and kw:
-                old = " ".join(" ".join(c[0]) for c in (list(self._pending) + list(self.context)[:-4]))
-                self._pending = []
-                words = [w for w in _re.findall(r"[а-яёa-z]{4,}", old) if w not in _STOP]
-                if len(words) >= 4:
-                    # топ ключевых слов старого диалога — это «суть» прошлой беседы
-                    from collections import Counter
-                    top = [w for w, _c in Counter(words).most_common(8)]
-                    if " ".join(top) not in self.summary:
-                        self.summary.append(" ".join(top))
-                        self.summary = self.summary[-8:]
-        except Exception:
-            pass
-        self.save()
+        kw = []
+        if isinstance(user_text, str) and user_text.strip():
+            if not isinstance(bot_reply, str):
+                bot_reply = str(bot_reply or "")
+            kw = _keywords(user_text)
+            if kw:
+                t = tuple(kw[:4])
+                # не накапливаем одну и ту же тему подряд (анти-спам повторных реплик)
+                if not self.topics or self.topics[-1] != t:
+                    self.topics.append(t)
+            # тональность простым счётчиком совпадений
+            seg = (user_text + " " + bot_reply).lower()
+            pos = sum(w in seg for w in self.pos_words)
+            neg = sum(w in seg for w in self.neg_words)
+            delta = 0.1 if pos > neg else (-0.1 if neg > pos else 0.0)
+            self.emotion = max(-1.0, min(1.0, self.emotion + delta))
+            # deque вытеснит самую старую реплику — она должна идти в резюме,
+            # а не исчезать: раньше срез '[:-4]' брался уже ПОСЛЕ вытеснения,
+            # и суть диалога терялась навсегда
+            if self.context.maxlen and len(self.context) >= self.context.maxlen:
+                dropped = self.context[0]
+                if dropped and dropped[0]:
+                    self._pending.append(dropped)
+                    self._evicted += 1
+            self.context.append((kw, _keywords(bot_reply)))
+            # резюме-накопление: когда реплик становится много — сжимаем старые ключевые
+            # темы в краткое резюме, чтобы долгий диалог не терял суть между сессиями
+            try:
+                if len(self.context) >= self._summary_target and kw:
+                    old = " ".join(" ".join(c[0]) for c in (list(self._pending) + list(self.context)[:-4]))
+                    self._pending = []
+                    words = [w for w in _re.findall(r"[а-яёa-z]{4,}", old) if w not in _STOP]
+                    if len(words) >= 4:
+                        # топ ключевых слов старого диалога — это «суть» прошлой беседы
+                        from collections import Counter
+                        top = [w for w, _c in Counter(words).most_common(8)]
+                        if " ".join(top) not in self.summary:
+                            self.summary.append(" ".join(top))
+                            self.summary = self.summary[-8:]
+            except Exception:
+                pass
+            self.save()
         return kw
 
     # ----- интерфейс для try_* -----
     def get_summary(self):
         """Резюме-накопление длинного диалога. Один return: str."""
         summary = [s for s in (self.summary or []) if isinstance(s, str)]
-        if not summary:
-            return ""
-        return " ; ".join(summary)
+        text = " ; ".join(summary) if summary else ""
+        return text
 
     def last_topic(self):
         """Свежая тема последней реплики. Пусто → None. Один return: str|None."""
@@ -201,13 +198,12 @@ class DialogueMemory:
         чтобы избежать ложных пересечений по одному слову. Пустой вход → None.
         Один return: str/None."""
         kw = set(_keywords(user_text))
-        if not kw:
-            return None
         result = None
-        for t in reversed(self.topics):
-            if len(set(t) & kw) >= 2:
-                result = " ".join(t)
-                break
+        if kw:
+            for t in reversed(self.topics):
+                if len(set(t) & kw) >= 2:
+                    result = " ".join(t)
+                    break
         return result
 
     def mood(self, word_ru="да"):
@@ -247,38 +243,37 @@ def _answer_topic(q):
     """Ответ про вспоминание темы (пустой/не-строковый запрос → вежливая фраза).
     Один return: str."""
     if not isinstance(q, str) or not q.strip():
-        return "О чём именно ты хочешь вспомнить?"
-    match = dm.topic_context(q)
-    # совпадения нет — НЕ подставляем последнюю тему как «то, о чём ты
-    # спрашивал»: раньше любой вопрос возвращал «Помню: мы говорили про X»
-    msg = "Мы ещё не обсуждали это — давай начнём."
-    if match:
-        msg = "Помню: мы говорили про «" + match + "»."
-    elif dm.last_topic():
-        msg = "Похожего в памяти нет. Последнее, что мы обсуждали — «" + dm.last_topic() + "»."
+        msg = "О чём именно ты хочешь вспомнить?"
+    else:
+        match = dm.topic_context(q)
+        # совпадения нет — НЕ подставляем последнюю тему как «то, о чём ты
+        # спрашивал»: раньше любой вопрос возвращал «Помню: мы говорили про X»
+        msg = "Мы ещё не обсуждали это — давай начнём."
+        if match:
+            msg = "Помню: мы говорили про «" + match + "»."
+        elif dm.last_topic():
+            msg = "Похожего в памяти нет. Последнее, что мы обсуждали — «" + dm.last_topic() + "»."
     return msg
 
 
 def _has_trigger(q, triggers):
     """Есть ли в запросе любой из триггеров. Один return: bool."""
-    if not q or not triggers:
-        return False
-    return any(w in q for w in triggers)
+    has = bool(q and triggers) and any(w in q for w in triggers)
+    return has
 
 
 def try_dialogue_memory(query):
     """Возвращает ответ строкой, если вопрос про память/историю, иначе None.
     Пустой запрос → None. Один return: str|None."""
-    if not isinstance(query, str) or not query.strip():
-        return None
-    q = query.strip().lower()
     ans = None
-    if _has_trigger(q, _SAY_TOPIC_TRIGGERS):
-        ans = _answer_topic(q)
-    elif _has_trigger(q, _MOOD_TRIGGERS):
-        ans = dm.mood()
-    elif _has_trigger(q, _MEM_TRIGGERS):
-        ans = "В краткосрочной памяти держу последние темы и тон диалога. " + dm.summarize() + "."
+    if isinstance(query, str) and query.strip():
+        q = query.strip().lower()
+        if _has_trigger(q, _SAY_TOPIC_TRIGGERS):
+            ans = _answer_topic(q)
+        elif _has_trigger(q, _MOOD_TRIGGERS):
+            ans = dm.mood()
+        elif _has_trigger(q, _MEM_TRIGGERS):
+            ans = "В краткосрочной памяти держу последние темы и тон диалога. " + dm.summarize() + "."
     return ans
 
 

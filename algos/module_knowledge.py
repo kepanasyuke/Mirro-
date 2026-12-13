@@ -2775,9 +2775,10 @@ fk = FunctionKnowledge()
 
 def _norm_q(q):
     """Нормализует строку для поиска по теме. Не-строка → «». Один return: str."""
-    if not isinstance(q, str):
-        return ""
-    return _re.sub(r"[^а-яёa-z0-9]+", " ", q.lower()).strip()
+    result = ""
+    if isinstance(q, str):
+        result = _re.sub(r"[^а-яёa-z0-9]+", " ", q.lower()).strip()
+    return result
 
 
 _RU_SUFFIXES = ("оты", "оте", "ие", "ый", "ое", "ый", "ов", "ев", "ий", "ые",
@@ -2796,14 +2797,15 @@ _STEM_EXC = {
 def _stem_ru(word):
     """Грубый русский стеммер для сравнения словоформ (с исключениями-основами).
     Не-строка → «». Один return: str."""
-    if not isinstance(word, str):
-        return ""
-    cached = _STEM_CACHE.get(word)
-    if cached is not None:
-        return cached
-    stem = _stem_ru_uncached(word)
-    if len(_STEM_CACHE) < 50000:
-        _STEM_CACHE[word] = stem
+    stem = ""
+    if isinstance(word, str):
+        cached = _STEM_CACHE.get(word)
+        if cached is not None:
+            stem = cached
+        else:
+            stem = _stem_ru_uncached(word)
+            if len(_STEM_CACHE) < 50000:
+                _STEM_CACHE[word] = stem
     return stem
 
 
@@ -2845,45 +2847,44 @@ def _match_by_topic(q):
     глаголы внутри объяснения («работает как насос») иначе перетягивали бы
     чужое понятие: на «как работает телефон» отвечало «_сердце», потому что
     «работает» есть в тексте карточки сердца."""
-    if not (q or "").strip():
-        return None
-    words = [_stem_ru(w) for w in _norm_q(q).split()
-             if len(w) > 2 and w not in _RU_QUESTION_STOP]
-    scored = []
-    for name, info in (fk._by_name or {}).items():
-        if not isinstance(info, dict):
-            continue
-        topic_tokens = {_stem_ru(t) for t in _norm_q(info.get("topic", "")).split()}
-        name_norm = _norm_q(name)
-        hit_words = 0
-        quality = 0.0
-        for w in words:
-            if w in topic_tokens:
-                hit_words += 1
-                quality += 1.0
-            elif w in name_norm:
-                quality += 0.4
-            elif w in _norm_q(info.get("topic", "")):
-                quality += 0.2
-        if hit_words or quality >= 0.4:
-            # полное совпадение по теме — сильный признак
-            exact_topic = bool(words and set(words) <= topic_tokens)
-            scored.append((hit_words, quality, exact_topic, name))
     best_name = None
-    if scored:
-        # сперва точное попадание по теме, затем покрытие и качество;
-        # при равенстве — лексикографически первое имя (детерминизм)
-        scored.sort(key=lambda x: (-x[2], -x[0], -x[1], x[3]))
-        best_name = scored[0][3]
+    if (q or "").strip():
+        words = [_stem_ru(w) for w in _norm_q(q).split()
+                 if len(w) > 2 and w not in _RU_QUESTION_STOP]
+        scored = []
+        for name, info in (fk._by_name or {}).items():
+            if isinstance(info, dict):
+                topic_tokens = {_stem_ru(t) for t in _norm_q(info.get("topic", "")).split()}
+                name_norm = _norm_q(name)
+                hit_words = 0
+                quality = 0.0
+                for w in words:
+                    if w in topic_tokens:
+                        hit_words += 1
+                        quality += 1.0
+                    elif w in name_norm:
+                        quality += 0.4
+                    elif w in _norm_q(info.get("topic", "")):
+                        quality += 0.2
+                if hit_words or quality >= 0.4:
+                    # полное совпадение по теме — сильный признак
+                    exact_topic = bool(words and set(words) <= topic_tokens)
+                    scored.append((hit_words, quality, exact_topic, name))
+        if scored:
+            # сперва точное попадание по теме, затем покрытие и качество;
+            # при равенстве — лексикографически первое имя (детерминизм)
+            scored.sort(key=lambda x: (-x[2], -x[0], -x[1], x[3]))
+            best_name = scored[0][3]
     return best_name
 
 
 def _is_inventory_q(q):
     """Запрос про «сколько/список функций»? Не-строка → False. Один return: bool."""
-    if not isinstance(q, str):
-        return False
-    return any(w in q for w in ("сколько", "список", "все функции", "какие",
-                                "перечисли", "каталог", "перечень"))
+    result = False
+    if isinstance(q, str):
+        result = any(w in q for w in ("сколько", "список", "все функции", "какие",
+                                      "перечисли", "каталог", "перечень"))
+    return result
 
 
 def _has_function_term(q):
@@ -2891,24 +2892,25 @@ def _has_function_term(q):
     функцию (сигнальный глагол вопроса о функции/алгоритме). Пустые бытовые
     реплики («можно тебя спросить», «как дела») не считаются функциональными.
     Не-строка → False. Один return: bool."""
-    if not isinstance(q, str):
-        return False
-    signal = any(w in q for w in ("что такое", "что делает", "расскажи про",
-                                   "как работает", "объясни", "что за", "про функцию",
-                                   "про алгоритм", "какой алгоритм", "какая функция",
-                                   "напиши ", "как реализовать", "что значит",
-                                   "что означает", "означает ли",
-                                   "в чём суть", "зачем нужен", "зачем нужна",
-                                   "опиши", "как устроен", "принцип работы",
-                                   "какой принцип", "в чём идея", "в чём отличие",
-                                   "распиши", "как устроена"))
-    term = any(w in q for w in ("сортировк", "граф", "алгоритм", "функци", "модул",
-                                "сложност", "бинар", "пузырьк", "ейлер", "быстр",
-                                "степанове", "связ", "подграф", "поиск", "стек",
-                                "очередь", "массив", "хеш", "дерево", "фибоначчи",
-                                "бит", "перцептрон", "нейрон", "цикл", "рекурси",
-                                "рекурс", "строк", "память", "данн"))
-    return bool(signal or term)
+    result = False
+    if isinstance(q, str):
+        signal = any(w in q for w in ("что такое", "что делает", "расскажи про",
+                                      "как работает", "объясни", "что за", "про функцию",
+                                      "про алгоритм", "какой алгоритм", "какая функция",
+                                      "напиши ", "как реализовать", "что значит",
+                                      "что означает", "означает ли",
+                                      "в чём суть", "зачем нужен", "зачем нужна",
+                                      "опиши", "как устроен", "принцип работы",
+                                      "какой принцип", "в чём идея", "в чём отличие",
+                                      "распиши", "как устроена"))
+        term = any(w in q for w in ("сортировк", "граф", "алгоритм", "функци", "модул",
+                                    "сложност", "бинар", "пузырьк", "ейлер", "быстр",
+                                    "степанове", "связ", "подграф", "поиск", "стек",
+                                    "очередь", "массив", "хеш", "дерево", "фибоначчи",
+                                    "бит", "перцептрон", "нейрон", "цикл", "рекурси",
+                                    "рекурс", "строк", "память", "данн"))
+        result = bool(signal or term)
+    return result
 
 
 def try_function_knowledge(query):
@@ -2916,11 +2918,9 @@ def try_function_knowledge(query):
     Пустой запрос → None. Один return: str or None."""
     ans = None
     q = (query or "").lower().strip()
-    if not q:
-        return None
     # пустые бытовые реплики («можно тебя спросить», «как дела») не должны
     # перехватываться базой функций — требуется явный термин/сигнал
-    if _has_function_term(q):
+    if q and _has_function_term(q):
         # «что такое энтропия» — вопрос о понятии, а не о функции: карточку
         # кода отдаём только когда спрашивают про функцию/алгоритм/модуль.
         # Но если рядом стоит «что делает / как работает», речь о функции:
@@ -2932,54 +2932,52 @@ def try_function_knowledge(query):
         # не делает запрос вопросом о функции
         asks_function = (("_" in q or any(w in q for w in ("функци", "алгоритм", "модул", "метод", "код", "реализ")))
                          and not _inside_compound(q, "функция") and not _inside_compound(q, "алгоритм"))
-        if asks_definition and not asks_function:
-            return None
-        # инвентарь функций — раньше подбора по словам («сколько функций» не должно
-        # перехватывать «функция Эйлера: сколько чисел...»)
-        if _is_inventory_q(q) and ("функци" in q or "алгоритм" in q or "модул" in q):
-            mods = sorted(getattr(fk, "_by_module", {}) or {})
-            lines = [f"Знаний по функциям: {fk.count()}."]
-            for m in mods:
-                lines.append(f"{m}: {', '.join(fk.module_names(m))}")
-            ans = "\n".join(lines)
-        else:
-            # ищем имя функции: точное вхождение слова или совпадение по стему
-            # (распознает «бинарь», «сортировка пузырьком», падежные формы)
-            q_names = _norm_q(q).split()
-            q_stems = {_stem_ru(w) for w in q_names if len(w) > 2}
-            # составное понятие важнее общего слова: «поиск в ширину» — это
-            # обход в ширину (bfs), а не карточка общего «поиска»
-            from algos import lookup
-            hit = lookup.find(q)
-            precise = None
-            if (hit is not None and hit.get("via") == "registry"
-                    and (hit.get("score") or 0) >= 0.5):
-                cid = str(hit["concept"].get("id") or "").replace(" ", "_")
-                if cid in (fk._by_name or {}):
-                    precise = cid
-            best = []
-            for name in fk._by_name or {}:
-                if not isinstance(name, str) or len(name) <= 2:
-                    continue
-                if name in (" " + q + " . , ? ! ()"):
-                    best.append((2, len(name), name))
-                else:
-                    name_stem = _stem_ru(name)
-                    if name_stem in q_stems:
-                        best.append((1, len(name), name))
-            found = None
-            if best:
-                best.sort(key=lambda x: (-x[0], -x[1]))
-                found = precise or best[0][2]
-            elif precise:
-                found = precise
-            if found:
-                ans = fk.knowledge_for(found)
+        if not (asks_definition and not asks_function):
+            # инвентарь функций — раньше подбора по словам («сколько функций» не должно
+            # перехватывать «функция Эйлера: сколько чисел...»)
+            if _is_inventory_q(q) and ("функци" in q or "алгоритм" in q or "модул" in q):
+                mods = sorted(getattr(fk, "_by_module", {}) or {})
+                lines = [f"Знаний по функциям: {fk.count()}."]
+                for m in mods:
+                    lines.append(f"{m}: {', '.join(fk.module_names(m))}")
+                ans = "\n".join(lines)
             else:
-                # по теме описания (с учётом словоформ)
-                by_topic = _match_by_topic(q)
-                if by_topic:
-                    ans = fk.knowledge_for(by_topic)
+                # ищем имя функции: точное вхождение слова или совпадение по стему
+                # (распознает «бинарь», «сортировка пузырьком», падежные формы)
+                q_names = _norm_q(q).split()
+                q_stems = {_stem_ru(w) for w in q_names if len(w) > 2}
+                # составное понятие важнее общего слова: «поиск в ширину» — это
+                # обход в ширину (bfs), а не карточка общего «поиска»
+                from algos import lookup
+                hit = lookup.find(q)
+                precise = None
+                if (hit is not None and hit.get("via") == "registry"
+                        and (hit.get("score") or 0) >= 0.5):
+                    cid = str(hit["concept"].get("id") or "").replace(" ", "_")
+                    if cid in (fk._by_name or {}):
+                        precise = cid
+                best = []
+                for name in fk._by_name or {}:
+                    if isinstance(name, str) and len(name) > 2:
+                        if name in (" " + q + " . , ? ! ()"):
+                            best.append((2, len(name), name))
+                        else:
+                            name_stem = _stem_ru(name)
+                            if name_stem in q_stems:
+                                best.append((1, len(name), name))
+                found = None
+                if best:
+                    best.sort(key=lambda x: (-x[0], -x[1]))
+                    found = precise or best[0][2]
+                elif precise:
+                    found = precise
+                if found:
+                    ans = fk.knowledge_for(found)
+                else:
+                    # по теме описания (с учётом словоформ)
+                    by_topic = _match_by_topic(q)
+                    if by_topic:
+                        ans = fk.knowledge_for(by_topic)
     return ans
 
 
@@ -2987,17 +2985,18 @@ def _names_a_function(q):
     """В запросе прямо названа известная функция («какая функция mean»).
     Тогда отвечает база функций, а не общее определение слова «функция».
     Один return: bool."""
-    if not isinstance(q, str) or not q:
-        return False
-    plain = _norm_q(q)
-    words = set(plain.split())
-    stems = {_stem_ru(word) for word in words if len(word) > 2}
-    names = [name for name in (fk._by_name or {})
-             if isinstance(name, str) and len(name) > 2 and not name.startswith("_")]
-    # «bubble_sort» после нормализации становится «bubble sort», поэтому
-    # имя функции проверяем и с пробелом вместо подчёркивания
-    return any(name in words or _stem_ru(name) in stems
-               or name.replace("_", " ") in plain for name in names)
+    result = False
+    if isinstance(q, str) and q:
+        plain = _norm_q(q)
+        words = set(plain.split())
+        stems = {_stem_ru(word) for word in words if len(word) > 2}
+        names = [name for name in (fk._by_name or {})
+                 if isinstance(name, str) and len(name) > 2 and not name.startswith("_")]
+        # «bubble_sort» после нормализации становится «bubble sort», поэтому
+        # имя функции проверяем и с пробелом вместо подчёркивания
+        result = any(name in words or _stem_ru(name) in stems
+                     or name.replace("_", " ") in plain for name in names)
+    return result
 
 
 _QUESTION_WORDS = frozenset((
@@ -3024,46 +3023,44 @@ def _precise_topic(q):
     Один return: str|None. Одиночное слово («поиск») темой не считается."""
     text = _norm_q(q)
     words_now = set(text.split())
+    result = None
     for cid, info in (fk._by_name or {}).items():
-        if not isinstance(info, dict) or str(cid).startswith("_"):
-            continue
-        topic = _norm_q(str(info.get("topic") or ""))
-        if not topic:
-            continue
-        if " " in topic and topic in text:
-            return str(cid)
-        # короткие темы («кеш», «хеш») не попадают в алиасы — ловим словом
-        if topic in words_now and _topic_covers(text, topic):
-            return str(cid)
-    from algos import lookup
-    hit = lookup.find(q)
-    if hit is None:
-        return None
-    concept = hit.get("concept") or {}
-    # id в реестре печатается с пробелом («entangled pair»), ключ глоссы — с «_»
-    cid = str(concept.get("id") or "").replace(" ", "_")
-    keys = fk._by_name or {}
-    # понятие-«_термин» из глоссы: id без подчёркивания, ключ с ним
-    if cid not in keys and ("_" + cid) in keys:
-        cid = "_" + cid
-    if not cid or cid not in keys:
-        return None
-    info = fk._by_name.get(cid) or {}
-    alias = _norm_q(str(hit.get("alias") or ""))
-    topic = _norm_q(str(info.get("topic") or ""))
-    words = set(text.split())
-    # годятся и другие алиасы понятия: «квантовая запутанность» — это же
-    # понятие, а не только его короткая тема «запутанность»
-    variants = [alias, topic] + [str(a) for a in (concept.get("aliases") or ())]
-    covering = [v for v in variants if v and _topic_covers(text, v)]
-    for phrase in covering:
-        # фраза целиком или точное слово темы («токен», «запутанность»);
-        # общее слово-понятие («поиск») отдаём общему «_»-понятию
-        if " " in phrase and phrase in text:
-            return cid
-        if phrase == topic and phrase in words and len(phrase) >= 3:
-            return cid
-    return None
+        if result is None and isinstance(info, dict) and not str(cid).startswith("_"):
+            topic = _norm_q(str(info.get("topic") or ""))
+            if topic:
+                if " " in topic and topic in text:
+                    result = str(cid)
+                elif topic in words_now and _topic_covers(text, topic):
+                    # короткие темы («кеш», «хеш») не попадают в алиасы — ловим словом
+                    result = str(cid)
+    if result is None:
+        from algos import lookup
+        hit = lookup.find(q)
+        if hit is not None:
+            concept = hit.get("concept") or {}
+            # id в реестре печатается с пробелом («entangled pair»), ключ глоссы — с «_»
+            cid = str(concept.get("id") or "").replace(" ", "_")
+            keys = fk._by_name or {}
+            # понятие-«_термин» из глоссы: id без подчёркивания, ключ с ним
+            if cid not in keys and ("_" + cid) in keys:
+                cid = "_" + cid
+            if cid and cid in keys:
+                info = fk._by_name.get(cid) or {}
+                alias = _norm_q(str(hit.get("alias") or ""))
+                topic = _norm_q(str(info.get("topic") or ""))
+                words = set(text.split())
+                # годятся и другие алиасы понятия: «квантовая запутанность» — это же
+                # понятие, а не только его короткая тема «запутанность»
+                variants = [alias, topic] + [str(a) for a in (concept.get("aliases") or ())]
+                covering = [v for v in variants if v and _topic_covers(text, v)]
+                for phrase in covering:
+                    # фраза целиком или точное слово темы («токен», «запутанность»);
+                    # общее слово-понятие («поиск») отдаём общему «_»-понятию
+                    if (" " in phrase and phrase in text) \
+                            or (phrase == topic and phrase in words and len(phrase) >= 3):
+                        result = cid
+                        break
+    return result
 
 
 def _inside_compound(query, term):
@@ -3072,12 +3069,13 @@ def _inside_compound(query, term):
     Такое совпадение не делает термин темой вопроса: спрашивали про хеш-функцию,
     а не про функцию вообще.
     """
-    if not term or "-" not in (query or ""):
-        return False
-    for word in _re.split(r"[\s,.;:!?()«»\"']+", query.lower()):
-        if "-" in word and term in word and word != term:
-            return True
-    return False
+    result = False
+    if term and "-" in (query or ""):
+        for word in _re.split(r"[\s,.;:!?()«»\"']+", query.lower()):
+            if "-" in word and term in word and word != term:
+                result = True
+                break
+    return result
 
 
 _EXTRA_CAUSES = {
@@ -3257,41 +3255,42 @@ def why_for(query):
                 if len(word) >= 3 and word.lower()[:3] in heads:
                     why, topic = text, word
                     break
-    if not why or not topic:
-        return ""
-    # род определяем по главному слову: «база данных» — женский
-    head = topic.split()[0] if topic.split() else topic
-    last = head[-1:].lower()
-    # слова на «ь» бывают мужского рода: «огонь нужен», а не «нужна»
-    masc_soft = {"огонь", "день", "путь", "гость", "конь", "дождь", "словарь",
-                 "учитель", "двигатель", "уровень", "портфель", "рубль", "уголь",
-                 "автомобиль", "корабль", "фонарь", "календарь", "словарь"}
-    # «учиться нужно», а не «нужна»: это глагол, а не предмет
-    verb = None
-    if head.lower().endswith(("ться", "тся")):
-        verb = "нужно"
-    elif head.lower() in {"правила", "деньги", "часы", "сутки", "брюки",
-                          "очки", "каникулы", "книги", "витамины"}:
-        verb = "нужны"
-    if verb is not None:
-        pass
-    elif last == "ь":
-        verb = "нужен" if head.lower() in masc_soft else "нужна"
-    elif last in ("а", "я"):
-        verb = "нужна"
-    elif last in ("ы", "и"):
-        verb = "нужны"
-    elif last in ("о", "е"):
-        # средний род: «кино нужно», «искусство нужно»
-        verb = "нужно"
-    else:
-        verb = "нужен"
-    # латинские сокращения пишутся заглавными: «API нужен», а не «Api нужен»
-    shown = {"api": "API", "git": "Git", "docker": "Docker", "sql": "SQL",
-             "http": "HTTP", "json": "JSON", "tcp": "TCP", "udp": "UDP",
-             "gps": "GPS", "ssd": "SSD", "wifi": "Wi-Fi"}.get(topic.lower())
-    title = shown or (topic[0].upper() + topic[1:])
-    return "%s %s, чтобы %s." % (title, verb, why)
+    result = ""
+    if why and topic:
+        # род определяем по главному слову: «база данных» — женский
+        head = topic.split()[0] if topic.split() else topic
+        last = head[-1:].lower()
+        # слова на «ь» бывают мужского рода: «огонь нужен», а не «нужна»
+        masc_soft = {"огонь", "день", "путь", "гость", "конь", "дождь", "словарь",
+                     "учитель", "двигатель", "уровень", "портфель", "рубль", "уголь",
+                     "автомобиль", "корабль", "фонарь", "календарь", "словарь"}
+        # «учиться нужно», а не «нужна»: это глагол, а не предмет
+        verb = None
+        if head.lower().endswith(("ться", "тся")):
+            verb = "нужно"
+        elif head.lower() in {"правила", "деньги", "часы", "сутки", "брюки",
+                              "очки", "каникулы", "книги", "витамины"}:
+            verb = "нужны"
+        if verb is not None:
+            pass
+        elif last == "ь":
+            verb = "нужен" if head.lower() in masc_soft else "нужна"
+        elif last in ("а", "я"):
+            verb = "нужна"
+        elif last in ("ы", "и"):
+            verb = "нужны"
+        elif last in ("о", "е"):
+            # средний род: «кино нужно», «искусство нужно»
+            verb = "нужно"
+        else:
+            verb = "нужен"
+        # латинские сокращения пишутся заглавными: «API нужен», а не «Api нужен»
+        shown = {"api": "API", "git": "Git", "docker": "Docker", "sql": "SQL",
+                 "http": "HTTP", "json": "JSON", "tcp": "TCP", "udp": "UDP",
+                 "gps": "GPS", "ssd": "SSD", "wifi": "Wi-Fi"}.get(topic.lower())
+        title = shown or (topic[0].upper() + topic[1:])
+        result = "%s %s, чтобы %s." % (title, verb, why)
+    return result
 
 
 def cause_for(query):
@@ -3300,15 +3299,13 @@ def cause_for(query):
     words = set(text.split())
     best, best_len = "", 0
     for info in (fk._by_name or {}).values():
-        if not isinstance(info, dict):
-            continue
-        cause = str(info.get("cause") or "").strip()
-        topic = _norm_q(str(info.get("topic") or ""))
-        if not cause or not topic:
-            continue
-        hit = (topic in text) if " " in topic else (topic in words)
-        if hit and len(topic) > best_len:
-            best, best_len = cause, len(topic)
+        if isinstance(info, dict):
+            cause = str(info.get("cause") or "").strip()
+            topic = _norm_q(str(info.get("topic") or ""))
+            if cause and topic:
+                hit = (topic in text) if " " in topic else (topic in words)
+                if hit and len(topic) > best_len:
+                    best, best_len = cause, len(topic)
     if not best:
         words_now = set(_norm_q(query).split())
         for topic, cause in _EXTRA_CAUSES.items():
@@ -3325,98 +3322,93 @@ def try_definition(query):
     Пустой запрос → None. Один return: str|None."""
     ans = None
     q = (query or "").lower().strip()
-    if not q:
-        return None
     # «какая функция mean» — вопрос о функции, карточку отдаёт база функций
     asks_function = any(w in q for w in ("функци", "алгоритм", "модул", "_"))
-    if _names_a_function(q) and asks_function:
-        return ans
-    # составная тема важнее общего «_»-понятия: «поиск в ширину» — это обход,
-    # а не карточка поиска информации. Проверяем до «названа функция»: «SQL»
-    # тоже есть в базе ключом, но это понятие, а не функция
-    # составная глосса важнее короткой: «электрическая цепь» — не «цепь»
-    phrase = None
-    try:
-        q_yo = q.replace("ё", "е")
-        q_words = set(_norm_q(q_yo).split())
-        for key, info in (fk._by_name or {}).items():
-            if not key.startswith("_") or not isinstance(info, dict):
-                continue
-            top = str(info.get("topic") or "").lower().replace("ё", "е")
-            parts = [w for w in top.split() if len(w) > 2]
-            if len(parts) >= 2 and all(w in q_words for w in parts):
-                if phrase is None or len(top) > len(str(phrase[1].get("topic") or "")):
-                    phrase = (key, info)
-    except Exception:
+    if q and not (_names_a_function(q) and asks_function):
+        # составная тема важнее общего «_»-понятия: «поиск в ширину» — это обход,
+        # а не карточка поиска информации. Проверяем до «названа функция»: «SQL»
+        # тоже есть в базе ключом, но это понятие, а не функция
+        # составная глосса важнее короткой: «электрическая цепь» — не «цепь»
         phrase = None
-    if phrase is not None:
-        info = phrase[1]
-        topic = str(info.get("topic") or "это")
-        what = str(info.get("what") or "некое понятие")
-        ex = str(info.get("ex") or "")
-        ans = f"{topic[0].upper() + topic[1:]} — это {what}."
-        if ex.strip():
-            ans += f" Например: {ex}."
-        return ans
-    precise = _precise_topic(q)
-    if precise:
-        info = fk._by_name.get(precise) or {}
-        topic = str(info.get("topic") or "это")
-        what = str(info.get("what") or "некое понятие")
-        ex = str(info.get("ex") or "")
-        ans = f"{topic[0].upper() + topic[1:]} — это {what}."
-        if ex.strip():
-            ans += f" Например: {ex}."
-        return ans
-    # понятия — это ключи в _KNOWLEDGE, начинающиеся с «_»
-    best = []
-    for key in (fk._by_name or {}):
-        if key.startswith("_"):
-            info = fk._by_name[key]
-            if not isinstance(info, dict):
-                continue
-            # матчим по первому слову topic, полному topic, явным tags
-            # и по стему (чтобы распознавать падежи: «нейросетью», «граф_ом»)
-            terms = [str(info.get("topic", "")).split()[0].lower().replace("ё", "е")]
-            full = str(info.get("topic", "")).lower().replace("ё", "е")
-            tags = [t.lower().replace("ё", "е") for t in (info.get("tags") or [])]
-            # ё и е считаем одной буквой: «волонтерство» и «волонтёрство»
-            # должны находить одну и ту же статью
-            q_words = [w.replace("ё", "е") for w in _norm_q(q).split()]
-            q_stems = {_stem_ru(w) for w in q_words if len(w) > 2}
-            hit = None
-            for t in terms:
-                # буквальное совпадение слова важнее совпадения по основе:
-                # «банк» — это организация, а «банка» — сосуд, и основа у них одна
-                # целое слово, а не вхождение: «банк» внутри «банка» — не то же слово
-                if t and t in q_words and not _inside_compound(q, t):
-                    hit = len(t) * 10
-                    break
-                if t and _stem_ru(t) in q_stems and not _inside_compound(q, t):
-                    hit = max(hit or 0, len(t))
-            if hit is None and full in q_words and not _inside_compound(q, full):
-                hit = len(full)
-            if hit is None:
-                for t in tags:
-                    if t and t in q_words and not _inside_compound(q, t):
-                        hit = len(t) * 10
-                        break
-                    if t and _stem_ru(t) in q_stems and not _inside_compound(q, t):
-                        hit = max(hit or 0, len(t))
-            if hit:
-                best.append((hit,
-                             str(info.get("topic", "") or ""),
-                             str(info.get("what", "") or ""),
-                             str(info.get("ex", "") or "")))
-    if best:
-        best.sort(key=lambda x: -x[0])
-        _, topic, what, ex = best[0]
-        topic = topic or "это"
-        what = what or "некое понятие"
-        ans = f"{topic[0].upper() + topic[1:]} — это {what}."
-        # если примера нет — не печатаем «Например: пусто»
-        if ex and str(ex).strip():
-            ans += f" Например: {ex}."
+        try:
+            q_yo = q.replace("ё", "е")
+            q_words = set(_norm_q(q_yo).split())
+            for key, info in (fk._by_name or {}).items():
+                if key.startswith("_") and isinstance(info, dict):
+                    top = str(info.get("topic") or "").lower().replace("ё", "е")
+                    parts = [w for w in top.split() if len(w) > 2]
+                    if len(parts) >= 2 and all(w in q_words for w in parts):
+                        if phrase is None or len(top) > len(str(phrase[1].get("topic") or "")):
+                            phrase = (key, info)
+        except Exception:
+            phrase = None
+        if phrase is not None:
+            info = phrase[1]
+            topic = str(info.get("topic") or "это")
+            what = str(info.get("what") or "некое понятие")
+            ex = str(info.get("ex") or "")
+            ans = f"{topic[0].upper() + topic[1:]} — это {what}."
+            if ex.strip():
+                ans += f" Например: {ex}."
+        if ans is None:
+            precise = _precise_topic(q)
+            if precise:
+                info = fk._by_name.get(precise) or {}
+                topic = str(info.get("topic") or "это")
+                what = str(info.get("what") or "некое понятие")
+                ex = str(info.get("ex") or "")
+                ans = f"{topic[0].upper() + topic[1:]} — это {what}."
+                if ex.strip():
+                    ans += f" Например: {ex}."
+        if ans is None:
+            # понятия — это ключи в _KNOWLEDGE, начинающиеся с «_»
+            best = []
+            for key in (fk._by_name or {}):
+                if key.startswith("_"):
+                    info = fk._by_name[key]
+                    if isinstance(info, dict):
+                        # матчим по первому слову topic, полному topic, явным tags
+                        # и по стему (чтобы распознавать падежи: «нейросетью», «граф_ом»)
+                        terms = [str(info.get("topic", "")).split()[0].lower().replace("ё", "е")]
+                        full = str(info.get("topic", "")).lower().replace("ё", "е")
+                        tags = [t.lower().replace("ё", "е") for t in (info.get("tags") or [])]
+                        # ё и е считаем одной буквой: «волонтерство» и «волонтёрство»
+                        # должны находить одну и ту же статью
+                        q_words = [w.replace("ё", "е") for w in _norm_q(q).split()]
+                        q_stems = {_stem_ru(w) for w in q_words if len(w) > 2}
+                        hit = None
+                        for t in terms:
+                            # буквальное совпадение слова важнее совпадения по основе:
+                            # «банк» — это организация, а «банка» — сосуд, и основа у них одна
+                            # целое слово, а не вхождение: «банк» внутри «банка» — не то же слово
+                            if t and t in q_words and not _inside_compound(q, t):
+                                hit = len(t) * 10
+                                break
+                            if t and _stem_ru(t) in q_stems and not _inside_compound(q, t):
+                                hit = max(hit or 0, len(t))
+                        if hit is None and full in q_words and not _inside_compound(q, full):
+                            hit = len(full)
+                        if hit is None:
+                            for t in tags:
+                                if t and t in q_words and not _inside_compound(q, t):
+                                    hit = len(t) * 10
+                                    break
+                                if t and _stem_ru(t) in q_stems and not _inside_compound(q, t):
+                                    hit = max(hit or 0, len(t))
+                        if hit:
+                            best.append((hit,
+                                         str(info.get("topic", "") or ""),
+                                         str(info.get("what", "") or ""),
+                                         str(info.get("ex", "") or "")))
+            if best:
+                best.sort(key=lambda x: -x[0])
+                _, topic, what, ex = best[0]
+                topic = topic or "это"
+                what = what or "некое понятие"
+                ans = f"{topic[0].upper() + topic[1:]} — это {what}."
+                # если примера нет — не печатаем «Например: пусто»
+                if ex and str(ex).strip():
+                    ans += f" Например: {ex}."
     return ans
 
 

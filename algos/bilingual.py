@@ -57,11 +57,10 @@ def build_aliases():
     Один return: dict."""
     aliases = {}
     for topic in _EN_KB:
-        if not isinstance(topic, str):
-            continue
-        ru = transliterate(topic)
-        if ru and ru != topic and ru not in aliases:
-            aliases[ru] = topic
+        if isinstance(topic, str):
+            ru = transliterate(topic)
+            if ru and ru != topic and ru not in aliases:
+                aliases[ru] = topic
     return aliases
 
 
@@ -80,15 +79,14 @@ def _load_pairs():
     try:
         data = json.loads(MAP_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return ru_to_en, en_to_ru
-    for en, ru in (data.get("map") or {}).items():
-        if not isinstance(ru, str) or "значения" in ru.lower():
-            continue
-        name = _PARENS.sub("", ru).strip().lower()
-        if not name or len(name) < 3:
-            continue
-        ru_to_en.setdefault(name, []).append(en)
-        en_to_ru.setdefault(en, name)
+        data = None
+    if isinstance(data, dict):
+        for en, ru in (data.get("map") or {}).items():
+            if isinstance(ru, str) and "значения" not in ru.lower():
+                name = _PARENS.sub("", ru).strip().lower()
+                if name and len(name) >= 3:
+                    ru_to_en.setdefault(name, []).append(en)
+                    en_to_ru.setdefault(en, name)
     return ru_to_en, en_to_ru
 
 
@@ -129,16 +127,17 @@ def _same_word_form(word, name):
     «мудрость»/«мудрости» — да; «искусство»/«искусственный» — нет.
     Один return: bool."""
     shorter, longer = (word, name) if len(word) <= len(name) else (name, word)
-    if word == name:
-        return True
-    prefix = 0
-    for left, right in zip(shorter, longer):
-        if left != right:
-            break
-        prefix += 1
-    # окончание меняет не больше одной буквы; «искусство»/«искусственный» (Δ=2)
-    # расходятся по словообразованию, а не по падежу
-    return abs(len(word) - len(name)) <= 1 and prefix >= len(shorter) - 1
+    is_same = word == name
+    if not is_same:
+        prefix = 0
+        for left, right in zip(shorter, longer):
+            if left != right:
+                break
+            prefix += 1
+        # окончание меняет не больше одной буквы; «искусство»/«искусственный» (Δ=2)
+        # расходятся по словообразованию, а не по падежу
+        is_same = abs(len(word) - len(name)) <= 1 and prefix >= len(shorter) - 1
+    return is_same
 
 
 def russian_name(topic):
@@ -161,10 +160,12 @@ def _topics_for(word):
 
 def _in_compound(query, word):
     """Слово — только часть дефисного сложного слова: «функция» в «хеш-функция»."""
+    is_compound = False
     for part in _re.split(r"[\s,.;:!?()«»\"']+", (query or "").lower()):
         if "-" in part and part != word and word in part.split("-"):
-            return True
-    return False
+            is_compound = True
+            break
+    return is_compound
 
 
 def find_concept(query):
@@ -191,11 +192,12 @@ def _explain_first(kg, names):
 def summarize(text, limit=320):
     """Сжимает английское определение до 1–2 фраз. Один return: str или None."""
     clean = " ".join((text or "").split())
-    if not clean:
-        return None
-    cut = clean[:limit]
-    dot = cut.rfind(".")
-    result = cut[:dot + 1] if dot > 120 else cut.rstrip(" ,;:") + "…"
+    if clean:
+        cut = clean[:limit]
+        dot = cut.rfind(".")
+        result = cut[:dot + 1] if dot > 120 else cut.rstrip(" ,;:") + "…"
+    else:
+        result = None
     return result
 
 

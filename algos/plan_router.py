@@ -65,11 +65,13 @@ def _clean_side(text):
 def split_pair(query):
     """Две сущности из вопроса сравнения: (первая, вторая) или (None, None)."""
     low = " " + (query or "").lower() + " "
+    pair = (None, None)
     for marker in PAIR_MARKERS:
         if marker in low:
             left, _, right = low.partition(marker)
-            return _clean_side(left), _clean_side(right.strip(" ?.!"))
-    return None, None
+            pair = (_clean_side(left), _clean_side(right.strip(" ?.!")))
+            break
+    return pair
 
 
 def _concept(operation, arguments):
@@ -90,21 +92,21 @@ def _neighbours(operation, arguments):
     from algos.concept_graph import EDGES, neighbours
     value = arguments[0] if arguments else None
     name = value.get("name") if isinstance(value, dict) else value
-    if not isinstance(name, str):
-        return []
-    found = list(neighbours(name, depth=1))
-    if not found:
-        alt = name[1:] if name.startswith("_") else "_" + name
-        found = list(neighbours(alt, depth=1))
-    if not found and isinstance(value, dict):
-        from algos import compose
-        title = (compose.russian_title(value) or "").strip().lower()
-        if len(title) >= 4:
-            for node in EDGES:
-                plain = node.lstrip("_").replace("_", " ").strip().lower()
-                if plain == title:
-                    found = list(neighbours(node, depth=1))
-                    break
+    found = []
+    if isinstance(name, str):
+        found = list(neighbours(name, depth=1))
+        if not found:
+            alt = name[1:] if name.startswith("_") else "_" + name
+            found = list(neighbours(alt, depth=1))
+        if not found and isinstance(value, dict):
+            from algos import compose
+            title = (compose.russian_title(value) or "").strip().lower()
+            if len(title) >= 4:
+                for node in EDGES:
+                    plain = node.lstrip("_").replace("_", " ").strip().lower()
+                    if plain == title:
+                        found = list(neighbours(node, depth=1))
+                        break
     return found[:4]
 
 
@@ -196,18 +198,17 @@ def plan_for(intent, query):
 
 def _short_definition(concept, limit=110):
     """Первое предложение русского описания понятия, не длиннее предела."""
-    if not isinstance(concept, dict):
-        return ""
-    text = " ".join((concept.get("ru") or "").split())
-    if not text:
-        return ""
-    stop = text.find(". ")
-    if stop > 0:
-        text = text[:stop]
-    text = text.rstrip(" .;:,")
-    if len(text) > limit:
-        cut = text.rfind(" ", 0, limit)
-        text = text[:cut if cut > 0 else limit].rstrip(" ,;:") + "…"
+    text = ""
+    if isinstance(concept, dict):
+        text = " ".join((concept.get("ru") or "").split())
+    if text:
+        stop = text.find(". ")
+        if stop > 0:
+            text = text[:stop]
+        text = text.rstrip(" .;:,")
+        if len(text) > limit:
+            cut = text.rfind(" ", 0, limit)
+            text = text[:cut if cut > 0 else limit].rstrip(" ,;:") + "…"
     return text
 
 
@@ -218,21 +219,24 @@ def _saying(concept, name):
     поэтому повтор убираем, иначе выходит «Стек — Стек — это структура…».
     """
     text = _short_definition(concept)
-    if not (name and text):
-        return ""
-    low = text.lower()
-    if low.startswith(name.lower()):
-        text = text[len(name):].lstrip(" —-–:,").strip()
-        if text.lower().startswith("это "):
-            text = text[4:]
-    return "%s — %s" % (name, text) if len(text) >= 8 else ""
+    result = ""
+    if name and text:
+        low = text.lower()
+        if low.startswith(name.lower()):
+            text = text[len(name):].lstrip(" —-–:,").strip()
+            if text.lower().startswith("это "):
+                text = text[4:]
+        if len(text) >= 8:
+            result = "%s — %s" % (name, text)
+    return result
 
 
 def _list_text(items):
     """Список имён в читаемую строку; подчёркивания коротких записей убираем."""
-    if not items:
-        return "нет"
-    return ", ".join(str(item).replace("_", " ").strip() for item in items)
+    result = "нет"
+    if items:
+        result = ", ".join(str(item).replace("_", " ").strip() for item in items)
+    return result
 
 
 def _is_russian(text):
@@ -248,22 +252,20 @@ def _canon_topic(word):
     best, best_score = "", (0, 0)
     if len(low) >= 4:
         for info in (fk._by_name or {}).values():
-            if not isinstance(info, dict):
-                continue
-            candidates = [str(info.get("topic") or "")] + [str(t) for t in (info.get("tags") or [])]
-            for cand in candidates:
-                cand = cand.strip().lower()
-                if len(cand) < 4:
-                    continue
-                common = 0
-                for x, y in zip(low, cand):
-                    if x != y:
-                        break
-                    common += 1
-                # «массива» ближе к «массив», чем к «масса»: решает общий префикс
-                score = (common, int(cand == low), -len(cand))
-                if common >= 4 and score > best_score:
-                    best, best_score = cand, score
+            if isinstance(info, dict):
+                candidates = [str(info.get("topic") or "")] + [str(t) for t in (info.get("tags") or [])]
+                for cand in candidates:
+                    cand = cand.strip().lower()
+                    # «массива» ближе к «массив», чем к «масса»: решает общий префикс
+                    if len(cand) >= 4:
+                        common = 0
+                        for x, y in zip(low, cand):
+                            if x != y:
+                                break
+                            common += 1
+                        score = (common, int(cand == low), -len(cand))
+                        if common >= 4 and score > best_score:
+                            best, best_score = cand, score
     return best
 
 

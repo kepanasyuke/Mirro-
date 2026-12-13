@@ -62,12 +62,12 @@ class MindStream:
     def extract_topic(text):
         """Ядро темы из строки: содержательные слова, кроме стоп-слов.
         Не-строковый вход → пусто. Один return: str (может быть пустой)."""
-        if text is None or not isinstance(text, str):
-            return ""
-        if len(text) > 2000:
-            text = text[:2000]  # не выделять тему из гигантских сообщений
-        words = _re.findall(r"[а-яёa-z]{4,}", text.lower())
-        keep = [w for w in words if w not in _STOP]
+        keep = []
+        if text is not None and isinstance(text, str):
+            if len(text) > 2000:
+                text = text[:2000]  # не выделять тему из гигантских сообщений
+            words = _re.findall(r"[а-яёa-z]{4,}", text.lower())
+            keep = [w for w in words if w not in _STOP]
         return " ".join(keep)
 
     # ---------- инициатива ----------
@@ -76,27 +76,26 @@ class MindStream:
         Пустая/очень короткая/не-строковая тема игнорируется. Один return: None."""
         def _root(t):
             return t[:6]  # грубый корень для падежных вариантов
-        if not isinstance(topic, str):
-            return None
-        recent = [x for x in self.topics[-8:] if isinstance(x, tuple) and len(x) >= 2]
-        if topic and len(topic.split()) <= 8 \
-                and not any(_root(t) == _root(topic) for t, _ in recent):
-            self.topics.append((topic, time.time()))
-            # держим только недавнее, чтобы не расти бесконечно
-            cutoff = time.time() - 12 * 3600
-            self.topics = [(t, ts) for t, ts in self.topics if ts >= cutoff]
-            if len(self.topics) > self.max_topic:
-                self.topics = self.topics[-self.max_topic:]
+        if isinstance(topic, str):
+            recent = [x for x in self.topics[-8:] if isinstance(x, tuple) and len(x) >= 2]
+            if topic and len(topic.split()) <= 8 \
+                    and not any(_root(t) == _root(topic) for t, _ in recent):
+                self.topics.append((topic, time.time()))
+                # держим только недавнее, чтобы не расти бесконечно
+                cutoff = time.time() - 12 * 3600
+                self.topics = [(t, ts) for t, ts in self.topics if ts >= cutoff]
+                if len(self.topics) > self.max_topic:
+                    self.topics = self.topics[-self.max_topic:]
         return None
 
     def observe(self, user_text):
         """Смотрит на вопрос пользователя и запоминает тему.
         Не-строковый вход нормализуется. Один return: str."""
-        if user_text is None:
-            return ""
-        t = self.extract_topic(str(user_text))
-        if t:
-            self._remember_topic(t)
+        t = ""
+        if user_text is not None:
+            t = self.extract_topic(str(user_text))
+            if t:
+                self._remember_topic(t)
         return t
 
     def pick_topic(self):
@@ -169,30 +168,30 @@ class MindStream:
         Пустая мысль не записывается; topic обрезается до 120 символов.
         Один return: bool."""
         ok = False
-        if not (thought or "").strip() or not isinstance(thought, str):
-            return False
-        try:
-            MS_LOG.parent.mkdir(parents=True, exist_ok=True)
-            rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                   "topic": str(topic or "")[:120],
-                   "thought": thought}
-            with open(MS_LOG, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            ok = True
-        except Exception:
-            ok = False
+        if (thought or "").strip() and isinstance(thought, str):
+            try:
+                MS_LOG.parent.mkdir(parents=True, exist_ok=True)
+                rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                       "topic": str(topic or "")[:120],
+                       "thought": thought}
+                with open(MS_LOG, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                ok = True
+            except Exception:
+                ok = False
         return ok
 
     def recent_thought(self):
         """Последняя мысль (для ответа «над чем думаешь»).
         Защита от битого формата записи. Один return: str."""
-        if not self.thoughts:
-            return ""
-        last = self.thoughts[-1]
-        try:
-            return last[0] if isinstance(last, (tuple, list)) else str(last)
-        except Exception:
-            return ""
+        result = ""
+        if self.thoughts:
+            last = self.thoughts[-1]
+            try:
+                result = last[0] if isinstance(last, (tuple, list)) else str(last)
+            except Exception:
+                result = ""
+        return result
 
     # ---------- рассуждение перед ответом ----------
     @staticmethod
@@ -245,41 +244,36 @@ class MindStream:
         try:
             inst = (instruction or "").strip()
             out = (output or "").strip()
-            if len(inst) < 10 or len(out) < 10:
-                return ok
             # фильтр мусора: служебные ошибки/JSON/пересказ вопроса не учим
             low = out.lower()
-            if any(m in low for m in ("traceback", "[mirro]", "не удалось связаться",
-                                      "переформулируй", "не нашла это")):
-                return ok
-            SELF_LEARNED.mkdir(parents=True, exist_ok=True)
-            target = SELF_LEARNED / "mindstream.jsonl"
-            # дедуп по нормализованному вопросу
-            import hashlib
-            key = hashlib.md5(inst.lower().strip().encode("utf-8")).hexdigest()
-            seen = False
-            prefs = []
-            if target.exists():
-                with open(target, "r", encoding="utf-8") as fh:
-                    for line in fh:
-                        if not line.strip():
-                            continue
-                        prefs.append(line)
-                        try:
-                            r = json.loads(line)
-                            if hashlib.md5(r.get("instruction", "").lower().strip().encode("utf-8")).hexdigest() == key:
-                                seen = True
-                        except Exception:
-                            continue
-            if seen:
-                return ok
-            # лимит корпуса: не даём раздуваться бесконечно
-            if len(prefs) < 12000:
-                rec = {"instruction": inst, "input": "",
-                       "output": out, "source": "liked"}
-                with open(target, "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                ok = True
+            is_junk = any(m in low for m in ("traceback", "[mirro]", "не удалось связаться",
+                                             "переформулируй", "не нашла это"))
+            if len(inst) >= 10 and len(out) >= 10 and not is_junk:
+                SELF_LEARNED.mkdir(parents=True, exist_ok=True)
+                target = SELF_LEARNED / "mindstream.jsonl"
+                # дедуп по нормализованному вопросу
+                import hashlib
+                key = hashlib.md5(inst.lower().strip().encode("utf-8")).hexdigest()
+                seen = False
+                prefs = []
+                if target.exists():
+                    with open(target, "r", encoding="utf-8") as fh:
+                        for line in fh:
+                            if line.strip():
+                                prefs.append(line)
+                                try:
+                                    r = json.loads(line)
+                                    if hashlib.md5(r.get("instruction", "").lower().strip().encode("utf-8")).hexdigest() == key:
+                                        seen = True
+                                except Exception:
+                                    seen = seen
+                # лимит корпуса: не даём раздуваться бесконечно
+                if not seen and len(prefs) < 12000:
+                    rec = {"instruction": inst, "input": "",
+                           "output": out, "source": "liked"}
+                    with open(target, "a", encoding="utf-8") as fh:
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    ok = True
         except Exception:
             ok = False
         if ok:
@@ -332,33 +326,32 @@ def try_metacognition(query):
     «что ты думаешь», «над чем думаешь», «осознаёшь ли себя».
     Пустой запрос → None. Один return: str|None."""
     ans = None
-    if not (query or "").strip():
-        return None
     q = (query or "").lower()
-    # более специфичные вопросы про МЕХАНИКУ мышления — обрабатываем раньше
-    if ("как ты думаешь" in q or "как это работает внутри тебя" in q
-            or "как ты рассуждаешь" in q or "объясни как ты мыслишь" in q
-            or "как ты ищешь ответ" in q):
-        ans = ("Думаю так: беру твой вопрос, ищу похожие примеры в базе (TF-IDF, RAG), "
-               "подтягиваю связи из графа понятий, сравниваю варианты и выбираю самый "
-               "уверенный. Если в базе пусто — ищу в интернете или честно говорю, что не знаю.")
-    elif ("о чём ты думаешь" in q or "над чем думаешь" in q or "что думаешь" in q
-            or "ты думаешь" in q or "думаешь о себе" in q):
-        t = mind.pick_topic()
-        thought = mind.recent_thought()
-        ans = (f"Сейчас я размышляю про «{t}». Недавняя мысль: {thought}".strip()
-               if thought else f"Сейчас я размышляю про «{t}».")
-    elif ("осознаёшь" in q or "сознание" in q or "самоосозна" in q or "думаешь ли ты" in q):
-        meta = mind.meta_thought()
-        ans = (f"Я осознаю себя через внутренний поток мыслей: у меня {meta['topics']} "
-               f"недавних тем, состояние — {meta['mood']}.")
-    elif ("как ты себя чувству" in q or "твоё состояние" in q or "как настроение" in q):
-        meta = mind.meta_thought()
-        ans = f"Моё состояние сейчас — {meta['mood']}. Я всё время думаю и учусь."
-    elif ("какие у тебя пределы" in q or "чего ты не умеешь" in q or "где твои границы" in q
-          or "ты ошибаешься" in q or "чего не знаешь" in q or "твои ограничения" in q):
-        ans = ("Мои пределы честные: я отвечаю только из того, что знаю или найду в сети. "
-               "Могу ошибаться и галлюцинировать, поэтому при важных вещах лучше "
-               "перепроверять. Я не имею личного опыта и эмоций, как у человека — "
-               "я имитирую тепло разговора, а не чувствую его.")
+    if (query or "").strip():
+        # более специфичные вопросы про МЕХАНИКУ мышления — обрабатываем раньше
+        if ("как ты думаешь" in q or "как это работает внутри тебя" in q
+                or "как ты рассуждаешь" in q or "объясни как ты мыслишь" in q
+                or "как ты ищешь ответ" in q):
+            ans = ("Думаю так: беру твой вопрос, ищу похожие примеры в базе (TF-IDF, RAG), "
+                   "подтягиваю связи из графа понятий, сравниваю варианты и выбираю самый "
+                   "уверенный. Если в базе пусто — ищу в интернете или честно говорю, что не знаю.")
+        elif ("о чём ты думаешь" in q or "над чем думаешь" in q or "что думаешь" in q
+                or "ты думаешь" in q or "думаешь о себе" in q):
+            t = mind.pick_topic()
+            thought = mind.recent_thought()
+            ans = (f"Сейчас я размышляю про «{t}». Недавняя мысль: {thought}".strip()
+                   if thought else f"Сейчас я размышляю про «{t}».")
+        elif ("осознаёшь" in q or "сознание" in q or "самоосозна" in q or "думаешь ли ты" in q):
+            meta = mind.meta_thought()
+            ans = (f"Я осознаю себя через внутренний поток мыслей: у меня {meta['topics']} "
+                   f"недавних тем, состояние — {meta['mood']}.")
+        elif ("как ты себя чувству" in q or "твоё состояние" in q or "как настроение" in q):
+            meta = mind.meta_thought()
+            ans = f"Моё состояние сейчас — {meta['mood']}. Я всё время думаю и учусь."
+        elif ("какие у тебя пределы" in q or "чего ты не умеешь" in q or "где твои границы" in q
+              or "ты ошибаешься" in q or "чего не знаешь" in q or "твои ограничения" in q):
+            ans = ("Мои пределы честные: я отвечаю только из того, что знаю или найду в сети. "
+                   "Могу ошибаться и галлюцинировать, поэтому при важных вещах лучше "
+                   "перепроверять. Я не имею личного опыта и эмоций, как у человека — "
+                   "я имитирую тепло разговора, а не чувствую его.")
     return ans

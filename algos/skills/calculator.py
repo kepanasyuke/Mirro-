@@ -40,63 +40,76 @@ def _to_expr(query):
     text = re.sub(r"(?<=\d)\s*[xх]\s*(?=\d|[(-])", "*", text)
     tokens = re.findall(r"\d+(?:\.\d+)?|[-+*/%()]|[^\W\d_]+|\S", text)
     parts = []
+    is_valid = True
     for token in tokens:
         if re.fullmatch(r"\d+(?:\.\d+)?", token) or token in "-+*/%()":
             parts.append(token)
         elif token in _HINTS or token in _NOISE:
-            continue
+            pass
         elif token == ".":
-            return ""
+            is_valid = False
+            break
         else:
-            return ""
+            is_valid = False
+            break
     expr = "".join(parts)
-    return "" if len(expr) < 2 or not re.search(r"[-+*/%]", expr) else expr
+    if not is_valid or len(expr) < 2 or not re.search(r"[-+*/%]", expr):
+        expr = ""
+    return expr
 
 
 def _eval(node):
     if isinstance(node, ast.Expression):
-        return _eval(node.body)
-    if isinstance(node, ast.Constant):
+        value = _eval(node.body)
+    elif isinstance(node, ast.Constant):
         if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
             raise ValueError("bad constant")
-        return node.value
-    if isinstance(node, ast.BinOp) and type(node.op) in _BIN:
+        value = node.value
+    elif isinstance(node, ast.BinOp) and type(node.op) in _BIN:
         left = _eval(node.left)
         right = _eval(node.right)
         if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
             raise ZeroDivisionError("деление на ноль")
         if isinstance(node.op, ast.Pow) and abs(right) > 10000:
             raise ValueError("степень слишком большая")
-        return _BIN[type(node.op)](left, right)
-    if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
-        return _UNARY[type(node.op)](_eval(node.operand))
-    raise ValueError("недопустимое выражение")
+        value = _BIN[type(node.op)](left, right)
+    elif isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
+        value = _UNARY[type(node.op)](_eval(node.operand))
+    else:
+        raise ValueError("недопустимое выражение")
+    return value
 
 
 def _fmt(value):
     if isinstance(value, float):
         if not math.isfinite(value):
-            return None
-        if value.is_integer() and abs(value) < 10 ** 15:
-            return str(int(value))
-        return ("%.10f" % value).rstrip("0").rstrip(".")
-    return str(value)
+            pretty = None
+        elif value.is_integer() and abs(value) < 10 ** 15:
+            pretty = str(int(value))
+        else:
+            pretty = ("%.10f" % value).rstrip("0").rstrip(".")
+    else:
+        pretty = str(value)
+    return pretty
 
 
 def try_calc(query):
     """Ответ на арифметику или None, если это не выражение."""
     expr = _to_expr(query)
-    if not expr or len(expr) > MAX_LEN:
-        return None
-    try:
-        tree = ast.parse(expr, mode="eval")
-        result = _eval(tree)
-    except ZeroDivisionError:
-        return "Делить на ноль нельзя."
-    except (SyntaxError, ValueError, TypeError, OverflowError, RecursionError,
-            MemoryError, ZeroDivisionError):
-        return None
-    pretty = _fmt(result)
-    if pretty is None or (isinstance(result, (int, float)) and abs(result) > 10 ** 15):
-        return "Результат слишком большой."
-    return "%s = %s" % (expr.replace("**", "^"), pretty)
+    ans = None
+    if expr and len(expr) <= MAX_LEN:
+        try:
+            tree = ast.parse(expr, mode="eval")
+            result = _eval(tree)
+        except ZeroDivisionError:
+            ans = "Делить на ноль нельзя."
+        except (SyntaxError, ValueError, TypeError, OverflowError, RecursionError,
+                MemoryError, ZeroDivisionError):
+            ans = None
+        else:
+            pretty = _fmt(result)
+            if pretty is None or (isinstance(result, (int, float)) and abs(result) > 10 ** 15):
+                ans = "Результат слишком большой."
+            else:
+                ans = "%s = %s" % (expr.replace("**", "^"), pretty)
+    return ans

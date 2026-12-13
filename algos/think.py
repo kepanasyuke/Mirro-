@@ -27,19 +27,17 @@ def load_module(name):
     Битый/несуществующий модуль не кэшируется (позволяет повторную попытку).
     Один return: module|None."""
     mod = _cache.get(name)
-    if mod is not None:
-        return mod
-    path = ALGO_DIR / f"{name}.py"
-    if not path.exists():
-        return None
-    try:
-        spec = importlib.util.spec_from_file_location(name, path)
-        candidate = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(candidate)
-        _cache[name] = candidate
-        mod = candidate
-    except Exception:
-        mod = None
+    if mod is None:
+        path = ALGO_DIR / f"{name}.py"
+        if path.exists():
+            try:
+                spec = importlib.util.spec_from_file_location(name, path)
+                candidate = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(candidate)
+                _cache[name] = candidate
+                mod = candidate
+            except Exception:
+                mod = None
     return mod
 
 
@@ -74,7 +72,7 @@ def _numbers(text):
         try:
             out.append(float(x.replace(",", ".")))
         except Exception:
-            continue
+            pass
     return out
 
 
@@ -86,7 +84,7 @@ def _int_numbers(text):
             if float(x).is_integer():
                 out.append(int(x))
         except Exception:
-            continue
+            pass
     return out
 
 
@@ -99,32 +97,34 @@ def classify(query):
     Пустой/None-запрос → None.
     """
     if query is None or not isinstance(query, str) or not query.strip():
-        return None
-    q = query.lower().strip()
-    if len(q) > 2000:
-        # очень длинный «вопрос» — не задача, а текст; не разбираем регулярами
-        return None
+        q = None
+    else:
+        q = query.lower().strip()
+        if len(q) > 2000:
+            # очень длинный «вопрос» — не задача, а текст; не разбираем регулярами
+            q = None
     result = None
-    if result is None:
-        result = _c_simple_math(q)
-    if result is None:
-        result = _c_percent(q)
-    if result is None:
-        result = _c_quadratic(q)
-    if result is None:
-        result = _c_linear(q)
-    if result is None:
-        result = _c_combinatorics(q)
-    if result is None:
-        result = _c_probability(q)
-    if result is None:
-        result = _c_physics(q)
-    if result is None:
-        result = _c_geometry(q)
-    if result is None:
-        result = _c_gcd_lcm_prime(q)
-    if result is None:
-        result = _c_strings_sorts(q)
+    if q is not None:
+        if result is None:
+            result = _c_simple_math(q)
+        if result is None:
+            result = _c_percent(q)
+        if result is None:
+            result = _c_quadratic(q)
+        if result is None:
+            result = _c_linear(q)
+        if result is None:
+            result = _c_combinatorics(q)
+        if result is None:
+            result = _c_probability(q)
+        if result is None:
+            result = _c_physics(q)
+        if result is None:
+            result = _c_geometry(q)
+        if result is None:
+            result = _c_gcd_lcm_prime(q)
+        if result is None:
+            result = _c_strings_sorts(q)
     return result
 
 
@@ -137,8 +137,8 @@ def _c_simple_math(q):
     # не считаем одиночное число без операции (даты, телефоны, номера)
     has_op = any(op in q for op in ("+", "-", "–", "—", "*", "/", "×"))
     if not has_op and not has_math_words:
-        return out
-    if "x" not in q and ("сколько будет" in q or re.search(r"\d+\s*[+\-*/×]\s*\d+", q) or has_math_words):
+        out = None
+    elif "x" not in q and ("сколько будет" in q or re.search(r"\d+\s*[+\-*/×]\s*\d+", q) or has_math_words):
         nums = _numbers(q)
         is_mult = bool("*" in q.replace("×", "*") or "умнож" in q or "умножить" in q)
         has_symbol_mult = bool("×" in q or "*" in q or "умнож" in q or "умножить" in q)
@@ -173,12 +173,11 @@ def _c_percent(q):
             pct = float(m.group(1).replace(",", "."))
             base = float(m.group(3).replace(",", "."))
         except Exception:
-            return None
-        if pct < 0 or base < 0:
-            return None
-        result = pct / 100 * base
-        out = ("математика", "16_university", "percent_of", (pct, base),
-               f"{pct:g}% от {base:g} = {result:.6g}")
+            pct = base = None
+        if pct is not None and base is not None and pct >= 0 and base >= 0:
+            result = pct / 100 * base
+            out = ("математика", "16_university", "percent_of", (pct, base),
+                   f"{pct:g}% от {base:g} = {result:.6g}")
     return out
 
 
@@ -196,10 +195,11 @@ def _c_quadratic(q):
                 b = 1.0 if b_s == "+" else (-1.0 if b_s == "-" else (float(b_s) if b_s not in (None, "") else 0.0))
                 c = 1.0 if c_s == "+" else (-1.0 if c_s == "-" else (float(c_s) if c_s not in (None, "") else 0.0))
             except Exception:
-                return None
-            roots = _solve_quadratic(a, b, c)
-            out = ("математика", "16_university", "solve_quadratic", (a, b, c),
-                   f"{a:g}x²{'+' if b>=0 else ''}{b:g}x{'+' if c>=0 else ''}{c:g}=0 → корни: {roots}")
+                a = b = c = None
+            if a is not None:
+                roots = _solve_quadratic(a, b, c)
+                out = ("математика", "16_university", "solve_quadratic", (a, b, c),
+                       f"{a:g}x²{'+' if b>=0 else ''}{b:g}x{'+' if c>=0 else ''}{c:g}=0 → корни: {roots}")
     return out
 
 
@@ -390,139 +390,142 @@ def _c_strings_sorts(q):
 
 # --- хелперы без импорта модулей (для мгновенных объяснений) ---
 def _comb(n, k):
+    r = 0
     try:
         n, k = int(n), int(k)
+        is_num = True
     except Exception:
-        return 0
-    if n < 0 or k < 0 or k > n:
-        return 0
-    if n > 2000:
-        return 0  # не считаем гигантские сочетания (предотвращает переполнение)
-    k = min(k, n - k)
-    if k == 0:
-        return 1
-    r = 1
-    for i in range(1, k + 1):
-        r = r * (n - k + i) // i
+        is_num = False
+    # не считаем гигантские сочетания (предотвращает переполнение)
+    if is_num and 0 <= k <= n <= 2000:
+        k = min(k, n - k)
+        r = 1
+        for i in range(1, k + 1):
+            r = r * (n - k + i) // i
     return r
 
 
 def _fact(n):
+    r = 1
     try:
         n = int(n)
+        is_num = True
     except Exception:
-        return 1
-    if n < 0 or n > 10000:
-        return 1
-    r = 1
-    for i in range(2, n + 1):
-        r *= i
+        is_num = False
+    if is_num and 0 <= n <= 10000:
+        for i in range(2, n + 1):
+            r *= i
     return r
 
 
 def _gcd(a, b):
     try:
         a, b = abs(int(a)), abs(int(b))
+        is_num = True
     except Exception:
-        return 0
-    while b:
-        a, b = b, a % b
+        is_num = False
+        a = 0
+    if is_num:
+        while b:
+            a, b = b, a % b
     return a
 
 
 def _lcm(a, b):
+    result = 0
     try:
         a, b = int(a), int(b)
+        if a and b:
+            result = abs(a * b) // _gcd(a, b)
     except Exception:
-        return 0
-    return abs(a * b) // _gcd(a, b) if a and b else 0
+        result = 0
+    return result
 
 
 def _isprime(n):
     """Простое ли число (только неотрицательные целые вне bool).
     Не-целое/отрицательное/слишком большое (>2^31) → False. Один return: bool."""
-    if isinstance(n, bool) or not isinstance(n, int) or n < 0 or n > 2 ** 31:
-        return False
-    prime = True
-    if n < 2:
-        prime = False
-    elif n < 4:
-        prime = True
-    elif n % 2 == 0 or n % 3 == 0:
-        prime = False
-    else:
-        i = 5
-        while i * i <= n:
-            if n % i == 0 or n % (i + 2) == 0:
-                prime = False
-                break
-            i += 6
+    prime = not (isinstance(n, bool) or not isinstance(n, int) or n < 0 or n > 2 ** 31)
+    if prime:
+        if n < 2:
+            prime = False
+        elif n < 4:
+            prime = True
+        elif n % 2 == 0 or n % 3 == 0:
+            prime = False
+        else:
+            i = 5
+            while i * i <= n:
+                if n % i == 0 or n % (i + 2) == 0:
+                    prime = False
+                    break
+                i += 6
     return prime
 
 
 def _solve_linear_root(a, b):
     """Корень линейного ax+b=0 (a!=0; a==0 → None). Один return: float|None."""
+    root = None
     try:
         a = float(a)
         b = float(b)
+        is_num = True
     except Exception:
-        return None
-    if a == 0 or a != a or b != b:
-        return None
-    if abs(a) < 1e-15:
-        return None
-    return -b / a
+        is_num = False
+    if is_num and a != 0 and a == a and b == b and not abs(a) < 1e-15:
+        root = -b / a
+    return root
 
 
 def _solve_quadratic(a, b, c):
     """Находит корни квадратного уравнения. Не-числовые коэффициенты → [].
     Один return: list корней."""
     import math as _m
+    roots = []
     try:
         a, b, c = float(a), float(b), float(c)
+        is_num = True
     except Exception:
-        return []
-    if a != a or b != b or c != c or abs(a) > 1e12 or abs(b) > 1e12 or abs(c) > 1e12:
-        return []
-    roots = []
-    if a == 0:
-        if b != 0:
-            r = _solve_linear_root(b, c)
-            roots = [r] if r is not None else []
-    else:
-        D = b * b - 4 * a * c
-        if D != D or D in (float("inf"), float("-inf")):
-            return []
-        if D < 0:
-            roots = []
-        elif D == 0:
-            roots = [-b / (2 * a)]
+        is_num = False
+    if is_num and not (a != a or b != b or c != c or abs(a) > 1e12 or abs(b) > 1e12 or abs(c) > 1e12):
+        if a == 0:
+            if b != 0:
+                r = _solve_linear_root(b, c)
+                roots = [r] if r is not None else []
         else:
-            sq = _m.sqrt(D)
-            roots = [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]
+            D = b * b - 4 * a * c
+            if not (D != D or D in (float("inf"), float("-inf"))):
+                if D < 0:
+                    roots = []
+                elif D == 0:
+                    roots = [-b / (2 * a)]
+                else:
+                    sq = _m.sqrt(D)
+                    roots = [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]
     return roots
 
 
 def _percent_of(pct, base):
+    result = 0.0
     try:
         pct = float(pct)
         base = float(base)
-        return pct / 100.0 * base
+        result = pct / 100.0 * base
     except Exception:
-        return 0.0
+        result = 0.0
+    return result
 
 
 def _solve_linear(a, b):
     """ax + b = 0. Не-числовые коэффициенты → []. Один return: list."""
+    roots = []
     try:
         a = float(a)
         b = float(b)
+        is_num = True
     except Exception:
-        return []
-    if a != a or b != b:
-        return []
-    roots = []
-    if a != 0:
+        is_num = False
+    if is_num and a == a and b == b and a != 0:
         roots = [_solve_linear_root(a, b)]
     return roots
 
@@ -589,24 +592,25 @@ def think(query):
 
 def answer_question(query):
     """Обёртка: строка-ответ для чата. Пустой запрос → подсказка. Один return: str."""
-    if not isinstance(query, str) or not query.strip():
-        return "[unknown] Сформулируй вопрос, и я посчитаю или объясню."
-    r = think(query)
-    head = f"[{r['category']}] "
-    answer_value = r["answer"]
-    explanation = r["explanation"]
-    # страховка: даже без пояснения не оставляем пустую строку
-    if not explanation and answer_value is None:
-        return head + "Ответ не удалось получить."
     text = ""
-    if answer_value is None:
-        text = explanation
-    elif isinstance(answer_value, (int, float)) and explanation:
-        text = head + explanation
-    elif explanation and not isinstance(answer_value, str):
-        text = head + f"{explanation} → {answer_value}"
+    if not isinstance(query, str) or not query.strip():
+        text = "[unknown] Сформулируй вопрос, и я посчитаю или объясню."
     else:
-        text = head + str(answer_value)
+        r = think(query)
+        head = f"[{r['category']}] "
+        answer_value = r["answer"]
+        explanation = r["explanation"]
+        # страховка: даже без пояснения не оставляем пустую строку
+        if not explanation and answer_value is None:
+            text = head + "Ответ не удалось получить."
+        elif answer_value is None:
+            text = explanation
+        elif isinstance(answer_value, (int, float)) and explanation:
+            text = head + explanation
+        elif explanation and not isinstance(answer_value, str):
+            text = head + f"{explanation} → {answer_value}"
+        else:
+            text = head + str(answer_value)
     return text
 
 
