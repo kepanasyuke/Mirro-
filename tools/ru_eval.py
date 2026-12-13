@@ -88,9 +88,8 @@ def load_golden(path=GOLDEN_PATH):
 def is_stub(text):
     """Ответ пустой или заглушка «не знаю». Один return: bool."""
     low = (text or "").strip().lower()
-    if not low:
-        return True
-    return any(marker in low for marker in _STUB_MARKERS)
+    result = not low or any(marker in low for marker in _STUB_MARKERS)
+    return result
 
 
 def answer_question(question):
@@ -158,42 +157,43 @@ def golden_main(argv):
 def main(argv):
     """Точка входа. Один return: int."""
     if "--golden" in argv:
-        return golden_main([arg for arg in argv if arg != "--golden"])
+        result = golden_main([arg for arg in argv if arg != "--golden"])
+    else:
+        parser = argparse.ArgumentParser(description="Оценка русских вопросов")
+        parser.add_argument("--verbose", action="store_true")
+        parser.add_argument("--json", metavar="PATH", help="куда сохранить отчёт JSON")
+        args = parser.parse_args(argv)
 
-    parser = argparse.ArgumentParser(description="Оценка русских вопросов")
-    parser.add_argument("--verbose", action="store_true")
-    parser.add_argument("--json", metavar="PATH", help="куда сохранить отчёт JSON")
-    args = parser.parse_args(argv)
+        results = [check(case) for case in CASES]
+        if args.json:
+            save_json(args.json, [{"question": item["query"], "ok": item["ok"],
+                                   "expected": item["expected"], "got": item["topic"]}
+                                  for item in results])
+        passed = sum(1 for item in results if item["ok"])
+        asked = [item for item in results if item["expected"]]
+        answered = [item for item in asked if item["answered"]]
+        negative = [item for item in results if not item["expected"]]
+        silent = [item for item in negative if not item["answered"]]
 
-    results = [check(case) for case in CASES]
-    if args.json:
-        save_json(args.json, [{"question": item["query"], "ok": item["ok"],
-                               "expected": item["expected"], "got": item["topic"]}
-                              for item in results])
-    passed = sum(1 for item in results if item["ok"])
-    asked = [item for item in results if item["expected"]]
-    answered = [item for item in asked if item["answered"]]
-    negative = [item for item in results if not item["expected"]]
-    silent = [item for item in negative if not item["answered"]]
+        print("вопросов:            %d" % len(results))
+        print("прошли:              %d (%.0f%%)" % (passed, 100.0 * passed / len(results)))
+        print("с ожидаемой темой:   %d, из них с ответом %d" % (len(asked), len(answered)))
+        print("без ожидаемой темы:  %d, из них молчат %d" % (len(negative), len(silent)))
 
-    print("вопросов:            %d" % len(results))
-    print("прошли:              %d (%.0f%%)" % (passed, 100.0 * passed / len(results)))
-    print("с ожидаемой темой:   %d, из них с ответом %d" % (len(asked), len(answered)))
-    print("без ожидаемой темы:  %d, из них молчат %d" % (len(negative), len(silent)))
-
-    wrong = [item for item in results if not item["ok"]]
-    if wrong:
-        print("\nпровалы:")
-        for item in wrong:
-            print("  %-45s ожидалось %-14s найдено %-14s ответ=%s"
-                  % (item["query"], item["expected"], item["topic"],
-                     "да" if item["answered"] else "нет"))
-    if args.verbose:
-        print("\nвсе вопросы:")
-        for item in results:
-            print("  %-45s %-14s %s" % (item["query"], item["topic"],
-                                        "OK" if item["ok"] else "провал"))
-    return 0 if passed == len(results) else 1
+        wrong = [item for item in results if not item["ok"]]
+        if wrong:
+            print("\nпровалы:")
+            for item in wrong:
+                print("  %-45s ожидалось %-14s найдено %-14s ответ=%s"
+                      % (item["query"], item["expected"], item["topic"],
+                         "да" if item["answered"] else "нет"))
+        if args.verbose:
+            print("\nвсе вопросы:")
+            for item in results:
+                print("  %-45s %-14s %s" % (item["query"], item["topic"],
+                                            "OK" if item["ok"] else "провал"))
+        result = 0 if passed == len(results) else 1
+    return result
 
 
 if __name__ == "__main__":

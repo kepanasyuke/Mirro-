@@ -136,7 +136,7 @@
       "python tools/check_single_return.py завершается кодом 0",
       "pytest tests -q зелёный"
     ],
-    "note": "13.12: -144 (16 файлов algos, батчи A/B/C), осталось 315 (knowledge_graph 111, core 31, прочее 173)"
+    "note": "13.12: -234 из 459 (algos 144, tools+scripts 90), осталось 225 (knowledge_graph 111, core 31, algos 70, tests 13)"
   },
   {
     "id": "confidence-calibration",

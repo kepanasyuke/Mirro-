@@ -174,14 +174,14 @@ def speak(raw_answer, query, strategy="base"):
     _body = str(raw_answer or "")
     _cyr = len(_re.findall(r"[а-яёА-ЯЁ]", _body))
     _lat = len(_re.findall(r"[A-Za-z]", _body))
-    if _body and _lat > _cyr and len(_re.findall(r"[A-Za-z]{3,}", _body)) >= 8:
-        return ""
+    is_latin_body = bool(_body) and _lat > _cyr and len(_re.findall(r"[A-Za-z]{3,}", _body)) >= 8
     # служебные метки графа и корпуса тоже не озвучиваем
     _marks = ("связано_с", "использует_понятие", "про_понятие", "справочное об",
               "(вес ", "_понятие")
-    if _body and any(m in _body.lower() for m in _marks):
-        return ""
-    if not raw_answer:
+    has_marks = bool(_body) and any(m in _body.lower() for m in _marks)
+    if is_latin_body or has_marks:
+        out = ""
+    elif not raw_answer:
         out = None
     else:
         raw_answer = _clean(raw_answer)

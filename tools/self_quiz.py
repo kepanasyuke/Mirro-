@@ -37,13 +37,12 @@ def definition_questions(limit):
     from algos.module_knowledge import _KNOWLEDGE
     out = []
     for key, val in _KNOWLEDGE.items():
-        if not key.startswith("_"):
-            continue
         word = key[1:]
         what = (val.get("what") or "").strip()
-        if len(word) < 4 or len(what) < 20 or " " in word or "_" in word:
-            continue
-        out.append({"q": "что такое " + word, "expect": [word]})
+        is_word = (key.startswith("_") and len(word) >= 4 and len(what) >= 20
+                   and " " not in word and "_" not in word)
+        if is_word:
+            out.append({"q": "что такое " + word, "expect": [word]})
         if len(out) >= limit:
             break
     return out
@@ -56,12 +55,11 @@ def pair_questions(limit):
     for m in re.finditer(r'frozenset\("([^"]+)", "([^"]+)"\): "([^"]+)"', src):
         text = m.group(3)
         names = re.match(r"([А-Яа-яЁё\-]+)\s+и\s+([А-Яа-яЁё\-]+)", text)
-        if not names:
-            continue
-        a, b = names.group(1).lower(), names.group(2).lower()
-        if len(a) < 4 or len(b) < 4:
-            continue
-        out.append({"q": "чем отличается %s от %s" % (a, b), "expect": [a, b]})
+        is_pair = bool(names) and len(names.group(1).lower()) >= 4 \
+            and len(names.group(2).lower()) >= 4
+        if is_pair:
+            a, b = names.group(1).lower(), names.group(2).lower()
+            out.append({"q": "чем отличается %s от %s" % (a, b), "expect": [a, b]})
         if len(out) >= limit:
             break
     return out
@@ -93,17 +91,19 @@ def wait_for_server(minutes):
     """Ждёт, пока сервер Mirro поднимется (после рестарта демоном)."""
     import socket
     deadline = time.time() + minutes * 60
-    while time.time() < deadline:
+    ok = False
+    while time.time() < deadline and not ok:
         try:
             with socket.create_connection(("127.0.0.1", 3443), timeout=2):
-                return True
+                ok = True
         except OSError:
             time.sleep(15)
-    return False
+    return ok
 
 
 def main():
     limit = LIMIT
+    wait_ok = True
     if "--wait" in sys.argv:
         try:
             minutes = int(sys.argv[sys.argv.index("--wait") + 1])
@@ -111,39 +111,43 @@ def main():
             minutes = 60
         if not wait_for_server(minutes):
             print("сервер не поднялся за %d мин" % minutes)
-            return 2
-    if "--limit" in sys.argv:
-        try:
-            limit = int(sys.argv[sys.argv.index("--limit") + 1])
-        except Exception:
-            limit = LIMIT
-    items = pair_questions(limit) + definition_questions(limit)
-    ok, results = 0, []
-    started = time.time()
-    for item in items:
-        try:
-            answer = ask(item["q"])
-            passed = check(item, answer)
-        except Exception as exc:
-            answer, passed = "ОШИБКА: %s" % exc, False
-        ok += 1 if passed else 0
-        results.append({"q": item["q"], "ok": passed,
-                        "expect": item["expect"], "answer": (answer or "")[:200]})
-    report = {"total": len(items), "ok": ok,
-              "accuracy": round(ok / max(len(items), 1), 3),
-              "seconds": round(time.time() - started, 1),
-              "failed": [r for r in results if not r["ok"]]}
-    os.makedirs(os.path.join(REPO, "logs"), exist_ok=True)
-    path = os.path.join(REPO, "logs", "self_quiz_%s.json"
-                        % time.strftime("%Y%m%d_%H%M%S"))
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(report, fh, ensure_ascii=False, indent=1)
-    print("вопросов: %d, верно: %d, точность: %.0f%%, %.1f c"
-          % (report["total"], ok, report["accuracy"] * 100, report["seconds"]))
-    for r in report["failed"][:8]:
-        print("  ПРОВАЛ:", r["q"], "->", r["answer"][:80].replace("\n", " "))
-    print("отчёт:", path)
-    return 0 if ok else 1
+            wait_ok = False
+    if wait_ok:
+        if "--limit" in sys.argv:
+            try:
+                limit = int(sys.argv[sys.argv.index("--limit") + 1])
+            except Exception:
+                limit = LIMIT
+        items = pair_questions(limit) + definition_questions(limit)
+        ok, results = 0, []
+        started = time.time()
+        for item in items:
+            try:
+                answer = ask(item["q"])
+                passed = check(item, answer)
+            except Exception as exc:
+                answer, passed = "ОШИБКА: %s" % exc, False
+            ok += 1 if passed else 0
+            results.append({"q": item["q"], "ok": passed,
+                            "expect": item["expect"], "answer": (answer or "")[:200]})
+        report = {"total": len(items), "ok": ok,
+                  "accuracy": round(ok / max(len(items), 1), 3),
+                  "seconds": round(time.time() - started, 1),
+                  "failed": [r for r in results if not r["ok"]]}
+        os.makedirs(os.path.join(REPO, "logs"), exist_ok=True)
+        path = os.path.join(REPO, "logs", "self_quiz_%s.json"
+                            % time.strftime("%Y%m%d_%H%M%S"))
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(report, fh, ensure_ascii=False, indent=1)
+        print("вопросов: %d, верно: %d, точность: %.0f%%, %.1f c"
+              % (report["total"], ok, report["accuracy"] * 100, report["seconds"]))
+        for r in report["failed"][:8]:
+            print("  ПРОВАЛ:", r["q"], "->", r["answer"][:80].replace("\n", " "))
+        print("отчёт:", path)
+        code = 0 if ok else 1
+    else:
+        code = 2
+    return code
 
 
 if __name__ == "__main__":

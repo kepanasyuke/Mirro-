@@ -102,9 +102,10 @@ SEED = [
 def load():
     try:
         with open(BACKLOG, encoding="utf-8") as fh:
-            return json.load(fh)
+            tasks = json.load(fh)
     except Exception:
-        return []
+        tasks = []
+    return tasks
 
 
 def save(tasks):
@@ -126,22 +127,20 @@ def todo_markers():
     found = []
     for d in SCAN_DIRS:
         root = os.path.join(REPO, d)
-        if not os.path.isdir(root):
-            continue
-        for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
-            for name in filenames:
-                if not name.endswith(SCAN_EXT):
-                    continue
-                path = os.path.join(dirpath, name)
-                try:
-                    with open(path, encoding="utf-8", errors="replace") as fh:
-                        for i, line in enumerate(fh, 1):
-                            m = re.search(r"#\s*(TODO|FIXME)[:\s]+(.+)", line)
-                            if m:
-                                found.append((os.path.relpath(path, REPO), i, m.group(2).strip()))
-                except OSError:
-                    continue
+        if os.path.isdir(root):
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+                for name in filenames:
+                    if name.endswith(SCAN_EXT):
+                        path = os.path.join(dirpath, name)
+                        try:
+                            with open(path, encoding="utf-8", errors="replace") as fh:
+                                for i, line in enumerate(fh, 1):
+                                    m = re.search(r"#\s*(TODO|FIXME)[:\s]+(.+)", line)
+                                    if m:
+                                        found.append((os.path.relpath(path, REPO), i, m.group(2).strip()))
+                        except OSError:
+                            pass
     return found
 
 
@@ -156,13 +155,12 @@ def main():
             added += 1
     for path, line, text in todo_markers():
         tid = "todo-" + hashlib.md5((path + text).encode("utf-8")).hexdigest()[:8]
-        if tid in ids:
-            continue
-        tasks.append({"id": tid, "title": text[:120], "priority": "P3",
-                      "area": "code", "status": "todo", "source": "%s:%d" % (path, line),
-                      "spec": text, "accept": []})
-        ids.add(tid)
-        added += 1
+        if tid not in ids:
+            tasks.append({"id": tid, "title": text[:120], "priority": "P3",
+                          "area": "code", "status": "todo", "source": "%s:%d" % (path, line),
+                          "spec": text, "accept": []})
+            ids.add(tid)
+            added += 1
     order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
     tasks.sort(key=lambda t: (order.get(t.get("priority"), 9), t["id"]))
     save(tasks)

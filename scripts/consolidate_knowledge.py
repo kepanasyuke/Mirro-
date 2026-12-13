@@ -33,32 +33,32 @@ def consolide_file(path):
     dropped = 0
     seen = set()
     out = []
+    result = (out, kept, dropped)
     try:
         with open(path, "r", encoding="utf-8", errors="ignore") as fh:
             for line in fh:
                 line = line.strip().lstrip("\uFEFF")
-                if not line:
-                    continue
-                try:
-                    rec = json.loads(line)
-                except Exception:
-                    dropped += 1
-                    continue
-                inst = str(rec.get("instruction", "") or "").strip()
-                outp = str(rec.get("output", "") or "").strip()
-                if len(inst) < 3 or len(outp) < 3:
-                    dropped += 1
-                    continue
-                key = norm_key(inst, outp)
-                if key in seen:
-                    dropped += 1
-                    continue
-                seen.add(key)
-                out.append(rec)
-                kept += 1
+                if line:
+                    try:
+                        rec = json.loads(line)
+                    except Exception:
+                        rec = None
+                    if rec is not None:
+                        inst = str(rec.get("instruction", "") or "").strip()
+                        outp = str(rec.get("output", "") or "").strip()
+                        key = norm_key(inst, outp) if (len(inst) >= 3 and len(outp) >= 3) else None
+                        if key is None or key in seen:
+                            dropped += 1
+                        else:
+                            seen.add(key)
+                            out.append(rec)
+                            kept += 1
+                    else:
+                        dropped += 1
+        result = (out, kept, dropped)
     except OSError:
-        return 0, 0
-    return out, kept, dropped
+        result = (0, 0)
+    return result
 
 
 def main():

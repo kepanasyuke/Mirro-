@@ -94,18 +94,17 @@ def _iter_texts(path, max_lines=0):
                 if limit and count > limit:
                     break
                 line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("{"):
+                if line and line.startswith("{"):
                     try:
                         record = json.loads(line)
                     except ValueError:
-                        continue
-                    for key in ("output", "text", "content", "instruction"):
-                        value = record.get(key)
-                        if isinstance(value, str) and len(value) > 40:
-                            yield value
-                elif len(line) > 40:
+                        record = None
+                    if record is not None:
+                        for key in ("output", "text", "content", "instruction"):
+                            value = record.get(key)
+                            if isinstance(value, str) and len(value) > 40:
+                                yield value
+                elif line and len(line) > 40:
                     yield line
     except OSError:
         return
@@ -124,11 +123,13 @@ def _corpus_files():
 
 def load_cache():
     """Кэш определений с диска. Один return: dict."""
+    cache = {}
     try:
         with io.open(CACHE, encoding="utf-8") as handle:
-            return json.load(handle)
+            cache = json.load(handle)
     except (OSError, ValueError):
-        return {}
+        cache = {}
+    return cache
 
 
 def save_cache(cache):

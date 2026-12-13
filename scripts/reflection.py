@@ -66,17 +66,14 @@ def _last_failures(limit=200):
             try:
                 rec = json.loads(line)
             except Exception:
-                continue
+                rec = {}
             for f in rec.get("fails", [])[:10]:
                 q = f.get("q", "")
-                if not q or not _words(q):
-                    continue
                 key = _words(q)
-                if tuple(key) in seen:
-                    continue
-                seen.add(tuple(key))
-                fails.append({"question": q, "note": f.get("note", ""),
-                              "answer": f.get("answer", "")})
+                if q and key and tuple(key) not in seen:
+                    seen.add(tuple(key))
+                    fails.append({"question": q, "note": f.get("note", ""),
+                                  "answer": f.get("answer", "")})
     except Exception:
         fails = []
     return fails
@@ -115,9 +112,9 @@ def _reinforce_graph(fail):
         sys.path.insert(0, str(MIRRO / "algos"))
         from knowledge_graph import kg
         words = _words(fail.get("question", ""))
-        if not words:
-            return "мало ключевых слов для рефлексии"
-        if len(words) >= 2:
+        if len(words) < 2:
+            note = "мало ключевых слов для рефлексии"
+        else:
             kg.load(_model_path())
             a, b = _pick_pair(words)
             # понятия нет в графе — заводим его как кандидата и связываем:
@@ -141,8 +138,6 @@ def _reinforce_graph(fail):
                 note = f"связал {a}↔{b}"
             if note:
                 _save_graph(kg, note)
-        else:
-            note = "мало ключевых слов для рефлексии"
     except Exception as e:
         note = f"ошибка рефлексии: {e}"
     return note
@@ -185,10 +180,12 @@ def main():
 
 
 def _count_failures():
+    total = 0
     try:
-        return sum(1 for _ in FAILURES.open("r", encoding="utf-8"))
+        total = sum(1 for _ in FAILURES.open("r", encoding="utf-8"))
     except Exception:
-        return 0
+        total = 0
+    return total
 
 
 if __name__ == "__main__":

@@ -165,17 +165,16 @@ class MirroRAG:
         return pfile
 
     def _load_segment(self, i):
-        cached = self._seg_data.get(i)
-        if cached is not None:
-            return cached
-        pfile = INDEX_DIR / f"seg_{i:06d}.pkl"
-        data = _open_pickle(pfile) if pfile.exists() else None
-        if not _is_index_payload(data, "words") or not isinstance(data.get("words"), dict):
-            self.build_segment_index(i)
-            data = _open_pickle(pfile) or {"version": INDEX_VERSION, "words": {}, "n_docs": 0}
-        if len(self._seg_data) >= 4:
-            self._seg_data.clear()
-        self._seg_data[i] = data
+        data = self._seg_data.get(i)
+        if data is None:
+            pfile = INDEX_DIR / f"seg_{i:06d}.pkl"
+            data = _open_pickle(pfile) if pfile.exists() else None
+            if not _is_index_payload(data, "words") or not isinstance(data.get("words"), dict):
+                self.build_segment_index(i)
+                data = _open_pickle(pfile) or {"version": INDEX_VERSION, "words": {}, "n_docs": 0}
+            if len(self._seg_data) >= 4:
+                self._seg_data.clear()
+            self._seg_data[i] = data
         return data
 
     # ------------- поиск -------------
@@ -251,28 +250,29 @@ class MirroRAG:
         """Байтовые смещения строк сегмента: читаем из кеша на диске или строим
         один проход и сохраняем. Один return: list."""
         cached = self._offsets.get(seg_idx)
-        if cached is not None:
-            return cached
-        path = self._segment_path(seg_idx)
-        cache_file = INDEX_DIR / f"offsets_{seg_idx:06d}.pkl"
-        stored = _open_pickle(cache_file) if cache_file.exists() else None
-        fresh = isinstance(stored, dict) and stored.get("source") == path.name
-        if fresh and stored.get("mtime") == path.stat().st_mtime:
-            self._offsets[seg_idx] = stored.get("offsets") or []
-            return self._offsets[seg_idx]
-        offsets = []
-        position = 0
-        with open(path, "rb") as handle:
-            for line in handle:
-                offsets.append(position)
-                position += len(line)
-        try:
-            with open(cache_file, "wb") as handle:
-                pickle.dump({"source": path.name, "mtime": path.stat().st_mtime,
-                             "offsets": offsets}, handle, protocol=4)
-        except OSError:
-            pass
-        self._offsets[seg_idx] = offsets
+        offsets = cached
+        if cached is None:
+            path = self._segment_path(seg_idx)
+            cache_file = INDEX_DIR / f"offsets_{seg_idx:06d}.pkl"
+            stored = _open_pickle(cache_file) if cache_file.exists() else None
+            fresh = isinstance(stored, dict) and stored.get("source") == path.name
+            if fresh and stored.get("mtime") == path.stat().st_mtime:
+                self._offsets[seg_idx] = stored.get("offsets") or []
+                offsets = self._offsets[seg_idx]
+            else:
+                offsets = []
+                position = 0
+                with open(path, "rb") as handle:
+                    for line in handle:
+                        offsets.append(position)
+                        position += len(line)
+                try:
+                    with open(cache_file, "wb") as handle:
+                        pickle.dump({"source": path.name, "mtime": path.stat().st_mtime,
+                                     "offsets": offsets}, handle, protocol=4)
+                except OSError:
+                    pass
+                self._offsets[seg_idx] = offsets
         return offsets
 
     def _read_doc(self, seg_idx, doc_id):

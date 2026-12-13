@@ -358,30 +358,31 @@ class MirroAlgorithms:
                 cached = self._stem_cache.get(w)
                 if cached is not None:
                     stemmed.append(self._apply_synonym(w, cached))
-                    continue
-                original_w = w
-                if w in self.morph_exceptions:
-                    w = self.morph_exceptions[w]
-                elif w in self.stem_exceptions_ru:
-                    w = self.stem_exceptions_ru[w]
                 else:
-                    for suffix, replacement in self.stem_rules_ru.items():
-                        if w.endswith(suffix) and len(w) > len(suffix) + 2:
-                            w = w[:-len(suffix)] + replacement
-                            break
-                w = self._apply_synonym(original_w, w)
-                self._stem_cache[original_w] = w
-                stemmed.append(w)
+                    original_w = w
+                    if w in self.morph_exceptions:
+                        w = self.morph_exceptions[w]
+                    elif w in self.stem_exceptions_ru:
+                        w = self.stem_exceptions_ru[w]
+                    else:
+                        for suffix, replacement in self.stem_rules_ru.items():
+                            if w.endswith(suffix) and len(w) > len(suffix) + 2:
+                                w = w[:-len(suffix)] + replacement
+                                break
+                    w = self._apply_synonym(original_w, w)
+                    self._stem_cache[original_w] = w
+                    stemmed.append(w)
         return stemmed
 
     def _apply_synonym(self, word, stem):
         """Канонизирует стем через словарь синонимов (по исходному слову И по стему).
         Один return: str."""
+        result = stem
         if word in self.synonyms_ru:
-            return self.synonyms_ru[word]
-        if stem in self.synonyms_ru:
-            return self.synonyms_ru[stem]
-        return stem
+            result = self.synonyms_ru[word]
+        elif stem in self.synonyms_ru:
+            result = self.synonyms_ru[stem]
+        return result
 
     # ========================
     #  BUILD INDEX
@@ -740,24 +741,24 @@ class MirroAlgorithms:
         сканом 50k стемов. None при отсутствии совпадения. Один return: list | None."""
         cbow = self.cbow_vectors
         key = word[:4]
-        if len(key) < 3:
-            return None
-        if getattr(self, "_cbow_prefix", None) is None:
-            index = defaultdict(list)
-            for k in cbow:
-                index[k[:4]].append(k)
-            self._cbow_prefix = index
-        # Стем начинается не ранее 3-го символа слова: «кормят» ~ «кормить»,
-        # но «кормом» ~ «корм». Пробуем всё более короткие префиксы от 4 до 3.
-        keys = {word[:4], word[:3]} if len(word) >= 4 else {word[:3]}
-        stems = [s for kk in keys for s in self._cbow_prefix.get(kk, [])]
-        stems = [s for s in stems if s != word]
-        if not stems:
-            return None
-        vecs = [cbow[s] for s in stems[:5]]
-        avg = [sum(v[i] for v in vecs) / len(vecs) for i in range(dim)]
-        norm = math.sqrt(sum(x * x for x in avg)) or 1.0
-        return [x / norm for x in avg]
+        result = None
+        if len(key) >= 3:
+            if getattr(self, "_cbow_prefix", None) is None:
+                index = defaultdict(list)
+                for k in cbow:
+                    index[k[:4]].append(k)
+                self._cbow_prefix = index
+            # Стем начинается не ранее 3-го символа слова: «кормят» ~ «кормить»,
+            # но «кормом» ~ «корм». Пробуем всё более короткие префиксы от 4 до 3.
+            keys = {word[:4], word[:3]} if len(word) >= 4 else {word[:3]}
+            stems = [s for kk in keys for s in self._cbow_prefix.get(kk, [])]
+            stems = [s for s in stems if s != word]
+            if stems:
+                vecs = [cbow[s] for s in stems[:5]]
+                avg = [sum(v[i] for v in vecs) / len(vecs) for i in range(dim)]
+                norm = math.sqrt(sum(x * x for x in avg)) or 1.0
+                result = [x / norm for x in avg]
+        return result
 
     def _text_vector(self, text):
         """Усреднённый нормированный вектор текста. OOV-слова заменяются
@@ -765,21 +766,21 @@ class MirroAlgorithms:
         пропускаются. None, если знакомых слов нет вовсе. Один return: list | None."""
         cbow = self.cbow_vectors
         words = self.tokenize(text)
-        if not words:
-            return None
-        dim = len(next(iter(cbow.values())))
-        vecs = []
-        for w in words:
-            vec = cbow.get(w)
-            if vec is None:
-                vec = self._oov_vector(w, dim)
-            if vec is not None:
-                vecs.append(vec)
-        if not vecs:
-            return None
-        avg = [sum(v[i] for v in vecs) / len(vecs) for i in range(dim)]
-        norm = math.sqrt(sum(x * x for x in avg)) or 1.0
-        return [x / norm for x in avg]
+        result = None
+        if words:
+            dim = len(next(iter(cbow.values())))
+            vecs = []
+            for w in words:
+                vec = cbow.get(w)
+                if vec is None:
+                    vec = self._oov_vector(w, dim)
+                if vec is not None:
+                    vecs.append(vec)
+            if vecs:
+                avg = [sum(v[i] for v in vecs) / len(vecs) for i in range(dim)]
+                norm = math.sqrt(sum(x * x for x in avg)) or 1.0
+                result = [x / norm for x in avg]
+        return result
 
     def sentence_similarity(self, text_a, text_b):
         """Косинус усреднённых CBOW-векторов двух текстов (0..1); 0.0 без эмбеддингов.
@@ -1176,57 +1177,53 @@ class MirroAlgorithms:
                 from algos.user_profile import load_profile
             except Exception:
                 load_profile = None
-        if load_profile is None or not candidate:
-            return boost
-        try:
-            prof = load_profile()
-            topics = prof.get("topics") or []
-            verb = float(prof.get("verbosity", 0.0) or 0.0)
-            if not topics:
-                return boost
-            cand_low = (candidate or "").lower()
-            for t in topics:
-                t_low = (t or "").lower().strip()
-                core = t_low.split()[0] if t_low else ""
-                if core and len(core) >= 4:
-                    for w in self.tokenize(core):
-                        if w and w in cand_low:
-                            boost = max(boost, 0.15)
-                            break
+        if load_profile is not None and candidate:
+            try:
+                prof = load_profile()
+                topics = prof.get("topics") or []
+                verb = float(prof.get("verbosity", 0.0) or 0.0)
+                if topics:
+                    cand_low = (candidate or "").lower()
+                    for t in topics:
+                        t_low = (t or "").lower().strip()
+                        core = t_low.split()[0] if t_low else ""
+                        if core and len(core) >= 4:
+                            for w in self.tokenize(core):
+                                if w and w in cand_low:
+                                    boost = max(boost, 0.15)
+                                    break
+                            if boost >= 0.15:
+                                break
                     if boost >= 0.15:
-                        break
-            if boost >= 0.15:
-                # кластер, согласный с длиной: verbosity>0 (подробно) уважается
-                # в базе/граф-кластерах чуть сильнее; любит кратко (verbosity<0) — меньше
-                strength = 0.15
-                if verb > 0.3:
-                    strength = 0.25
-                elif verb < -0.3:
-                    strength = 0.12
-                # если cluster совпадает со сферой интереса — дополнительный прирост
-                if cluster:
-                    cl_low = str(cluster).lower()
-                    if any(t[:3] in cl_low for t in topics if t):
-                        strength += 0.05
-                boost = strength
-                boost += 0.05  # как минимум заметный приоритет любимой темы
-        except Exception:
-            boost = 0.0
+                        # кластер, согласный с длиной: verbosity>0 (подробно) уважается
+                        # в базе/граф-кластерах чуть сильнее; любит кратко (verbosity<0) — меньше
+                        strength = 0.15
+                        if verb > 0.3:
+                            strength = 0.25
+                        elif verb < -0.3:
+                            strength = 0.12
+                        # если cluster совпадает со сферой интереса — дополнительный прирост
+                        if cluster:
+                            cl_low = str(cluster).lower()
+                            if any(t[:3] in cl_low for t in topics if t):
+                                strength += 0.05
+                        boost = strength
+                        boost += 0.05  # как минимум заметный приоритет любимой темы
+            except Exception:
+                boost = 0.0
         return min(boost, 0.3)
-
     def _bad_penalty(self, query, candidate):
         """Штраф, если (вопрос,кандидат) похож на ранее отмеченный как плохой.
         Один return: float (>=0)."""
         penalty = 0.0
         try:
             bad = getattr(self, "bad_answers", {}) or {}
-            if not bad:
-                return penalty
-            qk = self._boost_key(query)
-            ck = self._boost_key(candidate)
-            for (bqk, bck) in bad:
-                if bck == ck or (bqk == qk and bck.split()[:3] == ck.split()[:3]):
-                    penalty += 0.5
+            if bad:
+                qk = self._boost_key(query)
+                ck = self._boost_key(candidate)
+                for (bqk, bck) in bad:
+                    if bck == ck or (bqk == qk and bck.split()[:3] == ck.split()[:3]):
+                        penalty += 0.5
         except Exception:
             penalty = 0.0
         return penalty
@@ -1359,19 +1356,18 @@ class MirroAlgorithms:
         """Накапливает популярные пары: при частом повторе вопроса кэширует
         готовый ответ, чтобы отвечать мгновенно. Один return: None."""
         key = self._faq_key(query)
-        if not key:
-            return None
-        if not hasattr(self, "faq_cache"):
-            self.faq_cache = {}
-        if not hasattr(self, "faq_hits"):
-            self.faq_hits = {}
-        self.faq_hits[key] = self.faq_hits.get(key, 0) + 1
-        if self.faq_hits[key] >= min_hits:
-            if len(self.faq_cache) >= self.cache_max:
-                # вытесняем первый (по порядку вставки)
-                self.faq_cache = dict(list(self.faq_cache.items())[-self.cache_max:])
-            self.faq_cache[key] = answer
-            self._faq_save()  # персистентность: сохраняем потребные пары на диск
+        if key:
+            if not hasattr(self, "faq_cache"):
+                self.faq_cache = {}
+            if not hasattr(self, "faq_hits"):
+                self.faq_hits = {}
+            self.faq_hits[key] = self.faq_hits.get(key, 0) + 1
+            if self.faq_hits[key] >= min_hits:
+                if len(self.faq_cache) >= self.cache_max:
+                    # вытесняем первый (по порядку вставки)
+                    self.faq_cache = dict(list(self.faq_cache.items())[-self.cache_max:])
+                self.faq_cache[key] = answer
+                self._faq_save()  # персистентность: сохраняем потребные пары на диск
         return None
 
     def _score_answers(self, query, results):
@@ -1400,30 +1396,28 @@ class MirroAlgorithms:
         где итоговый = 0.6*старый + 0.4*покрытие темы. Мягкий: если нет
         пересечения слов — оставляет исходный порядок. Один return: list."""
         q_set = {self.tokenize(w)[0] for w in query.split() if self.tokenize(w)} if query else set()
-        if not q_set:
-            return candidates
-        ranked = []
-        # нормируем raw score к [0,1] для стабильного веса
-        scores = [c[0] for c in candidates] or [0.0]
-        lo, hi = min(scores), max(scores)
-        rng = (hi - lo) or 1.0
-        seen_out = set()
-        for sc, out, cl in candidates:
-            if not out:
-                continue
-            key = out.strip().lower()[:80]
-            if key in seen_out:      # дедуп: не держим два одинаковых ответа
-                continue
-            seen_out.add(key)
-            out_set = set(self.tokenize(out)) if out else set()
-            cov = len(q_set & out_set) / max(len(q_set), 1) if out_set else 0.0
-            norm = (sc - lo) / rng
-            # нулевой охват темы = явно мимо → штраф, чтобы релевантность не проигрывала
-            penalty = 0.25 if cov < 0.1 else 0.0
-            final = 0.5 * norm + 0.5 * min(cov, 1.0) - penalty
-            ranked.append((final, out, cl))
-        ranked.sort(key=lambda x: -x[0])
-        return ranked
+        result = candidates
+        if q_set:
+            ranked = []
+            # нормируем raw score к [0,1] для стабильного веса
+            scores = [c[0] for c in candidates] or [0.0]
+            lo, hi = min(scores), max(scores)
+            rng = (hi - lo) or 1.0
+            seen_out = set()
+            for sc, out, cl in candidates:
+                key = out.strip().lower()[:80] if out else ""
+                if out and key not in seen_out:
+                    seen_out.add(key)
+                    out_set = set(self.tokenize(out)) if out else set()
+                    cov = len(q_set & out_set) / max(len(q_set), 1) if out_set else 0.0
+                    norm = (sc - lo) / rng
+                    # нулевой охват темы = явно мимо → штраф, чтобы релевантность не проигрывала
+                    penalty = 0.25 if cov < 0.1 else 0.0
+                    final = 0.5 * norm + 0.5 * min(cov, 1.0) - penalty
+                    ranked.append((final, out, cl))
+            ranked.sort(key=lambda x: -x[0])
+            result = ranked
+        return result
 
     def _pick_3_parts(self, scored):
         """Берёт топ-3 ответа из разных кластеров. Один return: list строк."""

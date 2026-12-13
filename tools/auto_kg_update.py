@@ -37,9 +37,10 @@ def run(cmd, timeout=900, cwd=REPO):
     try:
         p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
                            timeout=timeout, encoding="utf-8", errors="replace")
-        return p.returncode, (p.stdout or "") + (p.stderr or "")
+        result = p.returncode, (p.stdout or "") + (p.stderr or "")
     except subprocess.TimeoutExpired:
-        return 124, "timeout"
+        result = 124, "timeout"
+    return result
 
 
 def free_mb():
@@ -68,16 +69,21 @@ def sync_remote():
         code, out = git("-c", "rebase.autoStash=true", "pull", "--rebase", "origin", "main")
         if code != 0:
             git("rebase", "--abort")
-            return False, "pull failed: " + out[-300:]
-    return True, ""
+            result = False, "pull failed: " + out[-300:]
+        else:
+            result = True, ""
+    else:
+        result = True, ""
+    return result
 
 
 def load_json(path, default):
     try:
         with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
+            data = json.load(fh)
     except Exception:
-        return default
+        data = default
+    return data
 
 
 def table_keys():
@@ -104,14 +110,16 @@ def wrap(text, indent="            ", width=60):
     if cur:
         lines.append(cur)
     if not lines:
-        return '""'
-    if len(lines) == 1:
-        return '"%s"' % lines[0]
-    out = ['"%s "' % lines[0]]
-    for ln in lines[1:-1]:
-        out.append('"%s "' % ln)
-    out.append('"%s"' % lines[-1])
-    return ("\n" + indent).join(out)
+        result = '""'
+    elif len(lines) == 1:
+        result = '"%s"' % lines[0]
+    else:
+        out = ['"%s "' % lines[0]]
+        for ln in lines[1:-1]:
+            out.append('"%s "' % ln)
+        out.append('"%s"' % lines[-1])
+        result = ("\n" + indent).join(out)
+    return result
 
 
 def insert_pairs(pairs):
@@ -126,12 +134,14 @@ def insert_pairs(pairs):
     for a, b, text in pairs:
         added.append('        frozenset(("%s", "%s")): %s' % (_stem_ru(a), _stem_ru(b), wrap(text)))
     if not added:
-        return 0
-    if not head.endswith(","):
-        head += ","
-    with open(KG, "w", encoding="utf-8") as fh:
-        fh.write(head + "\n" + ",\n".join(added) + "\n    " + tail)
-    return len(added)
+        result = 0
+    else:
+        if not head.endswith(","):
+            head += ","
+        with open(KG, "w", encoding="utf-8") as fh:
+            fh.write(head + "\n" + ",\n".join(added) + "\n    " + tail)
+        result = len(added)
+    return result
 
 
 def verify(pairs):
@@ -141,9 +151,10 @@ def verify(pairs):
         json.dump([[a, b] for a, b, _t in pairs], fh, ensure_ascii=False)
     code, out = run([PY, os.path.abspath(__file__), "--check", tmp], timeout=300)
     try:
-        return {tuple(x) for x in json.loads(out.strip().splitlines()[-1])}, out
+        result = {tuple(x) for x in json.loads(out.strip().splitlines()[-1])}, out
     except Exception:
-        return set(), out
+        result = set(), out
+    return result
 
 
 def check_mode(path):
@@ -163,23 +174,35 @@ def check_mode(path):
 
 def main():
     if len(sys.argv) > 2 and sys.argv[1] == "--check":
-        return check_mode(sys.argv[2])
+        code = check_mode(sys.argv[2])
+    else:
+        code = _update_cycle()
+    return code
 
+
+def _update_cycle():
+    """Один цикл обновления графа. Один return: int."""
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     if free_mb() < RAM_MIN_MB:
         log("пропуск: мало RAM (%d MB < %d)" % (free_mb(), RAM_MIN_MB))
-        return 0
+        code = 0
+    else:
+        code, out = git("status", "--porcelain", "algos/knowledge_graph.py")
+        if out.strip():
+            log("пропуск: knowledge_graph.py изменён другим процессом")
+            code = 0
+        else:
+            ok, err = sync_remote()
+            if not ok:
+                log("пропуск: " + err)
+                code = 0
+            else:
+                code = _run_cycle()
+    return code
 
-    code, out = git("status", "--porcelain", "algos/knowledge_graph.py")
-    if out.strip():
-        log("пропуск: knowledge_graph.py изменён другим процессом")
-        return 0
 
-    ok, err = sync_remote()
-    if not ok:
-        log("пропуск: " + err)
-        return 0
-
+def _run_cycle():
+    """Пробы, чистка и регресс после успешного sync. Один return: int."""
     pool = load_json(POOL, [])
     rejected = {tuple(x) for x in load_json(REJECTED, [])}
     have = table_keys()
@@ -199,66 +222,86 @@ def main():
         todo = pick(pool)
     if not todo:
         log("пул пуст — нечего добавлять")
-        return 0
-    live_pairs = []
-    attempts = 0
-    while todo and attempts < 4 and len(live_pairs) < MAX_PER_CYCLE:
-        batch = todo[:MAX_PER_CYCLE]
-        todo = todo[len(batch):]
-        log("проба %d: %d пар (осталось в пуле %d)" % (attempts + 1, len(batch), len(todo)))
-        pairs = [(p["a"], p["b"], p["text"]) for p in batch]
-        insert_pairs(pairs)
-        code, out = run([PY, "-m", "py_compile", KG])
-        if code != 0:
+        code = 0
+    else:
+        live_pairs = []
+        attempts = 0
+        while todo and attempts < 4 and len(live_pairs) < MAX_PER_CYCLE:
+            batch = todo[:MAX_PER_CYCLE]
+            todo = todo[len(batch):]
+            log("проба %d: %d пар (осталось в пуле %d)" % (attempts + 1, len(batch), len(todo)))
+            pairs = [(p["a"], p["b"], p["text"]) for p in batch]
+            insert_pairs(pairs)
+            code, out = run([PY, "-m", "py_compile", KG])
+            if code != 0:
+                git("checkout", "--", "algos/knowledge_graph.py")
+                log("компиляция упала — откат: " + out[-300:])
+                live_pairs = None
+                break
+            alive, vout = verify(pairs)
+            dead = [[a, b] for a, b, _t in pairs if (a, b) not in alive]
+            if dead:
+                rejected |= {tuple(d) for d in dead}
+                with open(REJECTED, "w", encoding="utf-8") as fh:
+                    json.dump(sorted([list(x) for x in rejected]), fh, ensure_ascii=False)
+                log("перехвачено %d: %s" % (len(dead), dead))
             git("checkout", "--", "algos/knowledge_graph.py")
-            log("компиляция упала — откат: " + out[-300:])
-            return 1
-        alive, vout = verify(pairs)
-        dead = [[a, b] for a, b, _t in pairs if (a, b) not in alive]
-        if dead:
-            rejected |= {tuple(d) for d in dead}
-            with open(REJECTED, "w", encoding="utf-8") as fh:
-                json.dump(sorted([list(x) for x in rejected]), fh, ensure_ascii=False)
-            log("перехвачено %d: %s" % (len(dead), dead))
-        git("checkout", "--", "algos/knowledge_graph.py")
-        live_pairs.extend([(a, b, t) for a, b, t in pairs if (a, b) in alive])
-        attempts += 1
+            live_pairs.extend([(a, b, t) for a, b, t in pairs if (a, b) in alive])
+            attempts += 1
+        if live_pairs is None:
+            code = 1
+        else:
+            code = _after_live(live_pairs)
+    return code
 
+
+def _after_live(live_pairs):
+    """Вставка живых пар, регресс, коммит и push. Один return: int."""
     if not live_pairs:
         log("живых нет — цикл без изменений")
-        return 0
-    insert_pairs(live_pairs)
-    code, out = run([PY, "-m", "py_compile", KG])
-    if code != 0:
-        git("checkout", "--", "algos/knowledge_graph.py")
-        log("компиляция после чистки упала — откат")
-        return 1
-    pairs = live_pairs
+        code = 0
+    else:
+        insert_pairs(live_pairs)
+        compile_code, out = run([PY, "-m", "py_compile", KG])
+        if compile_code != 0:
+            git("checkout", "--", "algos/knowledge_graph.py")
+            log("компиляция после чистки упала — откат")
+            code = 1
+        elif free_mb() < RAM_MIN_MB:
+            git("checkout", "--", "algos/knowledge_graph.py")
+            log("RAM просела перед тестами — откат")
+            code = 0
+        else:
+            test_code, out = run([PY, "-m", "pytest"] + TESTS + ["-q"], timeout=900)
+            if test_code != 0:
+                git("checkout", "--", "algos/knowledge_graph.py")
+                log("регресс упал — откат: " + out[-400:])
+                code = 1
+            else:
+                code = _commit_and_push(live_pairs)
+    return code
 
-    if free_mb() < RAM_MIN_MB:
-        git("checkout", "--", "algos/knowledge_graph.py")
-        log("RAM просела перед тестами — откат")
-        return 0
-    code, out = run([PY, "-m", "pytest"] + TESTS + ["-q"], timeout=900)
-    if code != 0:
-        git("checkout", "--", "algos/knowledge_graph.py")
-        log("регресс упал — откат: " + out[-400:])
-        return 1
 
+def _commit_and_push(pairs):
+    """Коммит знания и push с доpull'ом. Один return: int."""
     msg = "kg: авто-обновление сравнений (%d пар)" % len(pairs)
     git("add", "algos/knowledge_graph.py")
     code, out = git("commit", "-m", msg)
     if code != 0:
         log("коммит не удался: " + out[-300:])
-        return 1
-    for _ in range(3):
-        code, out = git("push", "origin", "main", timeout=180)
-        if code == 0:
-            log("ok: %s, запушено" % msg)
-            return 0
-        git("-c", "rebase.autoStash=true", "pull", "--rebase", "origin", "main")
-    log("push не удался: " + out[-300:])
-    return 1
+        result = 1
+    else:
+        result = 1
+        for _ in range(3):
+            code, out = git("push", "origin", "main", timeout=180)
+            if code == 0:
+                log("ok: %s, запушено" % msg)
+                result = 0
+                break
+            git("-c", "rebase.autoStash=true", "pull", "--rebase", "origin", "main")
+        if result != 0:
+            log("push не удался: " + out[-300:])
+    return result
 
 
 if __name__ == "__main__":

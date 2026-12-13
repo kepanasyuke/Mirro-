@@ -77,7 +77,7 @@ def audit(algo=None, limit_topic_scan=5000):
                 try:
                     rec = json.loads(line)
                 except Exception:
-                    continue
+                    rec = {}
                 for f in rec.get("fails", []):
                     fail_topic[_topic_of(f.get("q", ""))] += 1
     except Exception:

@@ -208,11 +208,11 @@ def main():
     rows = []
     for name in names:
         path = os.path.join(data_dir, name)
-        if not os.path.exists(path):
+        if os.path.exists(path):
+            print(f"analyzing {name} ...", file=sys.stderr)
+            rows.append(analyze(path, args.limit))
+        else:
             print(f"skip: {path}", file=sys.stderr)
-            continue
-        print(f"analyzing {name} ...", file=sys.stderr)
-        rows.append(analyze(path, args.limit))
     text = build_report(rows, args.limit, time.time() - t0)
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(text)

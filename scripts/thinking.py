@@ -218,22 +218,20 @@ class MirroThinking:
         qn = len(q_words) or 1
         if q_words:
             for key, entry in list(self.web_cache.items())[-300:]:
-                if not entry or not entry.get("title"):
-                    continue
-                e_words = set(_re.findall(r"[а-яёa-z]{3,}", key.lower()))
-                if not e_words:
-                    continue
-                ov = len(q_words & e_words)
-                score = ov / max(len(q_words | e_words), 1)
-                # лёгкий штраф, если кэш-запрос в разы длиннее или короче вопроса
-                en = len(e_words)
-                if en > 0 and (en > qn * 2.5 or en * 2.5 < qn):
-                    score -= 0.15
-                if score > 0.25 and score > best_score:
-                    best_score = score
-                    best = dict(entry)
-                if best_score > 0.6:
-                    break
+                if entry and entry.get("title"):
+                    e_words = set(_re.findall(r"[а-яёa-z]{3,}", key.lower()))
+                    if e_words:
+                        ov = len(q_words & e_words)
+                        score = ov / max(len(q_words | e_words), 1)
+                        # лёгкий штраф, если кэш-запрос в разы длиннее или короче вопроса
+                        en = len(e_words)
+                        if en > 0 and (en > qn * 2.5 or en * 2.5 < qn):
+                            score -= 0.15
+                        if score > 0.25 and score > best_score:
+                            best_score = score
+                            best = dict(entry)
+                        if best_score > 0.6:
+                            break
         return best
 
     def _search_wikidata(self, query: str) -> dict:

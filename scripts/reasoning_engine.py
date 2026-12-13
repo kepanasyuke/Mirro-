@@ -138,13 +138,10 @@ def _dedupe_candidates(cands):
     seen = set()
     out = []
     for (inst, out_txt, cl), sc in cands:
-        if not out_txt or len(out_txt) < 6:
-            continue
-        key = out_txt.strip().lower()[:80]
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(((inst, out_txt, cl), sc))
+        key = out_txt.strip().lower()[:80] if out_txt else ""
+        if out_txt and len(out_txt) >= 6 and key not in seen:
+            seen.add(key)
+            out.append(((inst, out_txt, cl), sc))
     return out
 
 

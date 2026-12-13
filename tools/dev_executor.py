@@ -52,9 +52,10 @@ def run(cmd, timeout=900):
     try:
         p = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True,
                            timeout=timeout, encoding="utf-8", errors="replace")
-        return p.returncode, (p.stdout or "") + (p.stderr or "")
+        result = p.returncode, (p.stdout or "") + (p.stderr or "")
     except subprocess.TimeoutExpired:
-        return 124, "timeout"
+        result = 124, "timeout"
+    return result
 
 
 def free_mb():
@@ -73,9 +74,10 @@ def free_mb():
 def load_backlog():
     try:
         with open(BACKLOG, encoding="utf-8") as fh:
-            return json.load(fh)
+            tasks = json.load(fh)
     except Exception:
-        return []
+        tasks = []
+    return tasks
 
 
 def save_backlog(tasks):
@@ -101,16 +103,17 @@ def context_for(task, total=14000):
             with open(path, encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
         except OSError:
-            continue
-        if len(text) <= budget:
-            shown = text
-        else:
-            # при малом бюджете хвост важнее: main()/argparse обычно внизу,
-            # а одним началом файла правку не построить
-            head = budget // 3
-            tail = budget - head
-            shown = (text[:head] + "\n... (середина опущена) ...\n" + text[-tail:])
-        parts.append("=== %s ===\n%s" % (rel, shown))
+            text = None
+        if text is not None:
+            if len(text) <= budget:
+                shown = text
+            else:
+                # при малом бюджете хвост важнее: main()/argparse обычно внизу,
+                # а одним началом файла правку не построить
+                head = budget // 3
+                tail = budget - head
+                shown = (text[:head] + "\n... (середина опущена) ...\n" + text[-tail:])
+            parts.append("=== %s ===\n%s" % (rel, shown))
     return "\n\n".join(parts)
 
 
@@ -140,16 +143,15 @@ def make_prompt(task, total=14000, local=False):
 
 
 def extract_patch(text):
-    if not text:
-        return None
-    block = re.search(r"```(?:diff)?\s*(.*?)```", text, re.S)
-    body = block.group(1) if block else text
+    body = ""
+    if text:
+        block = re.search(r"```(?:diff)?\s*(.*?)```", text, re.S)
+        body = block.group(1) if block else text
     start = body.find("diff --git")
     if start < 0:
         start = body.find("--- a/")
-    if start < 0:
-        return None
-    return body[start:].strip() + "\n"
+    patch = body[start:].strip() + "\n" if start >= 0 else None
+    return patch
 
 
 def patch_paths(patch):
@@ -157,20 +159,22 @@ def patch_paths(patch):
 
 
 def validate(patch):
+    paths = patch_paths(patch) if len(patch) <= PATCH_LIMIT else []
+    bad = [p.strip() for p in paths
+           if p.strip() in DENIED or not p.strip().startswith(ALLOWED)]
     if len(patch) > PATCH_LIMIT:
-        return False, "патч слишком большой"
-    if "\nGIT binary patch" in patch or "Binary files" in patch:
-        return False, "бинарные изменения запрещены"
-    if "deleted file mode" in patch:
-        return False, "удаление файлов запрещено"
-    paths = patch_paths(patch)
-    if not paths:
-        return False, "нет путей в патче"
-    for path in paths:
-        path = path.strip()
-        if path in DENIED or not path.startswith(ALLOWED):
-            return False, "запрещённый путь: " + path
-    return True, ""
+        result = False, "патч слишком большой"
+    elif "\nGIT binary patch" in patch or "Binary files" in patch:
+        result = False, "бинарные изменения запрещены"
+    elif "deleted file mode" in patch:
+        result = False, "удаление файлов запрещено"
+    elif not paths:
+        result = False, "нет путей в патче"
+    elif bad:
+        result = False, "запрещённый путь: " + bad[0]
+    else:
+        result = True, ""
+    return result
 
 
 EDIT_RE = re.compile(
@@ -180,10 +184,11 @@ EDIT_RE = re.compile(
 
 def parse_edits(text):
     """Блоки SEARCH/REPLACE: локальной 3B так надёжнее, чем unified diff."""
-    if not text:
-        return []
-    return [{"path": m.group(1).strip(), "old": m.group(2), "new": m.group(3)}
-            for m in EDIT_RE.finditer(text)]
+    edits = []
+    if text:
+        edits = [{"path": m.group(1).strip(), "old": m.group(2), "new": m.group(3)}
+                 for m in EDIT_RE.finditer(text)]
+    return edits
 
 
 def _declared_args(text):
@@ -205,46 +210,54 @@ def _arg_guard(path, text):
     3B добавила «args.json» без «--json» в argparse: тесты проходят, а
     инструмент падает при любом запуске. Один return: (bool, причина)."""
     if "add_argument" not in text:
-        return True, ""
-    declared = _declared_args(text)
-    used = {m.group(1) for m in
-            re.finditer(r"\bargs\.([A-Za-z_][A-Za-z0-9_]*)", text)}
-    # служебные атрибуты стандартных парсеров
-    allowed = {"help", "func", "command", "subcommand", "parser", "name"}
-    unknown = sorted(used - declared - allowed)
-    if unknown:
-        return False, ("аргументы argparse без объявления в %s: %s"
-                       % (path, ", ".join(unknown)))
-    return True, ""
+        result = True, ""
+    else:
+        declared = _declared_args(text)
+        used = {m.group(1) for m in
+                re.finditer(r"\bargs\.([A-Za-z_][A-Za-z0-9_]*)", text)}
+        # служебные атрибуты стандартных парсеров
+        allowed = {"help", "func", "command", "subcommand", "parser", "name"}
+        unknown = sorted(used - declared - allowed)
+        if unknown:
+            result = False, ("аргументы argparse без объявления в %s: %s"
+                             % (path, ", ".join(unknown)))
+        else:
+            result = True, ""
+    return result
 
 
 def verify_edits(edits):
     total = sum(len(e["old"]) + len(e["new"]) for e in edits)
-    if total > PATCH_LIMIT:
-        return False, "правки слишком большие"
+    result = (False, "правки слишком большие") if total > PATCH_LIMIT else (True, "")
     for e in edits:
+        if not result[0]:
+            break
         path = e["path"]
         if path in DENIED or not path.startswith(ALLOWED):
-            return False, "запрещённый путь: " + path
-        if not e["old"].strip():
-            return False, "пустой SEARCH в " + path
-        if e["old"] == e["new"]:
-            return False, "правка без изменений в " + path
-        full = os.path.join(REPO, path)
-        if not os.path.isfile(full):
-            return False, "файла нет: " + path
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
-        hits = text.count(e["old"])
-        if hits != 1:
-            return False, "SEARCH не уникален в %s (совпадений: %d)" % (path, hits)
-        # проверяем файл после правки, а не до: ошибка обычно в новой строке
-        guarded = text.replace(e["old"], e["new"], 1)
-        if path.endswith(".py"):
-            ok_args, why = _arg_guard(path, guarded)
-            if not ok_args:
-                return False, why
-    return True, ""
+            result = False, "запрещённый путь: " + path
+        elif not e["old"].strip():
+            result = False, "пустой SEARCH в " + path
+        elif e["old"] == e["new"]:
+            result = False, "правка без изменений в " + path
+        elif not os.path.isfile(os.path.join(REPO, path)):
+            result = False, "файла нет: " + path
+        else:
+            with open(os.path.join(REPO, path), encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+            hits = text.count(e["old"])
+            if hits != 1:
+                result = False, "SEARCH не уникален в %s (совпадений: %d)" % (path, hits)
+            elif path.endswith(".py"):
+                # проверяем файл после правки, а не до: ошибка обычно в новой строке
+                guarded = text.replace(e["old"], e["new"], 1)
+                ok_args, why = _arg_guard(path, guarded)
+                if not ok_args:
+                    result = False, why
+                else:
+                    result = True, ""
+            else:
+                result = True, ""
+    return result
 
 
 def apply_edits(edits):
@@ -257,19 +270,20 @@ def apply_edits(edits):
 
 
 def acquire_lock():
+    created = True
     try:
         fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         os.write(fd, str(os.getpid()).encode())
         os.close(fd)
-        return True
     except FileExistsError:
+        created = False
         try:
             if time.time() - os.path.getmtime(LOCK) > 7200:
                 os.remove(LOCK)
-                return acquire_lock()
+                created = acquire_lock()
         except OSError:
             pass
-        return False
+    return created
 
 
 def release_lock():
@@ -280,9 +294,9 @@ def release_lock():
 
 
 def cool_down():
-    if not os.path.exists(STAMP):
-        return False
-    return time.time() - os.path.getmtime(STAMP) < COOLDOWN_MIN * 60
+    is_cool = os.path.exists(STAMP) and \
+        time.time() - os.path.getmtime(STAMP) < COOLDOWN_MIN * 60
+    return is_cool
 
 
 def rollback(paths):
@@ -312,27 +326,30 @@ def main():
     task = pick_task(tasks, wanted)
     if not task:
         log("нет готовых задач")
-        return 0
-    sys.path.insert(0, REPO)
-    try:
-        from scripts.providers import status as provider_status
-        providers = provider_status()
-    except Exception:
-        providers = {}
-    if not any(providers.values()):
-        log("провайдер не настроен (deepseek/openai) — задача %s ждёт ключа"
-            % task["id"])
-        return 0
-    if cool_down():
-        log("пауза между задачами (cooldown %d мин)" % COOLDOWN_MIN)
-        return 0
-    if not acquire_lock():
-        log("исполнитель уже работает")
-        return 0
-    try:
-        return _execute(task, tasks, dry)
-    finally:
-        release_lock()
+        code = 0
+    else:
+        sys.path.insert(0, REPO)
+        try:
+            from scripts.providers import status as provider_status
+            providers = provider_status()
+        except Exception:
+            providers = {}
+        if not any(providers.values()):
+            log("провайдер не настроен (deepseek/openai) — задача %s ждёт ключа"
+                % task["id"])
+            code = 0
+        elif cool_down():
+            log("пауза между задачами (cooldown %d мин)" % COOLDOWN_MIN)
+            code = 0
+        elif not acquire_lock():
+            log("исполнитель уже работает")
+            code = 0
+        else:
+            try:
+                code = _execute(task, tasks, dry)
+            finally:
+                release_lock()
+    return code
 
 
 def _execute(task, tasks, dry):
@@ -352,99 +369,121 @@ def _execute(task, tasks, dry):
         edits = parse_edits(answer or "")
         if edits:
             paths = [e["path"] for e in edits]
+            log("правки на файлы: " + ", ".join(paths))
             ok, why = verify_edits(edits)
             if not ok:
                 log("правки отклонены: " + why)
-                return 1
-            if small and len(set(paths)) > 1:
+                code = 1
+            elif small and len(set(paths)) > 1:
                 log("малая задача: правки трогают больше одного файла — отклонены")
-                return 1
-            log("правки на файлы: " + ", ".join(paths))
-            if dry:
+                code = 1
+            elif dry:
                 log("dry-run: правки применимы, применение пропущено")
-                return 0
-            apply_edits(edits)
-            return finish(task, tasks, paths)
-        log("модель не вернула блоков правок — пробую unified diff")
+                code = 0
+            else:
+                apply_edits(edits)
+                code = finish(task, tasks, paths)
+        else:
+            log("модель не вернула блоков правок — пробую unified diff")
     else:
         answer = fallback(prompt, system=system, timeout=120, max_tokens=4096)
+    if not use_local or not edits:
+        code = _execute_patch(task, tasks, answer, small, dry)
+    return code
+
+
+def _execute_patch(task, tasks, answer, small, dry):
+    """Путь unified diff: проверка, применение, finish. Один return: int."""
     patch = extract_patch(answer)
     if not patch:
         log("провайдер не вернул патч — пропуск")
-        return 0
-    ok, why = validate(patch)
-    if not ok:
-        log("патч отклонён: " + why)
-        return 1
-    paths = patch_paths(patch)
-    if small and len(set(paths)) > 1:
-        log("малая задача: патч трогает больше одного файла — отклонён")
-        return 1
-    log("патч на файлы: " + ", ".join(paths))
-    patch_file = os.path.join(os.environ.get("TEMP", "."), "mirro_dev.patch")
-    with open(patch_file, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(patch)
-    code, out = run(["git", "apply", "--check", patch_file], timeout=60)
-    if code != 0:
-        log("git apply --check не прошёл: " + out[-300:])
-        return 1
-    if dry:
-        log("dry-run: патч применяется, применение пропущено")
-        return 0
-    code, out = run(["git", "apply", patch_file], timeout=60)
-    if code != 0:
-        log("git apply упал: " + out[-300:])
-        return 1
-    return finish(task, tasks, paths)
+        code = 0
+    else:
+        ok, why = validate(patch)
+        paths = patch_paths(patch) if ok else []
+        if not ok:
+            log("патч отклонён: " + why)
+            code = 1
+        elif small and len(set(paths)) > 1:
+            log("малая задача: патч трогает больше одного файла — отклонён")
+            code = 1
+        else:
+            log("патч на файлы: " + ", ".join(paths))
+            patch_file = os.path.join(os.environ.get("TEMP", "."), "mirro_dev.patch")
+            with open(patch_file, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(patch)
+            check_code, out = run(["git", "apply", "--check", patch_file], timeout=60)
+            if check_code != 0:
+                log("git apply --check не прошёл: " + out[-300:])
+                code = 1
+            elif dry:
+                log("dry-run: патч применяется, применение пропущено")
+                code = 0
+            else:
+                apply_code, out = run(["git", "apply", patch_file], timeout=60)
+                if apply_code != 0:
+                    log("git apply упал: " + out[-300:])
+                    code = 1
+                else:
+                    code = finish(task, tasks, paths)
+    return code
 
 
 def finish(task, tasks, paths):
     """Компиляция, тесты, коммит или откат — общее для патчей и правок."""
     changed_py = [p for p in paths if p.endswith(".py")]
+    compile_fail = []
     for path in changed_py:
         code, out = run([PY, "-m", "py_compile", path], timeout=120)
         if code != 0:
-            log("компиляция %s упала — откат: %s" % (path, out[-300:]))
-            rollback(paths)
-            return 1
-    if free_mb() < RAM_MIN_MB:
+            compile_fail.append((path, out))
+    if compile_fail:
+        path, out = compile_fail[0]
+        log("компиляция %s упала — откат: %s" % (path, out[-300:]))
+        rollback(paths)
+        result = 1
+    elif free_mb() < RAM_MIN_MB:
         log("мало RAM перед тестами — откат")
         rollback(paths)
-        return 0
-    code, out = run([PY, "-m", "pytest", "tests", "-q"], timeout=1200)
-    if code != 0:
-        log("тесты упали — откат: " + out[-400:])
-        rollback(paths)
-        task["attempts"] = int(task.get("attempts", 0)) + 1
-        task["last_error"] = out[-400:]
-        save_backlog(tasks)
-        return 1
-    msg = task.get("done_message") or ("dev: " + task.get("title", task["id"]))
-    run(["git", "add"] + paths, timeout=60)
-    code, out = run(["git", "commit", "-m", msg], timeout=120)
-    if code != 0:
-        log("коммит не удался: " + out[-300:])
-        rollback(paths)
-        return 1
-    code, head = run(["git", "rev-parse", "--short", "HEAD"], timeout=30)
-    commit = head.strip()
-    for _ in range(3):
-        code, out = run(["git", "push", "origin", "main"], timeout=180)
-        if code == 0:
-            break
-        run(["git", "-c", "rebase.autoStash=true", "pull", "--rebase",
-             "origin", "main"], timeout=120)
-    task["status"] = "done"
-    task["done_commit"] = commit
-    save_backlog(tasks)
-    run(["git", "add", BACKLOG], timeout=60)
-    run(["git", "commit", "-m", "chore(backlog): %s done" % task["id"]],
-        timeout=120)
-    run(["git", "push", "origin", "main"], timeout=180)
-    with open(STAMP, "w", encoding="utf-8") as fh:
-        fh.write(str(int(time.time())))
-    log("ok: %s -> %s" % (task["id"], commit))
-    return 0
+        result = 0
+    else:
+        code, out = run([PY, "-m", "pytest", "tests", "-q"], timeout=1200)
+        if code != 0:
+            log("тесты упали — откат: " + out[-400:])
+            rollback(paths)
+            task["attempts"] = int(task.get("attempts", 0)) + 1
+            task["last_error"] = out[-400:]
+            save_backlog(tasks)
+            result = 1
+        else:
+            msg = task.get("done_message") or ("dev: " + task.get("title", task["id"]))
+            run(["git", "add"] + paths, timeout=60)
+            code, out = run(["git", "commit", "-m", msg], timeout=120)
+            if code != 0:
+                log("коммит не удался: " + out[-300:])
+                rollback(paths)
+                result = 1
+            else:
+                code, head = run(["git", "rev-parse", "--short", "HEAD"], timeout=30)
+                commit = head.strip()
+                for _ in range(3):
+                    code, out = run(["git", "push", "origin", "main"], timeout=180)
+                    if code == 0:
+                        break
+                    run(["git", "-c", "rebase.autoStash=true", "pull", "--rebase",
+                         "origin", "main"], timeout=120)
+                task["status"] = "done"
+                task["done_commit"] = commit
+                save_backlog(tasks)
+                run(["git", "add", BACKLOG], timeout=60)
+                run(["git", "commit", "-m", "chore(backlog): %s done" % task["id"]],
+                    timeout=120)
+                run(["git", "push", "origin", "main"], timeout=180)
+                with open(STAMP, "w", encoding="utf-8") as fh:
+                    fh.write(str(int(time.time())))
+                log("ok: %s -> %s" % (task["id"], commit))
+                result = 0
+    return result
 
 
 if __name__ == "__main__":

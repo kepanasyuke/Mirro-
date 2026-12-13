@@ -28,9 +28,10 @@ def project_root():
     path = os.path.dirname(os.path.abspath(__file__))
     for _ in range(8):
         if os.path.exists(os.path.join(path, "algos", "english_kb.py")):
-            return path
+            break
         path = os.path.dirname(path)
-    return os.path.dirname(os.path.abspath(__file__))
+    return path if os.path.exists(os.path.join(path, "algos", "english_kb.py")) \
+        else os.path.dirname(os.path.abspath(__file__))
 
 
 def target_path():
@@ -94,12 +95,11 @@ def rebuild(source, tree, names):
     fixed = [cleaned(entry, names) for entry in entries]
     edits = []
     for before, after, elt in zip(entries, fixed, node.elts):
-        if before == after:
-            continue
-        begin = starts[elt.lineno - 1] + elt.col_offset
-        end = starts[elt.end_lineno - 1] + elt.end_col_offset
-        blob = ("(%r, %r)" % (after[0], after[1])).encode("utf-8")
-        edits.append((begin, end, blob))
+        if before != after:
+            begin = starts[elt.lineno - 1] + elt.col_offset
+            end = starts[elt.end_lineno - 1] + elt.end_col_offset
+            blob = ("(%r, %r)" % (after[0], after[1])).encode("utf-8")
+            edits.append((begin, end, blob))
     result = data
     for begin, end, blob in sorted(edits, reverse=True):
         result = result[:begin] + blob + result[end:]
@@ -112,25 +112,27 @@ def main():
     write = "--apply" in sys.argv
     if not os.path.exists(path):
         print("нет файла:", path)
-        return 1
-    source = open(path, encoding="utf-8").read()
-    tree = ast.parse(source)
-    topics, tests = kb_and_tests(tree)
-    names = set(topics)
-    names.update(topic for topic, _ in tests)
-    updated, changed = rebuild(source, tree, names)
-    print("файл:", path)
-    print("тем в словаре:", len(topics), "записей в тестах:", len(tests))
-    print("исправлено записей:", changed)
-    ast.parse(updated)
-    print("синтаксис: OK")
-    if write:
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(updated)
-        print("записано")
+        code = 1
     else:
-        print("запись не делалась, добавьте --apply")
-    return 0
+        source = open(path, encoding="utf-8").read()
+        tree = ast.parse(source)
+        topics, tests = kb_and_tests(tree)
+        names = set(topics)
+        names.update(topic for topic, _ in tests)
+        updated, changed = rebuild(source, tree, names)
+        print("файл:", path)
+        print("тем в словаре:", len(topics), "записей в тестах:", len(tests))
+        print("исправлено записей:", changed)
+        ast.parse(updated)
+        print("синтаксис: OK")
+        if write:
+            with open(path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(updated)
+            print("записано")
+        else:
+            print("запись не делалась, добавьте --apply")
+        code = 0
+    return code
 
 
 if __name__ == "__main__":

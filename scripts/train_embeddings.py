@@ -50,18 +50,20 @@ def main():
     path = Path(args.file)
     if not path.exists():
         print(f"нет файла {path}")
-        return 1
-    started = time.time()
-    texts = read_texts(path, args.limit)
-    print(f"прочитано текстов: {len(texts)} за {time.time() - started:.1f}с")
-    model = embeddings.train_from_texts(texts, window=args.window,
-                                        max_vocab=args.vocab, min_count=2)
-    print(f"слов в модели: {len(model['vectors'])}")
-    saved = embeddings.save(model, Path(args.out))
-    print(f"сохранено в {args.out}: {saved}, всего {time.time() - started:.1f}с")
-    for first, second in (("кошка", "собака"), ("кошка", "алгоритм")):
-        print(f"  близость {first}~{second}: {embeddings.similarity(model, first, second):.3f}")
-    return 0
+        code = 1
+    else:
+        code = 0
+        started = time.time()
+        texts = read_texts(path, args.limit)
+        print(f"прочитано текстов: {len(texts)} за {time.time() - started:.1f}с")
+        model = embeddings.train_from_texts(texts, window=args.window,
+                                            max_vocab=args.vocab, min_count=2)
+        print(f"слов в модели: {len(model['vectors'])}")
+        saved = embeddings.save(model, Path(args.out))
+        print(f"сохранено в {args.out}: {saved}, всего {time.time() - started:.1f}с")
+        for first, second in (("кошка", "собака"), ("кошка", "алгоритм")):
+            print(f"  близость {first}~{second}: {embeddings.similarity(model, first, second):.3f}")
+    return code
 
 
 if __name__ == "__main__":

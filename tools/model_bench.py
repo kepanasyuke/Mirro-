@@ -31,10 +31,11 @@ def call(model, prompt, max_tokens, timeout):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
+        text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
+        result = text or "", time.time() - started, ""
     except Exception as exc:
-        return None, time.time() - started, str(exc)[:80]
-    text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
-    return text or "", time.time() - started, ""
+        result = None, time.time() - started, str(exc)[:80]
+    return result
 
 
 def main():
@@ -47,13 +48,13 @@ def main():
     print("модель:", model)
     for name, prompt, tokens, timeout in PROBES:
         text, seconds, error = call(model, prompt, tokens, timeout)
-        if error:
+        if not error:
+            words = len(text.split())
+            print("  %-14s %.1f c, слов: %d, символов: %d"
+                  % (name, seconds, words, len(text)))
+            print("    " + text[:160].replace("\n", " | "))
+        else:
             print("  %-14s ОШИБКА: %s" % (name, error))
-            continue
-        words = len(text.split())
-        print("  %-14s %.1f c, слов: %d, символов: %d"
-              % (name, seconds, words, len(text)))
-        print("    " + text[:160].replace("\n", " | "))
     return 0
 
 

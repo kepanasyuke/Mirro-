@@ -21,9 +21,10 @@ def run(args, timeout=1800):
         done = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=timeout)
         text = (done.stdout or b"").decode("utf-8", "replace")
         text += (done.stderr or b"").decode("utf-8", "replace")
-        return done.returncode, text
+        result = done.returncode, text
     except Exception as exc:
-        return -1, "ошибка запуска: %s" % exc
+        result = -1, "ошибка запуска: %s" % exc
+    return result
 
 
 def tail(text, lines=8, width=120):

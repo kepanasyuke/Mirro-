@@ -74,15 +74,16 @@ def main():
     path = target_path()
     if not os.path.exists(path):
         print("нет файла:", path)
-        return 1
-    topics, tests = literals(path)
-    names = shadowed(topics, tests)
-    ok = not names
-    print("shadowed: %d | topics: %d | data: %d" % (len(names), len(topics), len(tests)))
-    if names:
-        print("перекрыты: " + ", ".join(names if "--list" in sys.argv else names[:10]))
-        print("лечится: python tools/fix_shadowed_routes.py --apply")
-    return 0 if ok else 1
+        code = 1
+    else:
+        topics, tests = literals(path)
+        names = shadowed(topics, tests)
+        code = 0 if not names else 1
+        print("shadowed: %d | topics: %d | data: %d" % (len(names), len(topics), len(tests)))
+        if names:
+            print("перекрыты: " + ", ".join(names if "--list" in sys.argv else names[:10]))
+            print("лечится: python tools/fix_shadowed_routes.py --apply")
+    return code
 
 
 if __name__ == "__main__":

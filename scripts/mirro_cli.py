@@ -115,14 +115,16 @@ def main():
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     if args.cmd == "ask" or args.cmd == "chat":
-        return _cmd_ask(args)
-    if args.cmd == "search":
-        return _cmd_search(args)
-    if args.cmd == "graph":
-        return _cmd_graph(args)
-    if args.cmd == "health":
-        return _cmd_health(args)
-    return 1
+        code = _cmd_ask(args)
+    elif args.cmd == "search":
+        code = _cmd_search(args)
+    elif args.cmd == "graph":
+        code = _cmd_graph(args)
+    elif args.cmd == "health":
+        code = _cmd_health(args)
+    else:
+        code = 1
+    return code
 
 
 if __name__ == "__main__":

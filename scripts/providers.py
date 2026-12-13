@@ -161,18 +161,19 @@ def fallback(prompt, system=None, timeout=DEFAULT_TIMEOUT,
         # держим потолок 60 с и короткий ответ, чтобы чат не висел
         out = local(prompt, system, timeout=min(LOCAL_TIMEOUT, 60),
                     max_tokens=min(max_tokens, 800))
-        if out and not out.startswith("["):
-            return out
-    for provider in ("deepseek", "openai"):
-        if _resolve_key(provider):
-            messages = [
-                {"role": "system", "content": system or SYS_PROMPT},
-                {"role": "user", "content": prompt},
-            ]
-            out = _call_provider(provider, messages, timeout, max_tokens)
-            if out and not out.startswith("[провайдер"):
-                result = out
-                break
+        if result is None and out and not out.startswith("["):
+            result = out
+    if result is None:
+        for provider in ("deepseek", "openai"):
+            if _resolve_key(provider):
+                messages = [
+                    {"role": "system", "content": system or SYS_PROMPT},
+                    {"role": "user", "content": prompt},
+                ]
+                out = _call_provider(provider, messages, timeout, max_tokens)
+                if out and not out.startswith("[провайдер"):
+                    result = out
+                    break
     return result
 
 
@@ -182,11 +183,13 @@ def local_available():
     parts = urlsplit(LOCAL_URL)
     host = parts.hostname or "127.0.0.1"
     port = parts.port or 11434
+    available = False
     try:
         with socket.create_connection((host, port), timeout=0.7):
-            return True
+            available = True
     except OSError:
-        return False
+        available = False
+    return available
 
 
 def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS):

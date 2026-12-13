@@ -139,15 +139,16 @@ def wikidata_pair(topic):
         "action": "wbsearchentities", "search": topic, "language": "en",
         "uselang": "en", "type": "item", "limit": 1, "format": "json"})) or {}
     hits = search.get("search") or []
-    if not hits:
-        return None
-    entity_id = hits[0].get("id")
-    entity = _get("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode({
-        "action": "wbgetentities", "ids": entity_id, "props": "labels|descriptions",
-        "languages": "ru|en", "format": "json"})) or {}
-    labels = ((entity.get("entities") or {}).get(entity_id) or {}).get("labels") or {}
-    ru = (labels.get("ru") or {}).get("value")
-    return ru if _is_ru(ru) else None
+    result = None
+    if hits:
+        entity_id = hits[0].get("id")
+        entity = _get("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode({
+            "action": "wbgetentities", "ids": entity_id, "props": "labels|descriptions",
+            "languages": "ru|en", "format": "json"})) or {}
+        labels = ((entity.get("entities") or {}).get(entity_id) or {}).get("labels") or {}
+        ru = (labels.get("ru") or {}).get("value")
+        result = ru if _is_ru(ru) else None
+    return result
 
 
 def save(all_topics, resolved):
@@ -172,22 +173,21 @@ def collect(all_topics, resolved, limit, use_wikidata=True, wikidata_limit=0, sk
             print("[wiki] %d/%d, найдено %d" % (min(start + BATCH, len(pending)), len(pending), len(pairs)),
                   flush=True)
             time.sleep(PAUSE)
-    if not use_wikidata:
-        return resolved
-    missing = [t for t in pending if t not in resolved]
-    batch = missing[:wikidata_limit] if wikidata_limit else missing
-    # по 20 тем за подход: после каждой пачки ищем подписи и сохраняем карту,
-    # чтобы долгий прогон был прерываемым и прогресс был виден
-    for start in range(0, len(batch), 20):
-        chunk = batch[start:start + 20]
-        ids = wikidata_ids(chunk)
-        labels = wikidata_labels(set(ids.values()))
-        for topic, qid in ids.items():
-            if qid in labels:
-                resolved[topic] = labels[qid]
-        save(all_topics, resolved)
-        print("[wikidata] %d/%d, в карте %d" % (min(start + 20, len(batch)), len(batch), len(resolved)),
-              flush=True)
+    if use_wikidata:
+        missing = [t for t in pending if t not in resolved]
+        batch = missing[:wikidata_limit] if wikidata_limit else missing
+        # по 20 тем за подход: после каждой пачки ищем подписи и сохраняем карту,
+        # чтобы долгий прогон был прерываемым и прогресс был виден
+        for start in range(0, len(batch), 20):
+            chunk = batch[start:start + 20]
+            ids = wikidata_ids(chunk)
+            labels = wikidata_labels(set(ids.values()))
+            for topic, qid in ids.items():
+                if qid in labels:
+                    resolved[topic] = labels[qid]
+            save(all_topics, resolved)
+            print("[wikidata] %d/%d, в карте %d" % (min(start + 20, len(batch)), len(batch), len(resolved)),
+                  flush=True)
     return resolved
 
 

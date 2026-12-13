@@ -24,9 +24,10 @@ LIMIT = 40
 def load_json(path, default):
     try:
         with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
+            data = json.load(fh)
     except Exception:
-        return default
+        data = default
+    return data
 
 
 def table_pairs():
@@ -41,12 +42,9 @@ def concepts():
     from algos.module_knowledge import _KNOWLEDGE, _stem_ru
     out = {}
     for key, val in _KNOWLEDGE.items():
-        if not key.startswith("_"):
-            continue
         what = (val.get("what") or "").strip()
-        if len(what) < 15:
-            continue
-        out[_stem_ru(key[1:])] = (key[1:], what)
+        if key.startswith("_") and len(what) >= 15:
+            out[_stem_ru(key[1:])] = (key[1:], what)
     return out
 
 
@@ -79,20 +77,18 @@ def main():
     for b, neighbours in adj.items():
         for a in neighbours:
             for c in adj[b]:
-                if a == c:
-                    continue
                 key = frozenset((a, c))
-                if key in have or key in seen:
-                    continue
-                seen.add(key)
-                name_a, what_a = by_stem[a]
-                name_c, what_c = by_stem[c]
-                if (name_a, name_c) in pooled or (name_c, name_a) in pooled:
-                    continue
-                if (name_a, name_c) in rejected or (name_c, name_a) in rejected:
-                    continue
-                score = len(adj[a] & adj[c])
-                candidates.append((score, name_a, what_a, name_c, what_c))
+                is_new = a != c and key not in have and key not in seen
+                if is_new:
+                    seen.add(key)
+                    name_a, what_a = by_stem[a]
+                    name_c, what_c = by_stem[c]
+                    is_known = ((name_a, name_c) in pooled or (name_c, name_a) in pooled
+                                or (name_a, name_c) in rejected
+                                or (name_c, name_a) in rejected)
+                    if not is_known:
+                        score = len(adj[a] & adj[c])
+                        candidates.append((score, name_a, what_a, name_c, what_c))
     candidates.sort(key=lambda x: (-x[0], x[1], x[3]))
 
     added = 0
