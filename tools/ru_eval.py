@@ -11,6 +11,7 @@
     python tools/ru_eval.py --verbose         # ещё и каждый вопрос
     python tools/ru_eval.py --golden          # accuracy/coverage эталона
     python tools/ru_eval.py --golden --verbose
+    python tools/ru_eval.py --json report.json  # машинный отчёт
 """
 import argparse
 import json
@@ -72,6 +73,12 @@ def check(case):
             "answered": bool(text), "russian": _is_russian(text or ""), "ok": ok}
 
 
+def save_json(path, rows):
+    """Машинный отчёт --json: question/ok/expected/got. Один return: None."""
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(rows, handle, ensure_ascii=False, indent=2)
+
+
 def load_golden(path=GOLDEN_PATH):
     """Эталонные вопросы из JSON. Один return: list[dict]."""
     with open(path, encoding="utf-8") as handle:
@@ -105,7 +112,8 @@ def eval_golden(cases=None):
         keys = [key.lower() for key in case.get("expect_any", [])]
         hit = any(key in low for key in keys) if keys else not stub
         rows.append({"q": case["q"], "cluster": case.get("cluster", ""),
-                     "hit": hit, "stub": stub, "answered": bool(text)})
+                     "hit": hit, "stub": stub, "answered": bool(text),
+                     "expected": case.get("expect_any", []), "got": text})
     total = len(rows) or 1
     accuracy = 100.0 * sum(1 for row in rows if row["hit"]) / total
     coverage = 100.0 * sum(1 for row in rows if row["answered"] and not row["stub"]) / total
@@ -120,9 +128,14 @@ def golden_main(argv):
     parser.add_argument("--threshold", type=float, default=80.0,
                         help="минимальная accuracy для кода 0")
     parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--json", metavar="PATH", help="куда сохранить отчёт JSON")
     args = parser.parse_args(argv)
 
     report = eval_golden()
+    if args.json:
+        save_json(args.json, [{"question": row["q"], "ok": row["hit"],
+                               "expected": row["expected"], "got": row["got"]}
+                              for row in report["rows"]])
     print("вопросов:   %d" % report["total"])
     print("попаданий:  %d" % report["hits"])
     print("accuracy:   %.1f%%" % report["accuracy"])
@@ -149,9 +162,14 @@ def main(argv):
 
     parser = argparse.ArgumentParser(description="Оценка русских вопросов")
     parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--json", metavar="PATH", help="куда сохранить отчёт JSON")
     args = parser.parse_args(argv)
 
     results = [check(case) for case in CASES]
+    if args.json:
+        save_json(args.json, [{"question": item["query"], "ok": item["ok"],
+                               "expected": item["expected"], "got": item["topic"]}
+                              for item in results])
     passed = sum(1 for item in results if item["ok"])
     asked = [item for item in results if item["expected"]]
     answered = [item for item in asked if item["answered"]]
