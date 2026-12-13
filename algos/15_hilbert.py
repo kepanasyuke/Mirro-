@@ -58,13 +58,14 @@ def reduced_compton_wavelength(m):
 def quantum_uncertainty(dx, dp):
     """Проверка соотношения неопределённостей: Δx·Δp ≥ ħ/2.
     Отрицательные/нулевые/мусорные входы → False. Один return: bool."""
+    result = False
     try:
         dx, dp = float(dx), float(dp)
-        if dx <= 0 or dp <= 0:
-            return False
-        return (dx * dp) >= H_BAR / 2
+        if dx > 0 and dp > 0:
+            result = (dx * dp) >= H_BAR / 2
     except Exception:
-        return False
+        result = False
+    return result
 
 
 def de_broglie_energy_wavelength(m, v):
@@ -102,10 +103,11 @@ def vector_norm(v):
 def normalize_vector(v):
     """Нормировка вектора к единице. Нулевой вектор → копия без деления.
     Один return: list."""
-    if not v:
-        return []
-    n = vector_norm(v)
-    return [x / n for x in v] if n else v[:]
+    result = []
+    if v:
+        n = vector_norm(v)
+        result = [x / n for x in v] if n else v[:]
+    return result
 
 
 def gram_schmidt(vecs):
@@ -139,9 +141,10 @@ def cauchy_schwarz(u, v):
 def is_orthogonal(u, v):
     """Ортогональны ли векторы (порог 1e-9). Пустой/разной длины → False.
     Один return: bool."""
-    if not u or not v or len(u) != len(v):
-        return False
-    return abs(inner_product(u, v)) < 1e-9
+    result = False
+    if u and v and len(u) == len(v):
+        result = abs(inner_product(u, v)) < 1e-9
+    return result
 
 
 def outer_product(u, v):

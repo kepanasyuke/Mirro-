@@ -130,7 +130,8 @@ def _lite(word):
     if len(result) > 4:
         for ending in ENDINGS:
             if result.endswith(ending) and len(result) - len(ending) >= 4:
-                return result[: -len(ending)]
+                result = result[: -len(ending)]
+                break
     return result
 
 
@@ -151,24 +152,23 @@ def _russian_text(entry):
     Если описание начинается с действия («делим массив пополам»), «— это»
     даёт бессмыслицу («Сортировка — это делим массив»), поэтому там двоеточие.
     """
-    if not isinstance(entry, dict):
-        return ""
-    topic = str(entry.get("topic") or "").strip().rstrip(".")
-    what = str(entry.get("what") or "").strip().rstrip(".")
-    ex = str(entry.get("ex") or "").strip().rstrip(".")
-    if what.lower().startswith("это "):
-        what = what[4:]
     parts = []
-    if topic and what:
-        head = topic[:1].upper() + topic[1:]
-        body = what[:1].lower() + what[1:]
-        parts.append("%s: %s." % (head, body) if _is_verb_phrase(what)
-                     else "%s — это %s." % (head, body))
-    elif topic or what:
-        main = topic or what
-        parts.append(main[:1].upper() + main[1:] + ".")
-    if ex:
-        parts.append("Например: %s." % ex)
+    if isinstance(entry, dict):
+        topic = str(entry.get("topic") or "").strip().rstrip(".")
+        what = str(entry.get("what") or "").strip().rstrip(".")
+        ex = str(entry.get("ex") or "").strip().rstrip(".")
+        if what.lower().startswith("это "):
+            what = what[4:]
+        if topic and what:
+            head = topic[:1].upper() + topic[1:]
+            body = what[:1].lower() + what[1:]
+            parts.append("%s: %s." % (head, body) if _is_verb_phrase(what)
+                         else "%s — это %s." % (head, body))
+        elif topic or what:
+            main = topic or what
+            parts.append(main[:1].upper() + main[1:] + ".")
+        if ex:
+            parts.append("Например: %s." % ex)
     return " ".join(parts)
 
 
@@ -212,6 +212,13 @@ def build():
     """Реестр понятий: один словарь на весь проект, собирается один раз."""
     if "concepts" in _CACHE:
         return _CACHE["concepts"]
+    registry = _build_registry()
+    _CACHE["concepts"] = registry
+    return registry
+
+
+def _build_registry():
+    """Собирает реестр понятий с нуля. Один return: dict."""
     texts, tests = _english()
     # будущие ключи реестра: по ним отсекаем чужие слова из многословных подписей
     own_keys = {_normal(name) for name in texts}
@@ -275,7 +282,6 @@ def build():
             taken.setdefault(_normal(phrase), concept["id"])
     for concept in registry.values():
         concept["aliases"] = tuple(sorted(concept["aliases"]))
-    _CACHE["concepts"] = registry
     return registry
 
 
@@ -318,9 +324,11 @@ def find(query):
             if hit and len(alias) > len(best_alias):
                 best, best_alias = concept, alias
     if best is None:
-        return None
-    score = len(best_alias) / max(len(low), 1)
-    return {"concept": best, "alias": best_alias, "score": round(score, 3)}
+        found = None
+    else:
+        score = len(best_alias) / max(len(low), 1)
+        found = {"concept": best, "alias": best_alias, "score": round(score, 3)}
+    return found
 
 
 def stats():

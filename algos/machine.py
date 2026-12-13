@@ -32,13 +32,18 @@ class Machine:
 
     def step(self, program):
         """Одна команда программы; False, если машина уже остановлена."""
-        if self.halted or not isinstance(program, (list, tuple)):
-            return False
-        command = program[self.pc] if 0 <= self.pc < len(program) else None
-        self.steps += 1
-        if not isinstance(command, (list, tuple)) or not command:
-            self.halted = True
-            return False
+        is_ok = not self.halted and isinstance(program, (list, tuple))
+        if is_ok:
+            command = program[self.pc] if 0 <= self.pc < len(program) else None
+            self.steps += 1
+            if not isinstance(command, (list, tuple)) or not command:
+                self.halted = True
+            else:
+                self._execute(command)
+        return is_ok and not self.halted
+
+    def _execute(self, command):
+        """Выполняет одну разобранную команду и двигает pc."""
         operation = str(command[0]).lower()
         argument = command[1] if len(command) > 1 else 0
         if operation == "load":
@@ -64,7 +69,7 @@ class Machine:
             self._call(command)
         else:
             self.halted = True
-        return not self.halted
+        return self.pc
 
     def _call(self, command):
         """Внешняя операция: имя, описание аргументов, адрес результата."""

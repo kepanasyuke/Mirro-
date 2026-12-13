@@ -168,20 +168,20 @@ def _meta_edges_index(kg):
     meta = getattr(kg, "meta_routes", None)
     if isinstance(meta, dict):
         for key in list(meta.keys()):
-            if not (isinstance(key, (tuple, list)) and len(key) == 2):
-                continue
-            for edge in key:
-                edge_key = _edge_key_tuple(edge)
-                if edge_key is not None:
-                    index.setdefault(edge_key, []).append(key)
+            if isinstance(key, (tuple, list)) and len(key) == 2:
+                for edge in key:
+                    edge_key = _edge_key_tuple(edge)
+                    if edge_key is not None:
+                        index.setdefault(edge_key, []).append(key)
     return index
 
 
 def _edge_key_tuple(edge):
     """Ключ ребра как кортеж (src, pred, dst) или None. Один return: tuple|None."""
+    result = None
     if isinstance(edge, (tuple, list)) and len(edge) == 3:
-        return tuple(edge)
-    return None
+        result = tuple(edge)
+    return result
 
 
 def _norm_zd(kg, name):

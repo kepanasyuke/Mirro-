@@ -50,22 +50,22 @@ def russian_title(concept):
     Порядок важен: карта соответствий иногда даёт только прилагательное
     («музыкальный»), а сам текст начинается с верного имени («Музыка — …»).
     """
-    if not isinstance(concept, dict):
-        return ""
-    head = _head_from_text(concept)
-    names = [str(alias).strip() for alias in concept.get("aliases") or ()
-             if _is_russian(alias) and 3 <= len(str(alias)) <= 30]
-    clean = [name for name in names if not name.startswith("_")]
-    names = clean or names
-    full = [name for name in names
-            if not any(other != name and other.lower().startswith(name.lower())
-                       for other in names)]
-    names = full or names
-    nouns = [name for name in names if not _bare_adjective(name)]
-    pool = nouns or names
-    result = head if head else (max(pool, key=len) if pool else "")
-    if not result:
-        result = str(concept.get("title") or concept.get("name") or "").replace("_", " ").strip()
+    result = ""
+    if isinstance(concept, dict):
+        head = _head_from_text(concept)
+        names = [str(alias).strip() for alias in concept.get("aliases") or ()
+                 if _is_russian(alias) and 3 <= len(str(alias)) <= 30]
+        clean = [name for name in names if not name.startswith("_")]
+        names = clean or names
+        full = [name for name in names
+                if not any(other != name and other.lower().startswith(name.lower())
+                           for other in names)]
+        names = full or names
+        nouns = [name for name in names if not _bare_adjective(name)]
+        pool = nouns or names
+        result = head if head else (max(pool, key=len) if pool else "")
+        if not result:
+            result = str(concept.get("title") or concept.get("name") or "").replace("_", " ").strip()
     return result
 
 
@@ -91,9 +91,11 @@ def _short_english(text, limit=ENGLISH_LIMIT):
     """
     clean = " ".join((text or "").split())
     if len(clean) <= limit:
-        return clean
-    cut = clean.rfind(" ", 0, limit)
-    return clean[:cut if cut > 0 else limit].rstrip(" ,;:.") + "…"
+        result = clean
+    else:
+        cut = clean.rfind(" ", 0, limit)
+        result = clean[:cut if cut > 0 else limit].rstrip(" ,;:.") + "…"
+    return result
 
 
 def compose(concept, links=None, english=None):

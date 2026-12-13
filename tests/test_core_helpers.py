@@ -263,8 +263,10 @@ class TestRequestBodyParsing(unittest.TestCase):
         class _Headers(dict):
             def get(self, name, default=None):
                 if name.lower() == "content-length":
-                    return str(len(raw) if content_length is None else content_length)
-                return default
+                    result = str(len(raw) if content_length is None else content_length)
+                else:
+                    result = default
+                return result
 
         h.headers = _Headers()
         h.rfile = _RawReader(raw)

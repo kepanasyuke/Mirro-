@@ -38,28 +38,29 @@ def bm25(query, docs, k1=1.5, b=0.75):
     """BM25 ранжирование документов по запросу.
     docs: список строк. Возвращает [(индекс, score)] по убыванию."""
     N = len(docs)
-    if N == 0 or not (query or "").strip():
-        return []
-    toks = [str(d).lower().split() for d in docs]
-    avgdl = sum(len(t) for t in toks) / N
-    # df
-    df = {}
-    for t in toks:
-        for w in set(t):
-            df[w] = df.get(w, 0) + 1
-    q = query.lower().split()
-    scores = []
-    for i, t in enumerate(toks):
-        score = 0.0
-        tf = Counter(t)
-        for w in q:
-            if w in tf:
-                dw = df.get(w, 0)
-                idf = math.log((N - dw + 0.5) / (dw + 0.5) + 1)
-                f = tf[w]
-                score += idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * len(t) / avgdl))
-        scores.append((i, score))
-    return sorted(scores, key=lambda x: -x[1])
+    result = []
+    if N and (query or "").strip():
+        toks = [str(d).lower().split() for d in docs]
+        avgdl = sum(len(t) for t in toks) / N
+        # df
+        df = {}
+        for t in toks:
+            for w in set(t):
+                df[w] = df.get(w, 0) + 1
+        q = query.lower().split()
+        scores = []
+        for i, t in enumerate(toks):
+            score = 0.0
+            tf = Counter(t)
+            for w in q:
+                if w in tf:
+                    dw = df.get(w, 0)
+                    idf = math.log((N - dw + 0.5) / (dw + 0.5) + 1)
+                    f = tf[w]
+                    score += idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * len(t) / avgdl))
+            scores.append((i, score))
+        result = sorted(scores, key=lambda x: -x[1])
+    return result
 
 
 def cosine_similarity(vec_a, vec_b):
@@ -103,21 +104,22 @@ def interpolation_search(sorted_arr, x):
     """Интерполяционный поиск по отсортированному массиву.
     Пустой массив → -1. Один return: int."""
     if not sorted_arr:
-        return -1
-    lo, hi = 0, len(sorted_arr) - 1
-    result = -1
-    while lo <= hi and sorted_arr[lo] <= x <= sorted_arr[hi]:
-        if sorted_arr[lo] == sorted_arr[hi]:
-            result = lo if sorted_arr[lo] == x else -1
-            break
-        pos = lo + int((hi - lo) * (x - sorted_arr[lo]) / (sorted_arr[hi] - sorted_arr[lo]))
-        if sorted_arr[pos] == x:
-            result = pos
-            break
-        if sorted_arr[pos] < x:
-            lo = pos + 1
-        else:
-            hi = pos - 1
+        result = -1
+    else:
+        lo, hi = 0, len(sorted_arr) - 1
+        result = -1
+        while lo <= hi and sorted_arr[lo] <= x <= sorted_arr[hi]:
+            if sorted_arr[lo] == sorted_arr[hi]:
+                result = lo if sorted_arr[lo] == x else -1
+                break
+            pos = lo + int((hi - lo) * (x - sorted_arr[lo]) / (sorted_arr[hi] - sorted_arr[lo]))
+            if sorted_arr[pos] == x:
+                result = pos
+                break
+            if sorted_arr[pos] < x:
+                lo = pos + 1
+            else:
+                hi = pos - 1
     return result
 
 
@@ -138,10 +140,9 @@ def invert_index(docs):
     Не учитывает пустые/не-строковые документы. Один return: dict."""
     idx = defaultdict(list)
     for i, d in enumerate(docs or []):
-        if not d:
-            continue
-        for w in set(str(d).lower().split()):
-            idx[w].append(i)
+        if d:
+            for w in set(str(d).lower().split()):
+                idx[w].append(i)
     return dict(idx)
 
 

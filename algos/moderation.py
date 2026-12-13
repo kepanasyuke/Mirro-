@@ -112,47 +112,44 @@ def _match_category(text):
     матчатся по границе слова, чтобы «туп» не срабатывал в «тупик»;
     оскорбления дополнительно требуют адресности (см. _is_addressed_insult).
     Не-строка → None. Один return: str|None."""
-    if not isinstance(text, str) or not text.strip():
-        return None
-    t = text.lower()
     hit = None
-    for cat, markers in _CATEGORIES.items():
-        if not markers:
-            continue
-        for m in markers:
-            if _marker_hit(m, t):
+    if isinstance(text, str) and text.strip():
+        t = text.lower()
+        for cat, markers in _CATEGORIES.items():
+            for m in markers:
+                if _marker_hit(m, t):
+                    hit = cat
+                    break
+            if not hit and cat == "harassment" and _is_addressed_insult(t):
                 hit = cat
+            if hit:
                 break
-        if not hit and cat == "harassment" and _is_addressed_insult(t):
-            hit = cat
-        if hit:
-            break
     return hit
 
 
 def moderate_input(query):
     """Проверяет входной запрос. Пустой/не-строковый запрос считается
     безопасным. Один return: dict {'ok': bool, 'reply': str|None}."""
-    if not isinstance(query, str) or not query.strip():
-        return {"ok": True, "reply": None}
-    cat = _match_category(query)
-    out = {"ok": cat is None, "reply": None}
-    if cat:
-        out["reply"] = _SAFE_REPLY.get(cat, _DEFAULT_REPLY)
-        _log({"kind": "input", "category": cat, "text": (query or "")[:120]})
+    out = {"ok": True, "reply": None}
+    if isinstance(query, str) and query.strip():
+        cat = _match_category(query)
+        out = {"ok": cat is None, "reply": None}
+        if cat:
+            out["reply"] = _SAFE_REPLY.get(cat, _DEFAULT_REPLY)
+            _log({"kind": "input", "category": cat, "text": (query or "")[:120]})
     return out
 
 
 def moderate_output(answer):
     """Проверяет исходящий ответ. Пустой/не-строковый ответ считается
     безопасным. Один return: dict {'ok': bool, 'cleaned': str|None}."""
-    if not isinstance(answer, str) or not answer.strip():
-        return {"ok": True, "cleaned": None}
-    cat = _match_category(answer)
-    out = {"ok": cat is None, "cleaned": None}
-    if cat:
-        out["cleaned"] = "Я сформулирую иначе — этот ответ не подходит."
-        _log({"kind": "output", "category": cat, "text": (answer or "")[:120]})
+    out = {"ok": True, "cleaned": None}
+    if isinstance(answer, str) and answer.strip():
+        cat = _match_category(answer)
+        out = {"ok": cat is None, "cleaned": None}
+        if cat:
+            out["cleaned"] = "Я сформулирую иначе — этот ответ не подходит."
+            _log({"kind": "output", "category": cat, "text": (answer or "")[:120]})
     return out
 
 

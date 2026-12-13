@@ -42,11 +42,10 @@ def kinetic_energy(m, v):
     """Кинетическая энергия. Некорректные входы → 0. Один return: float."""
     try:
         m, v = float(m), float(v)
-        if m < 0 or v < 0:
-            return 0.0
-        return 0.5 * m * v * v
+        result = 0.0 if (m < 0 or v < 0) else 0.5 * m * v * v
     except Exception:
-        return 0.0
+        result = 0.0
+    return result
 
 
 def potential_energy_grav(m1, m2, r):
@@ -80,12 +79,13 @@ def rydberg_wavelength(n1, n2, Z=1):
     или None. Один return: float|None.
     """
     if n1 <= 0 or n2 <= n1:
-        return None
-    R = 1.097373e7  # постоянная Ридберга (м^-1)
-    inv = R * (Z ** 2) * (1 / (n1 * n1) - 1 / (n2 * n2))
-    result = None
-    if inv > 0:
-        result = 1 / inv
+        result = None
+    else:
+        R = 1.097373e7  # постоянная Ридберга (м^-1)
+        inv = R * (Z ** 2) * (1 / (n1 * n1) - 1 / (n2 * n2))
+        result = None
+        if inv > 0:
+            result = 1 / inv
     return result
 
 

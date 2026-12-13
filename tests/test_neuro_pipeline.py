@@ -21,15 +21,15 @@ from algos import concepts, lookup, neuro_answer, plan_machine, plan_router
 def pick(with_ru=True, with_causes=False):
     """Имя понятия под условие (русский текст / причины), иначе None."""
     from algos import causality
+    name = None
     for concept in concepts.build().values():
-        if not concept.get("en") or not concept.get("aliases"):
-            continue
-        if bool(concept.get("ru")) != with_ru:
-            continue
-        if with_causes and not causality.has_causes(concept):
-            continue
-        return concept["name"]
-    return None
+        is_usable = (concept.get("en") and concept.get("aliases")
+                     and bool(concept.get("ru")) == with_ru
+                     and (not with_causes or causality.has_causes(concept)))
+        if name is None and is_usable:
+            name = concept["name"]
+            break
+    return name
 
 
 class TestChain(unittest.TestCase):

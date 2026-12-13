@@ -65,35 +65,33 @@ def apply_mirror_modulation_to_graph(graph, mirror_profile):
     Пустой граф или пустой-не-профиль → {}; fatigue/focus нормализуются в [0,1];
     веса не опускаются ниже 0. Возвращает НОВЫЙ dict (не мутирует граф).
     Один return: dict."""
-    if graph is None or not isinstance(mirror_profile, dict) or not mirror_profile \
-        or not getattr(graph, "edges", None):
-        return {}
-    try:
-        fatigue = max(0.0, min(1.0, float(mirror_profile.get("user_fatigue", 0.0) or 0.0)))
-        focus = max(0.0, min(1.0, float(mirror_profile.get("user_intent_focus", 1.0) or 1.0)))
-    except Exception:
-        fatigue, focus = 0.0, 1.0
-    if fatigue != fatigue or fatigue in (float("inf"), float("-inf")):
-        fatigue = 0.0
-    if focus != focus or focus in (float("inf"), float("-inf")):
-        focus = 1.0
     out = {}
-    for key, w in graph.edges.items():
+    is_valid = graph is not None and isinstance(mirror_profile, dict) and mirror_profile \
+        and getattr(graph, "edges", None)
+    if is_valid:
         try:
-            if not isinstance(key, (tuple, list)) or len(key) < 3:
-                continue
-            nw = float(w)
+            fatigue = max(0.0, min(1.0, float(mirror_profile.get("user_fatigue", 0.0) or 0.0)))
+            focus = max(0.0, min(1.0, float(mirror_profile.get("user_intent_focus", 1.0) or 1.0)))
         except Exception:
-            continue
-        if nw != nw or nw in (float("inf"), float("-inf")):
-            continue
-        combined = " ".join(str(x) for x in key[:3]).lower()
-        if "хаос" in combined or "юмор" in combined or "шутк" in combined \
-                or "ирония" in combined or "сарказм" in combined:
-            nw *= focus                      # строгий ИТ-фокус гасит юмор/хаос/иронию
-        if fatigue > 0.5:
-            nw *= (1.0 - 0.4 * fatigue)      # усталый пользователь -> лаконично
-        out[key] = max(0.0, nw)
+            fatigue, focus = 0.0, 1.0
+        if fatigue != fatigue or fatigue in (float("inf"), float("-inf")):
+            fatigue = 0.0
+        if focus != focus or focus in (float("inf"), float("-inf")):
+            focus = 1.0
+        for key, w in graph.edges.items():
+            nw = None
+            try:
+                nw = float(w) if isinstance(key, (tuple, list)) and len(key) >= 3 else None
+            except Exception:
+                nw = None
+            if nw is not None and nw == nw and nw not in (float("inf"), float("-inf")):
+                combined = " ".join(str(x) for x in key[:3]).lower()
+                if "хаос" in combined or "юмор" in combined or "шутк" in combined \
+                        or "ирония" in combined or "сарказм" in combined:
+                    nw *= focus                      # строгий ИТ-фокус гасит юмор/хаос/иронию
+                if fatigue > 0.5:
+                    nw *= (1.0 - 0.4 * fatigue)      # усталый пользователь -> лаконично
+                out[key] = max(0.0, nw)
     return out
 
 

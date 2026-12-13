@@ -75,7 +75,7 @@ def caesar(s, shift=3):
         s = str(s or "")
         shift = int(shift) % 26 if not isinstance(shift, bool) else 0
     except Exception:
-        return ""
+        s, shift = "", 0
     out = []
     for ch in s:
         if ch.islower() and "а" <= ch <= "я":
@@ -124,9 +124,7 @@ def _prefix_function(pattern):
 
 def word_count(text):
     """Число слов в тексте (0 для пустой/не-строки). Один return: int."""
-    if not text:
-        return 0
-    return len(re.findall(r"[a-zа-яё0-9]+", str(text).lower()))
+    return len(re.findall(r"[a-zа-яё0-9]+", str(text).lower())) if text else 0
 
 
 def truncate(s, n=100, suffix="..."):
@@ -134,14 +132,14 @@ def truncate(s, n=100, suffix="..."):
     (по умолчанию). Если настройка word_boundary выключена — режет ровно.
     Один return: str."""
     s = str(s)
-    if len(s) <= n:
-        return s
-    # не разрываем слово: откатываемся до пробела
-    cut = s[:n]
-    space = cut.rfind(" ")
-    if space > n * 0.5:
-        cut = cut[:space]
-    return cut + suffix
+    if len(s) > n:
+        # не разрываем слово: откатываемся до пробела
+        cut = s[:n]
+        space = cut.rfind(" ")
+        if space > n * 0.5:
+            cut = cut[:space]
+        s = cut + suffix
+    return s
 
 
 def char_freq(text):

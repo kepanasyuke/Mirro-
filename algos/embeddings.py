@@ -99,12 +99,14 @@ def train_from_texts(texts, **kwargs):
 def cosine(left, right):
     """Косинус двух разреженных векторов. Один return: float 0..1."""
     if not left or not right:
-        return 0.0
-    keys = set(left) & set(right)
-    dot = sum(left[key] * right[key] for key in keys)
-    norm_left = math.sqrt(sum(value * value for value in left.values()))
-    norm_right = math.sqrt(sum(value * value for value in right.values()))
-    return dot / (norm_left * norm_right) if norm_left and norm_right else 0.0
+        result = 0.0
+    else:
+        keys = set(left) & set(right)
+        dot = sum(left[key] * right[key] for key in keys)
+        norm_left = math.sqrt(sum(value * value for value in left.values()))
+        norm_right = math.sqrt(sum(value * value for value in right.values()))
+        result = dot / (norm_left * norm_right) if norm_left and norm_right else 0.0
+    return result
 
 
 def similarity(model, first, second):

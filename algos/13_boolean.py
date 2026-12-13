@@ -149,9 +149,7 @@ def gray_code(n):
 def hamming_weight(bits):
     """Вес Хэмминга набора битов (строка '10101'). Не-строка → 0.
     Один return: int."""
-    if not isinstance(bits, str):
-        return 0
-    return bits.count("1")
+    return bits.count("1") if isinstance(bits, str) else 0
 
 
 def logic_gate_table():

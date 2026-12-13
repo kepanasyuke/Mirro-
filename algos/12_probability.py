@@ -38,9 +38,10 @@ def prob_union(p_a, p_b, p_intersect=0.0):
 def prob_intersect_independent(p_a, p_b):
     """Пересечение независимых событий. Некорректные входы → 0. Один return: float."""
     try:
-        return float(p_a) * float(p_b)
+        result = float(p_a) * float(p_b)
     except Exception:
-        return 0.0
+        result = 0.0
+    return result
 
 
 def prob_conditional(p_a_and_b, p_b):
@@ -66,8 +67,10 @@ def prob_at_least_one(p_each, n):
     """Вероятность хотя бы одного события из n независимых (одинаковая p).
     Клампится в [0,1]. Один return: float."""
     if n <= 0:
-        return 0.0
-    return _clamp(1 - (1 - _clamp(p_each)) ** n)
+        result = 0.0
+    else:
+        result = _clamp(1 - (1 - _clamp(p_each)) ** n)
+    return result
 
 
 def expected_value(values, probs=None):

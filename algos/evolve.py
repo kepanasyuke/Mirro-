@@ -225,53 +225,54 @@ class MirroEvolver:
         scored.sort(key=lambda x: -x[0])
         if not scored:
             # пустая популяция — нет данных для эволюции
-            return {"generation": self.generation, "best_fit": 0.0, "avg_fit": 0.0,
-                    "best_dopamine": None, "best_serotonin": None,
-                    "experience": len(self.experience_base),
-                    "history": list(self.fitness_history[-30:])}
-        # запомнить глобально лучшего
-        if scored[0][0] > self._best_fitness:
-            self._best_fitness = scored[0][0]
-            self._best = scored[0][1]
-        # сохранить успешные (физически стабильные) эмбеддинги в опыт
-        for fit, g in scored[:max(1, elite)]:
-            if fit > 0:
-                emb = g.forward(A, X)["embedding"]
-                self.save_experience(emb)
-        # элита проходит дальше без изменений (минимум 1, чтобы не опустеть)
-        elite = max(1, min(int(elite or 1), len(scored)))
-        new_pop = [g for _fit, g in scored[:elite]]
-        # остальные — скрещивание лучших + мутация
-        while len(new_pop) < self.pop_size:
-            p1 = scored[self.rng.randint(0, max(1, elite + 1))][1]
-            p2 = scored[self.rng.randint(0, max(1, elite + 1))][1]
-            child = p1.crossover(p2, self.rng).mutate(mutation, self.rng)
-            new_pop.append(child)
-        self.population = new_pop or self.population
-        self.generation += 1
-        avg_fit = sum(f for f, _ in scored) / len(scored) if scored else 0.0
-        # фиксируем лучший fitness этого поколения в историю (для прогресса на дашборде)
-        self.fitness_history.append(round(scored[0][0], 4))
-        if len(self.fitness_history) > 200:
-            self.fitness_history = self.fitness_history[-200:]
-        return {
-            "generation": self.generation,
-            "best_fit": round(scored[0][0], 4),
-            "avg_fit": round(avg_fit, 4),
-            "best_dopamine": round(self._best.dopamine, 3) if self._best else None,
-            "best_serotonin": round(self._best.serotonin, 3) if self._best else None,
-            "experience": len(self.experience_base),
-            "history": list(self.fitness_history[-30:]),
-        }
+            result = {"generation": self.generation, "best_fit": 0.0, "avg_fit": 0.0,
+                      "best_dopamine": None, "best_serotonin": None,
+                      "experience": len(self.experience_base),
+                      "history": list(self.fitness_history[-30:])}
+        else:
+            # запомнить глобально лучшего
+            if scored[0][0] > self._best_fitness:
+                self._best_fitness = scored[0][0]
+                self._best = scored[0][1]
+            # сохранить успешные (физически стабильные) эмбеддинги в опыт
+            for fit, g in scored[:max(1, elite)]:
+                if fit > 0:
+                    emb = g.forward(A, X)["embedding"]
+                    self.save_experience(emb)
+            # элита проходит дальше без изменений (минимум 1, чтобы не опустеть)
+            elite = max(1, min(int(elite or 1), len(scored)))
+            new_pop = [g for _fit, g in scored[:elite]]
+            # остальные — скрещивание лучших + мутация
+            while len(new_pop) < self.pop_size:
+                p1 = scored[self.rng.randint(0, max(1, elite + 1))][1]
+                p2 = scored[self.rng.randint(0, max(1, elite + 1))][1]
+                child = p1.crossover(p2, self.rng).mutate(mutation, self.rng)
+                new_pop.append(child)
+            self.population = new_pop or self.population
+            self.generation += 1
+            avg_fit = sum(f for f, _ in scored) / len(scored) if scored else 0.0
+            # фиксируем лучший fitness этого поколения в историю (для прогресса на дашборде)
+            self.fitness_history.append(round(scored[0][0], 4))
+            if len(self.fitness_history) > 200:
+                self.fitness_history = self.fitness_history[-200:]
+            result = {
+                "generation": self.generation,
+                "best_fit": round(scored[0][0], 4),
+                "avg_fit": round(avg_fit, 4),
+                "best_dopamine": round(self._best.dopamine, 3) if self._best else None,
+                "best_serotonin": round(self._best.serotonin, 3) if self._best else None,
+                "experience": len(self.experience_base),
+                "history": list(self.fitness_history[-30:]),
+            }
+        return result
 
     def save_experience(self, embedding):
         """Фиксирует стабильный паттерн в базу опыта.
         Пустой/None-эмбеддинг пропускается. Один return: None."""
-        if not embedding:
-            return None
-        if len(self.experience_base) >= self.max_experience:
-            self.experience_base.pop(0)
-        self.experience_base.append(list(embedding))
+        if embedding:
+            if len(self.experience_base) >= self.max_experience:
+                self.experience_base.pop(0)
+            self.experience_base.append(list(embedding))
         return None
 
     def best_genome(self):

@@ -15,10 +15,11 @@ STOP_RU = {"и", "в", "на", "с", "по", "за", "от", "до", "из", "у
 
 def tokenize(text):
     """Токенизация с фильтром стоп-слов. Один return: list[str]."""
-    if not text:
-        return []
-    words = re.findall(r"[а-яёa-z0-9]+", str(text).lower())
-    return [w for w in words if w not in STOP_RU and len(w) > 1]
+    result = []
+    if text:
+        words = re.findall(r"[а-яёa-z0-9]+", str(text).lower())
+        result = [w for w in words if w not in STOP_RU and len(w) > 1]
+    return result
 
 
 def ngrams(tokens, n=2):
@@ -54,11 +55,11 @@ def _apply_stem_rule(word):
 
 def russian_stem(word):
     """Лёгкий стеммер русского (Porter-lite). Не-строка → пусто. Один return: str."""
-    if not isinstance(word, str):
-        return ""
-    base = word
-    if len(word) >= 5:
-        base = _apply_stem_rule(word)
+    base = ""
+    if isinstance(word, str):
+        base = word
+        if len(word) >= 5:
+            base = _apply_stem_rule(word)
     return base
 
 

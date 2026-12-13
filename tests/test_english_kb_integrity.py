@@ -39,23 +39,24 @@ def load_kb():
 def named_dict(name):
     """Верхнеуровневый словарь по имени переменной."""
     tree, _ = load_kb()
+    result = None
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Dict):
             for target in stmt.targets:
-                if isinstance(target, ast.Name) and target.id == name:
-                    return stmt.value
-    return None
+                if result is None and isinstance(target, ast.Name) and target.id == name:
+                    result = stmt.value
+                    break
+    return result
 
 
 def kb_items():
     """Пары (ключ, узел значения, строка ключа) из _EN_KB без дублей по объекту."""
     dictionary = named_dict("_EN_KB")
-    if dictionary is None:
-        return []
     pairs = []
-    for key_node, value_node in zip(dictionary.keys, dictionary.values):
-        if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
-            pairs.append((key_node.value, value_node, key_node.lineno))
+    if dictionary is not None:
+        for key_node, value_node in zip(dictionary.keys, dictionary.values):
+            if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
+                pairs.append((key_node.value, value_node, key_node.lineno))
     return pairs
 
 
@@ -71,26 +72,27 @@ def text_of(node):
 def top_key_lines():
     """Все литеральные ключи _EN_KB и их строки, включая повторные."""
     dictionary = named_dict("_EN_KB")
-    if dictionary is None:
-        return {}
     lines = {}
-    for key_node in dictionary.keys:
-        if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
-            lines.setdefault(key_node.value, []).append(key_node.lineno)
+    if dictionary is not None:
+        for key_node in dictionary.keys:
+            if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
+                lines.setdefault(key_node.value, []).append(key_node.lineno)
     return lines
 
 
 def topic_names():
     """Имена тем из _TOPIC_TEST."""
     tree, _ = load_kb()
+    names = []
     for stmt in tree.body:
-        if isinstance(stmt, ast.Assign) and isinstance(stmt.targets[0], ast.Name):
-            if stmt.targets[0].id == "_TOPIC_TEST":
-                try:
-                    return [name for name, _ in ast.literal_eval(stmt.value)]
-                except (ValueError, SyntaxError):
-                    return []
-    return []
+        if isinstance(stmt, ast.Assign) and isinstance(stmt.targets[0], ast.Name) \
+                and stmt.targets[0].id == "_TOPIC_TEST":
+            try:
+                names = [name for name, _ in ast.literal_eval(stmt.value)]
+            except (ValueError, SyntaxError):
+                names = []
+            break
+    return names
 
 
 class TestEnglishKbIntegrity(unittest.TestCase):

@@ -112,10 +112,11 @@ class TestTryEnglishContract(unittest.TestCase):
         wrong = []
         for name, keys in _TOPIC_TEST:
             if name in SHADOWED_BY_LONGEST_KEY or not keys or not keys[0]:
-                continue
-            answer = try_english(f"what is {keys[0]}")
-            if answer != _EN_KB.get(name):
-                wrong.append((name, keys[0]))
+                pass
+            else:
+                answer = try_english(f"what is {keys[0]}")
+                if answer != _EN_KB.get(name):
+                    wrong.append((name, keys[0]))
         self.assertEqual(wrong, [], f"тема не отвечается по своему ключу: {wrong[:10]}")
 
     def test_shadowed_topic_list_matches_actual(self):

@@ -16,11 +16,13 @@ from algos import concepts, neuro_answer as na
 
 def pick(with_ru):
     """Имя понятия с русским текстом или, наоборот, только с английским."""
+    name = None
     for concept in concepts.build().values():
         has_ru = bool(concept["ru"])
-        if concept["en"] and has_ru == with_ru and len(concept["aliases"]) > 0:
-            return concept["name"]
-    return None
+        if name is None and concept["en"] and has_ru == with_ru and len(concept["aliases"]) > 0:
+            name = concept["name"]
+            break
+    return name
 
 
 RUSSIAN = pick(True)

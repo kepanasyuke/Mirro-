@@ -50,16 +50,20 @@ _PAUCAL = {"дюйм": "дюйма", "фут": "фута", "миля": "мили
 def _source_form(unit, value):
     """Форма единицы после числа: 1 дюйм, 2 дюйма, 5 дюймов."""
     if value != int(value):
-        return _GEN_PL[unit]
-    number = abs(int(value))
-    if 11 <= number % 100 <= 14:
-        return _GEN_PL[unit]
-    tail = number % 10
-    if tail == 1:
-        return _SING.get(unit, _GEN_PL[unit])
-    if 2 <= tail <= 4:
-        return _PAUCAL.get(unit, _GEN_PL[unit])
-    return _GEN_PL[unit]
+        form = _GEN_PL[unit]
+    else:
+        number = abs(int(value))
+        if 11 <= number % 100 <= 14:
+            form = _GEN_PL[unit]
+        else:
+            tail = number % 10
+            if tail == 1:
+                form = _SING.get(unit, _GEN_PL[unit])
+            elif 2 <= tail <= 4:
+                form = _PAUCAL.get(unit, _GEN_PL[unit])
+            else:
+                form = _GEN_PL[unit]
+    return form
 
 
 def _group(unit):
@@ -70,30 +74,35 @@ def _tokens(text):
     return re.findall(r"[a-zа-яё0-9]+", text.lower())
 
 
-def try_units(query):
-    """Перевод, если в вопросе есть число и две совместимые единицы."""
+def _parse_pair(query):
+    """Число и две совместимые единицы из запроса: (num_text, value, source, target) или None."""
     tokens = _tokens(query)
-    if not tokens:
-        return None
     numbers = [(i, t) for i, t in enumerate(tokens) if re.fullmatch(r"\d+(?:[.,]\d+)?", t)]
-    if not numbers:
-        return None
     found = [(i, _FORM_TO_UNIT[t], t) for i, t in enumerate(tokens)
              if t in _FORM_TO_UNIT]
-    if len(found) < 2:
-        return None
-    num_idx, num_text = numbers[0]
-    value = float(num_text.replace(",", "."))
-    near = [item for item in found if abs(item[0] - num_idx) == 1]
-    after = [item for item in found if item[0] == num_idx + 1]
-    chosen = (after or near or [None])[0]
-    if chosen is None:
-        return None
-    _idx, source, _source_text = chosen
-    target = next((u for _i, u, _t in found if u != source), None)
-    if target is None or _group(source) != _group(target):
-        return None
-    result = value * _UNITS[source][0] / _UNITS[target][0]
-    pretty = ("%.4f" % result).rstrip("0").rstrip(".")
-    return "%s %s — это %s %s." % (num_text, _source_form(source, value),
-                                   pretty, _DISPLAY[target])
+    pair = None
+    if len(found) >= 2 and numbers:
+        num_idx, num_text = numbers[0]
+        value = float(num_text.replace(",", "."))
+        near = [item for item in found if abs(item[0] - num_idx) == 1]
+        after = [item for item in found if item[0] == num_idx + 1]
+        chosen = (after or near or [None])[0]
+        if chosen is not None:
+            _idx, source, _source_text = chosen
+            target = next((u for _i, u, _t in found if u != source), None)
+            if target is not None and _group(source) == _group(target):
+                pair = (num_text, value, source, target)
+    return pair
+
+
+def try_units(query):
+    """Перевод, если в вопросе есть число и две совместимые единицы."""
+    pair = _parse_pair(query)
+    result = None
+    if pair is not None:
+        num_text, value, source, target = pair
+        converted = value * _UNITS[source][0] / _UNITS[target][0]
+        pretty = ("%.4f" % converted).rstrip("0").rstrip(".")
+        result = "%s %s — это %s %s." % (num_text, _source_form(source, value),
+                                         pretty, _DISPLAY[target])
+    return result

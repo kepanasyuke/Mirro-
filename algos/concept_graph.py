@@ -153,9 +153,7 @@ def _module_node(key, entry):
     английской темы остаются отдельными узлами с подчёркиванием.
     """
     topic = (entry.get("topic") or key).strip()
-    if key in _EN_KB:
-        return key
-    return "_" + topic
+    return key if key in _EN_KB else "_" + topic
 
 
 def _module_edges():

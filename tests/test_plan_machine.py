@@ -11,14 +11,16 @@ from algos import plan_machine
 def arithmetic(operation, arguments):
     """Операции для проверки: сложение, умножение, вычитание, тождество."""
     if operation == "add":
-        return arguments[0] + arguments[1]
-    if operation == "mul":
-        return arguments[0] * arguments[1]
-    if operation == "sub":
-        return arguments[0] - arguments[1]
-    if operation == "same":
-        return arguments[0]
-    raise ValueError("нет операции " + str(operation))
+        result = arguments[0] + arguments[1]
+    elif operation == "mul":
+        result = arguments[0] * arguments[1]
+    elif operation == "sub":
+        result = arguments[0] - arguments[1]
+    elif operation == "same":
+        result = arguments[0]
+    else:
+        raise ValueError("нет операции " + str(operation))
+    return result
 
 
 class TestCompile(unittest.TestCase):
@@ -80,10 +82,12 @@ class TestRealOperations(unittest.TestCase):
             from algos import concepts, concept_graph
             if operation == "find":
                 found = concepts.find(arguments[0])
-                return found["concept"]["name"] if found else None
-            if operation == "neighbours":
-                return list(concept_graph.neighbours(arguments[0], depth=1)[:2])
-            return None
+                result = found["concept"]["name"] if found else None
+            elif operation == "neighbours":
+                result = list(concept_graph.neighbours(arguments[0], depth=1)[:2])
+            else:
+                result = None
+            return result
 
         result = plan_machine.run_plan(steps, operations)
         self.assertEqual(result["values"]["topic"], "music")

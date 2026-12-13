@@ -87,7 +87,11 @@ def between(first, second):
 def difference(first, second):
     """Различие в обе стороны: (кусок, чьё_описание) или ("", "")."""
     forward = between(first, second)
-    if forward:
-        return forward, str((first or {}).get("name") or "")
     backward = between(second, first)
-    return (backward, str((second or {}).get("name") or "")) if backward else ("", "")
+    if forward:
+        result = (forward, str((first or {}).get("name") or ""))
+    elif backward:
+        result = (backward, str((second or {}).get("name") or ""))
+    else:
+        result = ("", "")
+    return result

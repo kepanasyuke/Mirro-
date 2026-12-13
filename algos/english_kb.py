@@ -10105,23 +10105,23 @@ def _is_english_query(q):
     """Похож ли вопрос на английский. Минимальная длина латиницы — 6 символов
     (чтобы одиночные «what?/hi» не срабатывали). Не-строка → False.
     Один return: bool."""
-    if not isinstance(q, str):
-        return False
-    q = (q or "").strip()
-    if not q:
-        return False
-    latin = sum(1 for c in q if 'a' <= c.lower() <= 'z')
-    cyr = sum(1 for c in q if '\u0400' <= c <= '\u04FF')
-    words = q.split()
-    # англ-вопрос: заметная доля латиницы (>=6), нет кириллицы, есть англ. маркер.
-    # Одиночное «what?/hi» игнорируются (нет латинских слов повсюду ≥4)
-    has_full_word = any(len(w) >= 4 for w in words if w.isalpha())
-    enough_latin = latin >= 6 and has_full_word
-    # англ. маркер должен быть отдельным словом, а не частью большего
-    # (снимаем хвостовую пунктуацию, чтобы «why?» матчилось как «why»)
-    toks = {w.strip(".,!?;:'\"()") for w in q.lower().split()}
-    has_marker = bool(toks & _EN_MARKER_SET)
-    return (enough_latin and cyr == 0 and has_marker)
+    is_english = False
+    if isinstance(q, str):
+        q = (q or "").strip()
+        if q:
+            latin = sum(1 for c in q if 'a' <= c.lower() <= 'z')
+            cyr = sum(1 for c in q if '\u0400' <= c <= '\u04FF')
+            words = q.split()
+            # англ-вопрос: заметная доля латиницы (>=6), нет кириллицы, есть англ. маркер.
+            # Одиночное «what?/hi» игнорируются (нет латинских слов повсюду ≥4)
+            has_full_word = any(len(w) >= 4 for w in words if w.isalpha())
+            enough_latin = latin >= 6 and has_full_word
+            # англ. маркер должен быть отдельным словом, а не частью большего
+            # (снимаем хвостовую пунктуацию, чтобы «why?» матчилось как «why»)
+            toks = {w.strip(".,!?;:'\"()") for w in q.lower().split()}
+            has_marker = bool(toks & _EN_MARKER_SET)
+            is_english = (enough_latin and cyr == 0 and has_marker)
+    return is_english
 
 
 def _key_hit(text, key):
@@ -10139,45 +10139,45 @@ def try_english(query):
     """Точка входа: отвечает по-английски, если вопрос английский.
     Пустой/не-строковый/слишком короткий запрос → None. Один return: str/None.
     None = вопрос не англ. (нужно другое)."""
-    if not isinstance(query, str) or len(query.strip()) < 6:
-        return None
-    if len(query) > 5000:
-        return None
-    if not _is_english_query(query):
+    is_usable = isinstance(query, str) and len(query.strip()) >= 6 and len(query) <= 5000
+    if is_usable and not _is_english_query(query):
         # «angler по-английски» — русская просьба дать английское описание
-        if "по-англ" not in (query or "").lower():
-            return None
-    if not isinstance(_EN_KB, dict):
-        return None
-    q_low = (query or "").lower()
-    answer = None
-    # поиск темы по ключевым словам; при нескольких совпадениях выбираем тему с
-# самым длинным совпавшим ключом (чтобы «stem cell» не съедала «cell»)
-    topics_test = _TOPIC_TEST if isinstance(_TOPIC_TEST, (list, tuple)) else []
-    best_len = -1
-    best_exact = False
-    for topic, keys in topics_test:
-        for k in (keys or []):
-            if isinstance(k, str) and k and _key_hit(q_low, k):
-                exact = k == topic
-                if (len(k), exact) > (best_len, best_exact):
-                    best_len, best_exact = len(k), exact
+        is_usable = "по-англ" in (query or "").lower()
+    if is_usable:
+        is_usable = isinstance(_EN_KB, dict)
+    if is_usable:
+        q_low = (query or "").lower()
+        answer = None
+        # поиск темы по ключевым словам; при нескольких совпадениях выбираем тему с
+        # самым длинным совпавшим ключом (чтобы «stem cell» не съедала «cell»)
+        topics_test = _TOPIC_TEST if isinstance(_TOPIC_TEST, (list, tuple)) else []
+        best_len = -1
+        best_exact = False
+        for topic, keys in topics_test:
+            for k in (keys or []):
+                if isinstance(k, str) and k and _key_hit(q_low, k):
+                    exact = k == topic
+                    if (len(k), exact) > (best_len, best_exact):
+                        best_len, best_exact = len(k), exact
+                        answer = _EN_KB.get(topic)
+        # fallback: прямое вхождение ключа-темы как отдельного слова
+        if not answer:
+            q_toks = set()
+            for t in q_low.replace("-", " ").split():
+                w = t.strip(".,!?;:'\"()")
+                if w:
+                    q_toks.add(w)
+            for topic in _EN_KB:
+                if isinstance(topic, str) and topic and topic in q_toks:
                     answer = _EN_KB.get(topic)
-    # fallback: прямое вхождение ключа-темы как отдельного слова
-    if not answer:
-        q_toks = set()
-        for t in q_low.replace("-", " ").split():
-            w = t.strip(".,!?;:'\"()")
-            if w:
-                q_toks.add(w)
-        for topic in _EN_KB:
-            if isinstance(topic, str) and topic and topic in q_toks:
-                answer = _EN_KB.get(topic)
-                break
-    if not answer and _EN_KB:
-        answer = ("I understood your question. I'm mainly trained on Russian. "
-                  "Tell me the topic and I'll answer in simple English if I can.")
-    return (answer if isinstance(answer, str) and answer else None)
+                    break
+        if not answer and _EN_KB:
+            answer = ("I understood your question. I'm mainly trained on Russian. "
+                      "Tell me the topic and I'll answer in simple English if I can.")
+        result = (answer if isinstance(answer, str) and answer else None)
+    else:
+        result = None
+    return result
 
 
 if __name__ == "__main__":

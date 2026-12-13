@@ -71,28 +71,24 @@ def shutka(tema=None):
     Пустой SHUTKI → «». Случайную — не повторяющую предыдущую подряд.
     Один return: str."""
     global _last_shutka
-    if not SHUTKI:
-        return ""
     answer = None
-    if isinstance(tema, str) and tema.strip():
-        tema_lower = tema.lower()
-        tema_words = set(tema_lower.split())
+    if SHUTKI:
         best_score = 0
-        for q, a in SHUTKI:
-            if not q:
-                continue
-            q_words = set(q.split())
-            score = len(tema_words & q_words)
-            if score > best_score:
-                best_score = score
-                answer = f"— {q.capitalize()}?\n— {a}"
-    if best_score == 0:
-        answer = None
-    if answer is None:
-        cands = [a for q, a in SHUTKI if isinstance(a, str) and a and a != _last_shutka] \
-            or [a for q, a in SHUTKI if isinstance(a, str) and a]
-        answer = random.choice(cands) if cands else ""
-        _last_shutka = answer
+        if isinstance(tema, str) and tema.strip():
+            tema_words = set(tema.lower().split())
+            for q, a in SHUTKI:
+                if q:
+                    score = len(tema_words & set(q.split()))
+                    if score > best_score:
+                        best_score = score
+                        answer = f"— {q.capitalize()}?\n— {a}"
+        if best_score == 0:
+            answer = None
+        if answer is None:
+            cands = [a for q, a in SHUTKI if isinstance(a, str) and a and a != _last_shutka] \
+                or [a for q, a in SHUTKI if isinstance(a, str) and a]
+            answer = random.choice(cands) if cands else ""
+            _last_shutka = answer
     return answer
 
 
@@ -103,14 +99,13 @@ def sarkazm():
     """Вернуть ироничный ответ, не повторяющий предыдущий подряд.
     Пустой SARCASM → «». Один return: str."""
     global _last_sarkazm
-    if not SARCASM:
-        return ""
-    strs = [s for s in SARCASM if isinstance(s, str) and s]
-    if not strs:
-        return ""
-    cands = [s for s in strs if s != _last_sarkazm] or strs
-    pick = random.choice(cands)
-    _last_sarkazm = pick
+    pick = ""
+    if SARCASM:
+        strs = [s for s in SARCASM if isinstance(s, str) and s]
+        if strs:
+            cands = [s for s in strs if s != _last_sarkazm] or strs
+            pick = random.choice(cands)
+            _last_sarkazm = pick
     return pick
 
 
@@ -146,11 +141,11 @@ def o_udache_i_uspehe():
     Пустой LUCK_NOT_SUCCESS → «».
     Не повторяем одну фразу дважды подряд. Один return: str."""
     global _last_luck
-    if not LUCK_NOT_SUCCESS:
-        return ""
-    cands = [x for x in LUCK_NOT_SUCCESS if x != _last_luck] or LUCK_NOT_SUCCESS
-    pick = random.choice(cands)
-    _last_luck = pick
+    pick = ""
+    if LUCK_NOT_SUCCESS:
+        cands = [x for x in LUCK_NOT_SUCCESS if x != _last_luck] or LUCK_NOT_SUCCESS
+        pick = random.choice(cands)
+        _last_luck = pick
     return pick
 
 

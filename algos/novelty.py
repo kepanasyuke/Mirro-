@@ -42,11 +42,12 @@ class Novelty:
 
     @staticmethod
     def _kw(text):
-        if not isinstance(text, str) or not text.strip():
-            return set()
-        t = text.lower().replace("-", " ").replace("_", " ")
-        words = _re.findall(r"[а-яёa-z]{4,}", t)
-        return set(w for w in words if w not in _STOP)
+        result = set()
+        if isinstance(text, str) and text.strip():
+            t = text.lower().replace("-", " ").replace("_", " ")
+            words = _re.findall(r"[а-яёa-z]{4,}", t)
+            result = set(w for w in words if w not in _STOP)
+        return result
 
     def feed(self, user_text, known=True):
         """Учит: вопрос известен (known=True) или нет (False).
@@ -76,27 +77,22 @@ class Novelty:
         """True, если вопрос выглядит новым. Тема, уже отмеченная недавно как
         новая и запрошенная повторно, — считается менее новой (ответ не
         зацикливается). Не-строка/пустой вход → False. Один return: bool."""
-        if not isinstance(user_text, str) or not user_text.strip():
-            return False
-        kw = self._kw(user_text)
-        novel = True
-        if not kw:
-            novel = False
-        elif self._known_via(kw, known_kw):
-            novel = False
-        elif self._just_seen_novel(kw):
-            novel = True  # сохраняем новизну, пользователь ещё спрашивает
-        return novel
+        is_new = False
+        if isinstance(user_text, str) and user_text.strip():
+            kw = self._kw(user_text)
+            if kw:
+                is_new = True if self._just_seen_novel(kw) else not self._known_via(kw, known_kw)
+        return is_new
 
     def _just_seen_novel(self, kw):
         """Была ли эта тема недавно помечена как НОВАЯ. Пустой kw → False.
         Один return: bool."""
-        if not kw:
-            return False
+        is_new = False
         for rkw, known in reversed(self.recent):
             if rkw and isinstance(rkw, (set, frozenset)) and (rkw & kw):
-                return not known
-        return False
+                is_new = not known
+                break
+        return is_new
 
     def unknown_topic(self, user_text):
         """Возвращает «якорное» слово новизны (детерминированно — первое
@@ -127,13 +123,12 @@ def try_novelty(query, known_kw=None):
     """Отвечает, только если вопрос действительно новый. Пустой/не-строковый
     запрос → None. Один return: str|None."""
     ans = None
-    if not isinstance(query, str) or not query.strip():
-        return None
-    try:
-        if novelty.is_novel(query, known_kw):
-            ans = _novelty_msg(novelty.unknown_topic(query))
-    except Exception:
-        ans = None
+    if isinstance(query, str) and query.strip():
+        try:
+            if novelty.is_novel(query, known_kw):
+                ans = _novelty_msg(novelty.unknown_topic(query))
+        except Exception:
+            ans = None
     return ans
 
 

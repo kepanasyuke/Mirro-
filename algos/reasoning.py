@@ -93,29 +93,31 @@ def get_scheme(name):
     """Вернуть схему мышления по имени (неизвестное имя → «Следование»).
     Пустой BLOCK_SCHEMES → пустая схема. Один return: dict."""
     if not isinstance(BLOCK_SCHEMES, dict) or not BLOCK_SCHEMES:
-        return {"name": "", "description": "", "steps": []}
-    name = str(name or "") if not isinstance(name, str) else name
-    scheme = BLOCK_SCHEMES.get(name) or BLOCK_SCHEMES.get("sledovanie")
-    if not isinstance(scheme, dict):
-        return {"name": "", "description": "", "steps": []}
-    steps = scheme.get("schema") or []
-    if not isinstance(steps, list):
-        steps = []
-    return {
-        "name": str(scheme.get("name", "") or ""),
-        "description": str(scheme.get("desc", "") or ""),
-        "steps": [s for s in steps if isinstance(s, str)],
-    }
+        result = {"name": "", "description": "", "steps": []}
+    else:
+        name = str(name or "") if not isinstance(name, str) else name
+        scheme = BLOCK_SCHEMES.get(name) or BLOCK_SCHEMES.get("sledovanie")
+        if not isinstance(scheme, dict):
+            result = {"name": "", "description": "", "steps": []}
+        else:
+            steps = scheme.get("schema") or []
+            if not isinstance(steps, list):
+                steps = []
+            result = {
+                "name": str(scheme.get("name", "") or ""),
+                "description": str(scheme.get("desc", "") or ""),
+                "steps": [s for s in steps if isinstance(s, str)],
+            }
+    return result
 
 
 def list_schemes():
     """Список всех схем мышления. Один return: dict."""
-    if not isinstance(BLOCK_SCHEMES, dict) or not BLOCK_SCHEMES:
-        return {}
     out = {}
-    for k, v in BLOCK_SCHEMES.items():
-        if isinstance(v, dict) and v.get("name"):
-            out[k] = v["name"]
+    if isinstance(BLOCK_SCHEMES, dict) and BLOCK_SCHEMES:
+        for k, v in BLOCK_SCHEMES.items():
+            if isinstance(v, dict) and v.get("name"):
+                out[k] = v["name"]
     return out
 
 
@@ -133,14 +135,12 @@ def think_about_thinking(query):
     q = (query if isinstance(query, str) else "").lower()
     base = BLOCK_SCHEMES.get("sledovanie") if isinstance(BLOCK_SCHEMES, dict) else None
     if not BLOCK_SCHEMES:
-        return ("", [])
-    if not base:
-        return (f'[{" / ".join(list_schemes())} — выберите схему]', [])
-    if not q.strip() or len(q.strip()) < 2:
-        steps = base["schema"] if isinstance(base["schema"], list) else []
-        return (base["name"], steps)
-    result = (base["name"], base["schema"] if isinstance(base["schema"], list) else [])
-    if "не знаю чего хочу" in q or ("хочу" in q and "не знаю" in q):
+        result = ("", [])
+    elif not base:
+        result = (f'[{" / ".join(list_schemes())} — выберите схему]', [])
+    elif not q.strip() or len(q.strip()) < 2:
+        result = (base["name"], base["schema"] if isinstance(base["schema"], list) else [])
+    elif "не знаю чего хочу" in q or ("хочу" in q and "не знаю" in q):
         result = ("Таблица решений для 'не знаю, чего хочу'", [
             "ЕСЛИ хочу → ДЕЛАЮ",
             "ЕСЛИ не хочу → НЕ ДЕЛАЮ",
@@ -231,7 +231,10 @@ def think_about_thinking(query):
             "ВЗВЕСИТЬ: что важнее для твоей цели",
             "ВЫБРАТЬ: лучший и действовать, не оглядываясь",
         ])
+    else:
+        result = (base["name"], base["schema"] if isinstance(base["schema"], list) else [])
     return result
+
 
 
 _last_citata = None  # последняя цитата (анти-повтор подряд)
@@ -242,15 +245,18 @@ def citata_bosovy():
     Пустой список → («», «»). Один return: tuple[str, str]."""
     global _last_citata
     if not isinstance(BOSOVA_CITATY, (list, tuple)) or not BOSOVA_CITATY:
-        return ("", "")
-    # отфильтруем некорректные кортежи (не 2 элемента)
-    valid = [c for c in BOSOVA_CITATY if isinstance(c, (tuple, list)) and len(c) >= 2]
-    if not valid:
-        return ("", "")
-    cands = [c for c in valid if c != _last_citata] or valid
-    pick = random.choice(cands)
-    _last_citata = pick
-    return (str(pick[0]), str(pick[1] or ""))
+        result = ("", "")
+    else:
+        # отфильтруем некорректные кортежи (не 2 элемента)
+        valid = [c for c in BOSOVA_CITATY if isinstance(c, (tuple, list)) and len(c) >= 2]
+        if not valid:
+            result = ("", "")
+        else:
+            cands = [c for c in valid if c != _last_citata] or valid
+            pick = random.choice(cands)
+            _last_citata = pick
+            result = (str(pick[0]), str(pick[1] or ""))
+    return result
 
 
 if __name__ == "__main__":

@@ -644,23 +644,25 @@ def _same_stem(left, right):
     word_a = (left or "").lower()
     word_b = (right or "").lower()
     if word_a == word_b:
-        return True
-    shorter, longer = (word_a, word_b) if len(word_a) <= len(word_b) else (word_b, word_a)
-    prefix = 0
-    for one, two in zip(shorter, longer):
-        if one != two:
-            break
-        prefix += 1
-    # окончание меняет не больше одной буквы; «искусство»/«искусственный» (Δ=2)
-    # расходятся уже по словообразованию, а не по падежу
-    close = abs(len(word_a) - len(word_b)) <= 1
-    # слова одной длины сравниваем только от пяти букв: «гора» и «горе»
-    # расходятся в последней букве, но это разные слова, а не падежи
-    same_length = len(word_a) == len(word_b) and len(shorter) >= 5
-    # слово короче другого — это усечённая форма: «гнев» и «гнева», «мнение»
-    # и «мнений»; такие пары принимаем и у коротких слов
-    stem_form = len(word_a) != len(word_b) and prefix == len(shorter)
-    return close and (same_length or stem_form) and prefix >= len(shorter) - 1
+        is_same = True
+    else:
+        shorter, longer = (word_a, word_b) if len(word_a) <= len(word_b) else (word_b, word_a)
+        prefix = 0
+        for one, two in zip(shorter, longer):
+            if one != two:
+                break
+            prefix += 1
+        # окончание меняет не больше одной буквы; «искусство»/«искусственный» (Δ=2)
+        # расходятся уже по словообразованию, а не по падежу
+        close = abs(len(word_a) - len(word_b)) <= 1
+        # слова одной длины сравниваем только от пяти букв: «гора» и «горе»
+        # расходятся в последней букве, но это разные слова, а не падежи
+        same_length = len(word_a) == len(word_b) and len(shorter) >= 5
+        # слово короче другого — это усечённая форма: «гнев» и «гнева», «мнение»
+        # и «мнений»; такие пары принимаем и у коротких слов
+        stem_form = len(word_a) != len(word_b) and prefix == len(shorter)
+        is_same = close and (same_length or stem_form) and prefix >= len(shorter) - 1
+    return is_same
 
 
 def _hits(words, key_stems):
@@ -774,10 +776,13 @@ def bridge(query):
 
     word = core_word(query)
     if word:
-        return {"topic": word, "content": RU_CORE[word], "strategy": "ru_core"}
-    topic = find_topic(query)
-    answer = ru_definition(topic) if topic else None
-    return {"topic": topic, "content": answer, "strategy": "ru_bridge"} if answer else None
+        result = {"topic": word, "content": RU_CORE[word], "strategy": "ru_core"}
+    else:
+        topic = find_topic(query)
+        answer = ru_definition(topic) if topic else None
+        result = ({"topic": topic, "content": answer, "strategy": "ru_bridge"}
+                  if answer else None)
+    return result
 
 
 def _topics_in(query):

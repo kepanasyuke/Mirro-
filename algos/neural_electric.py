@@ -293,14 +293,12 @@ def compute_modulated_edges(graph, ach=1.0, serotonin=1.0, dopamine=0.0):
     Один return: dict {(src,pred,dst): float}."""
     out = {}
     edges = getattr(graph, "edges", None)
-    if not isinstance(edges, dict):
-        return out
-    for key, w in list(edges.items()):
-        if not _is_edge_key(key):
-            continue
-        active = (_safe_weight(w) * _safe_weight(ach) * _safe_weight(serotonin)) \
-            + _safe_weight(dopamine)
-        out[key] = active
+    if isinstance(edges, dict):
+        for key, w in list(edges.items()):
+            if _is_edge_key(key):
+                active = (_safe_weight(w) * _safe_weight(ach) * _safe_weight(serotonin)) \
+                    + _safe_weight(dopamine)
+                out[key] = active
     return out
 
 
@@ -323,14 +321,16 @@ def add_meta_route(graph, from_edge, to_edge, mod=1.0):
     отравляет все проводимости кадра.
     Один return: int — размер meta_routes после регистрации."""
     if not (hasattr(graph, "meta_routes") or hasattr(graph, "__dict__")):
-        return 0
-    if not hasattr(graph, "meta_routes") or not isinstance(graph.meta_routes, dict):
-        graph.meta_routes = {}
-    is_registerable = (_is_edge_key(from_edge) and _is_edge_key(to_edge)
-                       and _has_numeric_mod(mod))
-    if is_registerable:
-        graph.meta_routes[(tuple(from_edge), tuple(to_edge))] = float(mod)
-    return len(graph.meta_routes)
+        size = 0
+    else:
+        if not hasattr(graph, "meta_routes") or not isinstance(graph.meta_routes, dict):
+            graph.meta_routes = {}
+        is_registerable = (_is_edge_key(from_edge) and _is_edge_key(to_edge)
+                           and _has_numeric_mod(mod))
+        if is_registerable:
+            graph.meta_routes[(tuple(from_edge), tuple(to_edge))] = float(mod)
+        size = len(graph.meta_routes)
+    return size
 
 
 def _has_numeric_mod(mod):

@@ -32,23 +32,26 @@ def try_date(query):
     shift_word = next((w for w in words if w in _SHIFTS), None)
     if shift_word:
         if any(w not in _ALLOWED and w not in _SHIFTS for w in words):
-            return None
-        day = _today() + timedelta(days=_SHIFTS[shift_word])
-        return "%s %s, %s." % (shift_word.capitalize(), _WEEKDAYS[day.weekday()], _full(day))
-    # «какой день недели» без «сегодня» тоже про сейчас
-    present = any(w in ("сегодня", "сейчас") or w.startswith("текущ") for w in words) or (
-        "недели" in words and "какой" in words)
-    if not present:
-        return None
-    if any(w not in _ALLOWED and not w.startswith("текущ") for w in words):
-        return None
-    day = _today()
-    weekday = _WEEKDAYS[day.weekday()]
-    asks_weekday = "недели" in words or ("день" in words and not {"дата", "число"} & set(words))
-    if asks_weekday:
-        return "Сегодня %s, %s." % (weekday, _full(day))
-    if {"месяц", "месяца"} & set(words):
-        return "Сейчас %s." % _MONTHS[day.month - 1]
-    if {"год", "года"} & set(words):
-        return "Сейчас %d год." % day.year
-    return "Сегодня %s, %s." % (_full(day), weekday)
+            answer = None
+        else:
+            day = _today() + timedelta(days=_SHIFTS[shift_word])
+            answer = "%s %s, %s." % (shift_word.capitalize(), _WEEKDAYS[day.weekday()], _full(day))
+    else:
+        # «какой день недели» без «сегодня» тоже про сейчас
+        present = any(w in ("сегодня", "сейчас") or w.startswith("текущ") for w in words) or (
+            "недели" in words and "какой" in words)
+        if not present or any(w not in _ALLOWED and not w.startswith("текущ") for w in words):
+            answer = None
+        else:
+            day = _today()
+            weekday = _WEEKDAYS[day.weekday()]
+            asks_weekday = "недели" in words or ("день" in words and not {"дата", "число"} & set(words))
+            if asks_weekday:
+                answer = "Сегодня %s, %s." % (weekday, _full(day))
+            elif {"месяц", "месяца"} & set(words):
+                answer = "Сейчас %s." % _MONTHS[day.month - 1]
+            elif {"год", "года"} & set(words):
+                answer = "Сейчас %d год." % day.year
+            else:
+                answer = "Сегодня %s, %s." % (_full(day), weekday)
+    return answer
