@@ -118,23 +118,25 @@ class MirroCore:
             try:
                 st = f.stat()
             except OSError:
-                continue
-            key = "%s|%s" % (f.name, cap)
-            hit = cache.get(key)
-            if (hit and hit[0] == st.st_size and abs(hit[1] - st.st_mtime) < 1
-                    and len(hit) > 2 and isinstance(hit[2], int)):
-                self.knowledge_counts[f.stem] = hit[2]
-                continue
-            n = 0
-            with open(f, "r", encoding="utf-8") as fh:
-                for line in fh:
-                    if line.strip():
-                        n += 1
-                        if cap and n >= cap:
-                            break
-            self.knowledge_counts[f.stem] = n
-            cache[key] = [st.st_size, st.st_mtime, n]
-            changed = True
+                st = None
+            # битый stat: файл пропускаем, остальные считаем как обычно
+            if st is not None:
+                key = "%s|%s" % (f.name, cap)
+                hit = cache.get(key)
+                if (hit and hit[0] == st.st_size and abs(hit[1] - st.st_mtime) < 1
+                        and len(hit) > 2 and isinstance(hit[2], int)):
+                    self.knowledge_counts[f.stem] = hit[2]
+                else:
+                    n = 0
+                    with open(f, "r", encoding="utf-8") as fh:
+                        for line in fh:
+                            if line.strip():
+                                n += 1
+                                if cap and n >= cap:
+                                    break
+                    self.knowledge_counts[f.stem] = n
+                    cache[key] = [st.st_size, st.st_mtime, n]
+                    changed = True
         self.stats["total_examples"] = sum(self.knowledge_counts.values())
         if changed:
             try:
@@ -204,7 +206,8 @@ class MirroCore:
                     try:
                         rec = json.loads(line)
                     except Exception:
-                        continue
+                        # битая строка журнала — счётчиков не трогаем
+                        rec = {}
                     if rec.get("kind") == "input":
                         moderation["rejected_input"] = moderation.get("rejected_input", 0) + 1
                     elif rec.get("kind") == "output":
@@ -710,15 +713,14 @@ def _algo_available(waits=5.0):
 
 def try_tfidf(query, cluster):
     ans = []
-    if not _algo_available(5.0):
-        # индекс ещё грузится: лучше ответить другим путём, чем ждать 45–60 с
-        return ans
-    try:
-        sys.path.insert(0, str(MIRRO_HOME))
-        from scripts.algorithms import algo
-        ans = algo.search_tfidf(query, top_n=5)
-    except Exception:
-        ans = []
+    # индекс ещё грузится: лучше ответить другим путём, чем ждать 45–60 с
+    if _algo_available(5.0):
+        try:
+            sys.path.insert(0, str(MIRRO_HOME))
+            from scripts.algorithms import algo
+            ans = algo.search_tfidf(query, top_n=5)
+        except Exception:
+            ans = []
     return ans
 
 
@@ -728,27 +730,28 @@ def _semantic_expand(query):
     Один return: строка — исходный запрос + добавленные термины."""
     q = (query or "").strip()
     extra = []
-    if not q:
-        return q
-    # 1) корпусные ассоциации (синонимы/со-встречаемые термины)
-    try:
-        if not _algo_available(0.5):
-            raise RuntimeError('индекс грузится')
-        sys.path.insert(0, str(MIRRO_HOME))
-        from scripts.algorithms import algo
-        extra += algo.query_expansion(q, top_terms=4)
-    except Exception:
-        extra = extra
-    # 2) близкие понятия графа (смысловая схожесть окрестностей)
-    try:
-        sys.path.insert(0, str(MIRRO_HOME))
-        from algos.knowledge_graph import kg as _kg
-        for w in _tokenize_for_search(q)[:6]:
-            close = _kg.closest_concepts(w, top_n=2, min_sim=0.05)
-            extra += [c for c, _sim in close]
-    except Exception:
-        pass
     expanded = q
+    if not q:
+        expanded = q
+    else:
+        # 1) корпусные ассоциации (синонимы/со-встречаемые термины)
+        try:
+            if not _algo_available(0.5):
+                raise RuntimeError('индекс грузится')
+            sys.path.insert(0, str(MIRRO_HOME))
+            from scripts.algorithms import algo
+            extra += algo.query_expansion(q, top_terms=4)
+        except Exception:
+            extra = extra
+        # 2) близкие понятия графа (смысловая схожесть окрестностей)
+        try:
+            sys.path.insert(0, str(MIRRO_HOME))
+            from algos.knowledge_graph import kg as _kg
+            for w in _tokenize_for_search(q)[:6]:
+                close = _kg.closest_concepts(w, top_n=2, min_sim=0.05)
+                extra += [c for c, _sim in close]
+        except Exception:
+            pass
     if extra:
         seen = set(_tokenize_for_search(q))
         # не добавляем слишком короткие термины и ограничиваем 8 уникальных расширений
@@ -804,16 +807,17 @@ def _search_best(prompt, cluster):
     Единственный return: кортеж (best_answer, best_score, has_result)."""
     if _asks_english_description(prompt):
         # отдать ответ обработчику english: он знает тему, корпус — нет
-        return None, 0.0, False
-    q = _semantic_expand(prompt)
-    results = try_tfidf(q, cluster)
-    if not results:
-        results = try_rag(q, cluster)
-    # семантический реранк по охвату темы — улучшает выбор и для RAG-кандидатов
-    results = _semantic_rerank_results(prompt, results)
-    _, choose_best, _ = _reasoning()
-    best_answer, best_score, _reason = choose_best(prompt, results, preferred=cluster)
-    has_result = best_answer is not None and best_score > 1.0
+        best_answer, best_score, has_result = None, 0.0, False
+    else:
+        q = _semantic_expand(prompt)
+        results = try_tfidf(q, cluster)
+        if not results:
+            results = try_rag(q, cluster)
+        # семантический реранк по охвату темы — улучшает выбор и для RAG-кандидатов
+        results = _semantic_rerank_results(prompt, results)
+        _, choose_best, _ = _reasoning()
+        best_answer, best_score, _reason = choose_best(prompt, results, preferred=cluster)
+        has_result = best_answer is not None and best_score > 1.0
     return best_answer, best_score, has_result
 
 
@@ -826,26 +830,22 @@ def _semantic_rerank_results(query, results):
         if not _algo_available(0.5):
             raise RuntimeError('индекс грузится')
         from scripts.algorithms import algo
-        if not results:
-            return out
-        q_tokens = set(algo.tokenize(query))
-        if not q_tokens:
-            return out
-        scored = []
-        for (inst, ans, cl), sc in results:
-            if not ans:
-                continue
-            a_set = set(algo.tokenize(ans))
-            cov = len(q_tokens & a_set) / max(len(q_tokens), 1) if a_set else 0.0
-            # мягкий реранк: 0.7 прежний скор (score + покрытие) + 0.3 косинус
-            # CBOW-эмбеддингов. Без эмбеддингов sentence_similarity даёт 0.0,
-            # поэтому итоговый порядок совпадает с прежним.
-            sim = algo.sentence_similarity(query, ans)
-            old = sc * 0.7 + cov * 3.0
-            combined = old * 0.7 + sim * 0.9
-            scored.append((combined, (inst, ans, cl), sc))
-        scored.sort(key=lambda x: -x[0])
-        out = [(item, sc) for _c, item, sc in scored]
+        q_tokens = set(algo.tokenize(query)) if results else set()
+        if q_tokens:
+            scored = []
+            for (inst, ans, cl), sc in results:
+                if ans:
+                    a_set = set(algo.tokenize(ans))
+                    cov = len(q_tokens & a_set) / max(len(q_tokens), 1) if a_set else 0.0
+                    # мягкий реранк: 0.7 прежний скор (score + покрытие) + 0.3 косинус
+                    # CBOW-эмбеддингов. Без эмбеддингов sentence_similarity даёт 0.0,
+                    # поэтому итоговый порядок совпадает с прежним.
+                    sim = algo.sentence_similarity(query, ans)
+                    old = sc * 0.7 + cov * 3.0
+                    combined = old * 0.7 + sim * 0.9
+                    scored.append((combined, (inst, ans, cl), sc))
+            scored.sort(key=lambda x: -x[0])
+            out = [(item, sc) for _c, item, sc in scored]
     except Exception:
         out = results
     return out
@@ -862,22 +862,21 @@ def _rag_worthy(query):
 
 def try_rag(query, cluster):
     ans = []
-    if not _rag_worthy(query):
-        return ans
-    try:
-        sys.path.insert(0, str(MIRRO_HOME))
-        from scripts.rag import rag
-        # сквозной квантово-комбинаторный контур влияет на выбор дисковых сегментов:
-        # если комбинаторное ядро нашло стабильную пару концептов — направляем поиск.
-        pair, _chaos = _combinatoric_pair()
-        if pair:
-            rr = rag.run_quantum_guided_rag(query, pair, top_k=3)
-        else:
-            rr = rag.search(query, top_segments=3, top_k=3)
-        if rr:
-            ans = [(("", rr[i][2], "rag"), rr[i][0]) for i in range(min(3, len(rr)))]
-    except Exception:
-        ans = []
+    if _rag_worthy(query):
+        try:
+            sys.path.insert(0, str(MIRRO_HOME))
+            from scripts.rag import rag
+            # сквозной квантово-комбинаторный контур влияет на выбор дисковых сегментов:
+            # если комбинаторное ядро нашло стабильную пару концептов — направляем поиск.
+            pair, _chaos = _combinatoric_pair()
+            if pair:
+                rr = rag.run_quantum_guided_rag(query, pair, top_k=3)
+            else:
+                rr = rag.search(query, top_segments=3, top_k=3)
+            if rr:
+                ans = [(("", rr[i][2], "rag"), rr[i][0]) for i in range(min(3, len(rr)))]
+        except Exception:
+            ans = []
     return ans
 
 def try_web(query):
@@ -899,34 +898,40 @@ def _same_root(a, b):
     «кабан/кабачок», «комар/команда», «плов/пловец», «стол/столица»,
     «берет/берег» считались одним словом. Один return: bool."""
     a, b = (a or "").lower(), (b or "").lower()
-    if not a or not b or len(a) < 3 or len(b) < 3:
-        return False
-    if a == b:
-        return True
-    try:
-        from algos.module_knowledge import _stem_ru
-        if _stem_ru(a) == _stem_ru(b):
-            return True
-    except Exception:
-        pass
-    # короткие слова с падежным окончанием: «липа»/«липы», «дуб»/«дуба» —
-    # общий корень длиной от 3 букв; «кабан»/«кабачок» и «плов»/«пловец»
-    # под это правило не попадают, потому что хвост не окончание
-    endings = ("ами", "ями", "ого", "его", "ому", "ему", "ыми", "ими",
-               "ах", "ях", "ов", "ев", "ам", "ям", "ой", "ей", "ом", "ем",
-               "ы", "и", "а", "я", "у", "ю", "е", "о")
+    is_same = False
+    if a and b and len(a) >= 3 and len(b) >= 3:
+        if a == b:
+            is_same = True
+        if not is_same:
+            try:
+                from algos.module_knowledge import _stem_ru
+                # короткие слова с падежным окончанием: «липа»/«липы», «дуб»/«дуба» —
+                # общий корень длиной от 3 букв; «кабан»/«кабачок» и «плов»/«пловец»
+                # под это правило не попадают, потому что хвост не окончание
+                is_same = _stem_ru(a) == _stem_ru(b)
+            except Exception:
+                is_same = False
+        if not is_same:
+            endings = ("ами", "ями", "ого", "его", "ому", "ему", "ыми", "ими",
+                       "ах", "ях", "ов", "ев", "ам", "ям", "ой", "ей", "ом", "ем",
+                       "ы", "и", "а", "я", "у", "ю", "е", "о")
 
-    def _base(word):
-        for ending in endings:
-            if len(word) - len(ending) >= 3 and word.endswith(ending):
-                return word[:-len(ending)]
-        return word
+            def _base(word):
+                """Слово без самого длинного падежного окончания. Один return: str."""
+                stem, cuts = word, []
+                for ending in endings:
+                    if len(word) - len(ending) >= 3 and word.endswith(ending):
+                        cuts.append(len(ending))
+                if cuts:
+                    stem = word[:-max(cuts)]
+                return stem
 
-    if _base(a) == _base(b):
-        return True
-    # «дружб»/«дружба»: стемы разошлись на родовое окончание; 5-буквенный
-    # префикс у «кабан»/«кабачок» и «комар»/«команда» уже различается
-    return len(a) >= 5 and len(b) >= 5 and a[:5] == b[:5] and abs(len(a) - len(b)) <= 1
+            # базовые формы совпали — одно слово; иначе «дружб»/«дружба»: стемы
+            # разошлись на родовое окончание, а 5-буквенный префикс у
+            # «кабан»/«кабачок» и «комар»/«команда» уже различается
+            is_same = _base(a) == _base(b) or (
+                len(a) >= 5 and len(b) >= 5 and a[:5] == b[:5] and abs(len(a) - len(b)) <= 1)
+    return is_same
 
 
 def _mentions_query(query, text):
@@ -976,10 +981,9 @@ def _asks_compare(query):
     Метки ищем как слова: «превосходство» содержит «сходств», но это
     не вопрос «что общего»."""
     q = (query or "").lower()
-    if "что общего" in q:
-        return True
-    return bool(_re.search(r"(?<![а-яёa-z])(похож|подоб|сходств|отлича|сравн)",
-                           q))
+    is_compare = "что общего" in q or bool(
+        _re.search(r"(?<![а-яёa-z])(похож|подоб|сходств|отлича|сравн)", q))
+    return is_compare
 
 
 def _concept_alias_words(query):
@@ -1243,24 +1247,25 @@ def _bridge_knows(prompt):
     """Знает ли русский мост определение для этого вопроса. Один return: bool."""
     known = False
     # точная глосса важнее моста: иначе «машинное обучение» отвечало про машину
+    is_precise = False
     try:
         from algos.module_knowledge import _precise_topic
-        if _precise_topic(prompt):
-            return False
+        is_precise = bool(_precise_topic(prompt))
     except Exception:
-        pass
+        is_precise = False
     try:
-        from algos import ru_bridge
-        found = ru_bridge.bridge(prompt)
-        content = str((found or {}).get("content") or "")
-        # английский абзац из корпуса — не ответ моста
-        cyr = len(_re.findall(r"[а-яёА-ЯЁ]", content))
-        lat = len(_re.findall(r"[A-Za-z]", content))
-        known = bool(content) and cyr > lat
-        # слова своего словаря мост тоже знает: иначе словарь модулей
-        # ловит подстроку («что такое заботиться» → «Бот — программа»)
-        if not known and ru_bridge.core_word(prompt):
-            known = True
+        if not is_precise:
+            from algos import ru_bridge
+            found = ru_bridge.bridge(prompt)
+            content = str((found or {}).get("content") or "")
+            # английский абзац из корпуса — не ответ моста
+            cyr = len(_re.findall(r"[а-яёА-ЯЁ]", content))
+            lat = len(_re.findall(r"[A-Za-z]", content))
+            known = bool(content) and cyr > lat
+            # слова своего словаря мост тоже знает: иначе словарь модулей
+            # ловит подстроку («что такое заботиться» → «Бот — программа»)
+            if not known and ru_bridge.core_word(prompt):
+                known = True
     except Exception:
         known = False
     return known
@@ -1273,20 +1278,18 @@ def _unknown_compound(prompt):
     хотя спрашивали не о ней. Лучше честно уйти в запасную цепочку.
     """
     low = (prompt or "").lower()
-    if "-" not in low:
-        return None
-    if not any(marker in low for marker in ("что такое", "что значит", "what is",
-                                            "определение", "означает")):
-        return None
     found = None
-    try:
-        from algos import lookup
-        for word in _re.findall(r"[а-яёa-z]{3,}(?:-[а-яёa-z]{3,})+", low):
-            if lookup.find(word) is None:
-                found = word
-                break
-    except Exception:
-        found = None
+    is_definition_ask = any(marker in low for marker in (
+        "что такое", "что значит", "what is", "определение", "означает"))
+    if "-" in low and is_definition_ask:
+        try:
+            from algos import lookup
+            for word in _re.findall(r"[а-яёa-z]{3,}(?:-[а-яёa-z]{3,})+", low):
+                if lookup.find(word) is None:
+                    found = word
+                    break
+        except Exception:
+            found = None
     return found
 
 
@@ -1305,8 +1308,8 @@ def _try_direct_handlers(prompt):
         _skill_answer = _try_skill(prompt)
     except Exception:
         _skill_answer = None
-    if _skill_answer:
-        return {"content": _skill_answer, "strategy": "skill"}
+    # ответ навыка — отдельная ранняя стратегия; дальше используется как обычный результат
+    _skill_result = {"content": _skill_answer, "strategy": "skill"} if _skill_answer else None
     def try_knowledge_graph(q):
         ans = None
         try:
@@ -1474,13 +1477,12 @@ def _try_direct_handlers(prompt):
                 ans = try_definition(q)
         except Exception:
             ans = None
-        if ans:
-            return ans
-        try:
-            from algos.quantum_graph import try_quantum as _f
-            ans = _f(q)
-        except Exception:
-            ans = None
+        if not ans:
+            try:
+                from algos.quantum_graph import try_quantum as _f
+                ans = _f(q)
+            except Exception:
+                ans = None
         return ans
     def try_neural_elec(q):
         ans = None
@@ -1621,48 +1623,47 @@ def _try_direct_handlers(prompt):
         ("user_profile", try_user_profile),
         ("empathy_observe", try_empathy),
     ]
-    result = None
+    result = _skill_result
     # «что такое хеш-функция»: слова-части в базе есть, а самого понятия нет —
     # тогда любой обработчик ответит про «функцию» и соврёт
-    unknown = _unknown_compound(prompt)
-    if unknown:
-        return None
-    for strategy, fn in handlers:
-        try:
-            msg = fn(prompt)
-        except Exception:
-            msg = None
-        # ответ, который не отвечает на заданный вопрос («что такое колесо» →
-        # «Лес — это…» из-за совпадения подстроки), пропускаем: пусть ответит
-        # следующий обработчик, который знает толк в этом слове.
-        # Гейт не применяем к «особым» ответам: сравнение, связи, причины и
-        # подсчёт собираются по плану из базы, их формулировка не повторяет
-        # вопрос и эвристика «ответ не про это» рубит их зря
-        if msg is not None and strategy == "definition" and _bridge_knows(prompt):
-            # словарь понятий из модулей иногда берёт не тот смысл («что такое
-            # язык» → «Язык программирования Python»); русская база точнее
-            msg = None
-        # «что такое лень / удача / программа»: шутка, самоописание или диалог
-        # перехватывают толкование слова, которое база знает точно — либо своим
-        # словарём, либо точной глоссой словаря модулей
-        _ql = (prompt or "").lower()
-        _asks_word = any(p in _ql for p in ("что такое", "кто такой", "кто такая",
-                                            "что значит"))
-        if (msg is not None and _asks_word
-                and strategy in ("humor", "dialog", "direct", "creative",
-                                 "greeting")):
-            _glossed = False
+    unknown = _unknown_compound(prompt) if result is None else False
+    if result is None and not unknown:
+        for strategy, fn in handlers:
             try:
-                from algos.module_knowledge import _precise_topic
-                _glossed = bool(_precise_topic(prompt))
+                msg = fn(prompt)
             except Exception:
-                _glossed = False
-            if _bridge_knows(prompt) or _glossed:
                 msg = None
-        if msg is not None and (strategy == "concept_special"
-                               or not answer_looks_bad(prompt, msg)):
-            result = {"content": msg, "strategy": strategy}
-            break
+            # ответ, который не отвечает на заданный вопрос («что такое колесо» →
+            # «Лес — это…» из-за совпадения подстроки), пропускаем: пусть ответит
+            # следующий обработчик, который знает толк в этом слове.
+            # Гейт не применяем к «особым» ответам: сравнение, связи, причины и
+            # подсчёт собираются по плану из базы, их формулировка не повторяет
+            # вопрос и эвристика «ответ не про это» рубит их зря
+            if msg is not None and strategy == "definition" and _bridge_knows(prompt):
+                # словарь понятий из модулей иногда берёт не тот смысл («что такое
+                # язык» → «Язык программирования Python»); русская база точнее
+                msg = None
+            # «что такое лень / удача / программа»: шутка, самоописание или диалог
+            # перехватывают толкование слова, которое база знает точно — либо своим
+            # словарём, либо точной глоссой словаря модулей
+            _ql = (prompt or "").lower()
+            _asks_word = any(p in _ql for p in ("что такое", "кто такой", "кто такая",
+                                                "что значит"))
+            if (msg is not None and _asks_word
+                    and strategy in ("humor", "dialog", "direct", "creative",
+                                     "greeting")):
+                _glossed = False
+                try:
+                    from algos.module_knowledge import _precise_topic
+                    _glossed = bool(_precise_topic(prompt))
+                except Exception:
+                    _glossed = False
+                if _bridge_knows(prompt) or _glossed:
+                    msg = None
+            if msg is not None and (strategy == "concept_special"
+                                   or not answer_looks_bad(prompt, msg)):
+                result = {"content": msg, "strategy": strategy}
+                break
     return result
 
 
@@ -1672,40 +1673,36 @@ def _split_multipart(prompt, max_parts=4):
     ' а также', перечисления. НЕ режет простые вопросы с одним глаголом.
     Возвращает список строк (1 элемент = вопрос простой). Один return: list."""
     q = (prompt or "").strip()
-    if not q:
-        return [q]
+    result = [q]
     q_low = q.lower()
     has_marker = any(m in q for m in (" а ещё ", " и одновременно ", " а также ", "; "))
     has_phrase = any(p in q_low for p in ("и как ", "и почему ", "и зачем ", "а как ", "а зачем "))
     # простой вопрос без маркеров и без повторённого вопросительного слова — не режем
-    if not has_marker and not has_phrase:
-        return [q]
-    parts = []
-    # явные разрывы на несколько вопросов
-    sep_markers = [" а ещё ", " и одновременно ", " а также ", "; "]
-    for marker in sep_markers:
-        if marker in q:
-            left, _, right = q.partition(marker)
-            parts = [left.strip(), right.strip()]
-            break
-    if not parts:
-        # «как X и как Y» / «почему A и почему B»
-        for phrase in ("и как", "и почему", "и зачем", "а как", "а зачем"):
-            if phrase in q_low:
-                idx = q_low.find(phrase)
-                parts = [q[:idx].strip(), q[idx + len("и "):].strip()]
+    if q and (has_marker or has_phrase):
+        parts = []
+        # явные разрывы на несколько вопросов
+        sep_markers = [" а ещё ", " и одновременно ", " а также ", "; "]
+        for marker in sep_markers:
+            if marker in q:
+                left, _, right = q.partition(marker)
+                parts = [left.strip(), right.strip()]
                 break
-    if not parts:
-        return [q]
-    # фильтр: части должны быть непустыми и несли достаточный смысл
-    clean = []
-    for p in parts:
-        wc = [w for w in _re.findall(r"[а-яёa-z]{3,}", p.lower())]
-        if p and len(wc) >= 2:
-            clean.append(p)
-    if len(clean) >= 2 and len(clean) <= max_parts:
-        return clean
-    return [q]
+        if not parts:
+            # «как X и как Y» / «почему A и почему B»
+            for phrase in ("и как", "и почему", "и зачем", "а как", "а зачем"):
+                if phrase in q_low:
+                    idx = q_low.find(phrase)
+                    parts = [q[:idx].strip(), q[idx + len("и "):].strip()]
+                    break
+        # фильтр: части должны быть непустыми и несли достаточный смысл
+        clean = []
+        for p in parts:
+            wc = [w for w in _re.findall(r"[а-яёa-z]{3,}", p.lower())]
+            if p and len(wc) >= 2:
+                clean.append(p)
+        if len(clean) >= 2 and len(clean) <= max_parts:
+            result = clean
+    return result
 
 
 def _enrich_followup(prompt, context):
@@ -1831,10 +1828,8 @@ def _dedupe_answer(text, min_note_chars=25):
     """Сжимает ответ: убирает повторяющиеся абзацы И дублирующие предложения
     внутри абзаца (дедуп по нормализованному фрагменту). Один return: str."""
     t = (text or "").strip()
-    if not t:
-        return t
     # 1) дедуп предложений внутри каждого абзаца
-    blocks = [b.strip() for b in _re.split(r"\n{2,}", t) if b.strip()] or [t]
+    blocks = ([b.strip() for b in _re.split(r"\n{2,}", t) if b.strip()] or [t]) if t else []
     dedup_blocks = []
     changed = False
     for b in blocks:
@@ -1857,18 +1852,20 @@ def _dedupe_answer(text, min_note_chars=25):
     seen_p = set()
     keep = []
     for b in dedup_blocks:
+        # короткие заметки не режем по абзацам: они бывают осмысленны только вместе
         if len(b) < min_note_chars:
             keep.append(b)
-            continue
-        key = _re.sub(r"[^а-яёa-z0-9]+", " ", b.lower())[:60]
-        if key not in seen_p:
-            seen_p.add(key)
-            keep.append(b)
         else:
-            changed = True
+            key = _re.sub(r"[^а-яёa-z0-9]+", " ", b.lower())[:60]
+            if key not in seen_p:
+                seen_p.add(key)
+                keep.append(b)
+            else:
+                changed = True
+    result = t
     if changed and keep:
-        return "\n\n".join(keep) if len(keep) > 1 else keep[0]
-    return t
+        result = "\n\n".join(keep) if len(keep) > 1 else keep[0]
+    return result
 
 
 def _part_lead(i, total):
@@ -1876,10 +1873,12 @@ def _part_lead(i, total):
     сухих номеров «1. 2.». Один return: str."""
     if total <= 2:
         leads = {1: "Во-первых,", 2: "А во-вторых,"}
-        return leads.get(i, "Кроме того,")
-    seq = {1: "Во-первых,", 2: "Во-вторых,", 3: "В-третьих,",
-           4: "Затем,", 5: "Далее,"}
-    return seq.get(i, "И ещё:")
+        lead = leads.get(i, "Кроме того,")
+    else:
+        seq = {1: "Во-первых,", 2: "Во-вторых,", 3: "В-третьих,",
+               4: "Затем,", 5: "Далее,"}
+        lead = seq.get(i, "И ещё:")
+    return lead
 
 
 def _multipart_answer(parts, cluster, context=""):
@@ -1891,32 +1890,34 @@ def _multipart_answer(parts, cluster, context=""):
     for i, part in enumerate(parts, 1):
         p2 = _enrich_followup(part, context)
         web_first = _try_web_first(p2)
-        if web_first is not None:
+        is_web = web_first is not None
+        if is_web:
             segments.append(_part_lead(i, len(parts)) + " " + web_first['content'].strip())
-            continue
-        best_answer, best_score, has_result = _search_best(p2, cluster)
-        if has_result and not answer_looks_bad(p2, best_answer):
-            segments.append(_part_lead(i, len(parts)) + " " + _voice(best_answer, p2, "base")[:700].strip())
         else:
-            ginf = _graph_infer_unknown(p2)
-            if ginf is not None:
-                segments.append(_part_lead(i, len(parts)) + " " + ginf['content'].strip())
-            elif segments:
-                ok_all = False
-                break
-        if len(" ".join(segments)) > 1800:
+            best_answer, best_score, has_result = _search_best(p2, cluster)
+            if has_result and not answer_looks_bad(p2, best_answer):
+                segments.append(_part_lead(i, len(parts)) + " " + _voice(best_answer, p2, "base")[:700].strip())
+            else:
+                ginf = _graph_infer_unknown(p2)
+                if ginf is not None:
+                    segments.append(_part_lead(i, len(parts)) + " " + ginf['content'].strip())
+                elif segments:
+                    ok_all = False
+                    break
+        if not is_web and len(" ".join(segments)) > 1800:
             break
-    if len(segments) < 2 or not ok_all:
-        return None
-    # оценка полноты: если на некоторые части вопрос был разбит, но ответ на них
-    # не нашёлся (или ответ по частям оборвался), честно указываем, что охвачено
-    covered = len(segments)
-    note = ""
-    if covered < len(parts):
-        note = "\n\nОтметила: не по всем частям вопроса нашёлся точный ответ — " \
-               "скажи, если нужно раскрыть какую-то часть подробнее."
-    return {"content": "\n".join(segments) + note,
-            "strategy": "multi", "parts_total": len(parts), "parts_covered": covered}
+    result = None
+    if len(segments) >= 2 and ok_all:
+        # оценка полноты: если на некоторые части вопрос был разбит, но ответ на них
+        # не нашёлся (или ответ по частям оборвался), честно указываем, что охвачено
+        covered = len(segments)
+        note = ""
+        if covered < len(parts):
+            note = "\n\nОтметила: не по всем частям вопроса нашёлся точный ответ — " \
+                   "скажи, если нужно раскрыть какую-то часть подробнее."
+        result = {"content": "\n".join(segments) + note,
+                  "strategy": "multi", "parts_total": len(parts), "parts_covered": covered}
+    return result
 
 
 def _mark_unsure_web_result(result):
@@ -2047,45 +2048,44 @@ def _definition_first(prompt):
     """Точная глосса словаря раньше поиска по базе: «что такое банк» не должно
     отвечать про банку из-за совпадения основы. Один return: dict-ответ|None."""
     q = (prompt or "").lower()
-    if not any(m in q for m in ("что такое", "что значит", "кто такой",
-                                "кто такая", "определение")):
-        return None
-    try:
-        from algos.module_knowledge import try_definition
-        text = (try_definition(prompt) or "").strip()
-    except Exception:
-        return None
-    if not text:
-        return None
-    # глосса полезна, только если называет слово, о котором спросили.
-    # Сверяем как целое слово: иначе «Бот — программа» отвечает на вопрос
-    # «что такое заботиться», потому что «бот» сидит внутри «заботиться»
-    # ё и е — одна буква: «волонтерство» должно совпасть с «волонтёрство»
-    head = text.split("—")[0].strip().lower().replace("ё", "е")
-    q_yo = q.replace("ё", "е")
-    # сверяем целое первое слово темы: обрезание до 12 букв ломает границу слова
-    word = (head.split() or [""])[0]
-    if word and _re.search(r"(?<![а-яё])" + _re.escape(word) + r"(?![а-яё])", q_yo):
-        return {"content": text, "strategy": "definition", "score": 1.0}
-    return None
+    result = None
+    if any(m in q for m in ("что такое", "что значит", "кто такой",
+                            "кто такая", "определение")):
+        # словарь модулей иногда отвечает пустотой или падает — тогда глоссы нет
+        text = ""
+        try:
+            from algos.module_knowledge import try_definition
+            text = (try_definition(prompt) or "").strip()
+        except Exception:
+            text = ""
+        # глосса полезна, только если называет слово, о котором спросили.
+        # Сверяем как целое слово: иначе «Бот — программа» отвечает на вопрос
+        # «что такое заботиться», потому что «бот» сидит внутри «заботиться»
+        # ё и е — одна буква: «волонтерство» должно совпасть с «волонтёрство»
+        head = text.split("—")[0].strip().lower().replace("ё", "е")
+        q_yo = q.replace("ё", "е")
+        # сверяем целое первое слово темы: обрезание до 12 букв ломает границу слова
+        word = (head.split() or [""])[0]
+        if word and _re.search(r"(?<![а-яё])" + _re.escape(word) + r"(?![а-яё])", q_yo):
+            result = {"content": text, "strategy": "definition", "score": 1.0}
+    return result
 
 
 def _search_answer_by_database(prompt, cluster):
     """База → веб → граф → финальный резерв. Один return: dict-ответ или None
     (None — если стадия не смогла выбрать стратегию)."""
-    gloss = _definition_first(prompt)
-    if gloss is not None:
-        return gloss
-    best_answer, best_score, has_result = _search_best(prompt, cluster)
-    if has_result and answer_looks_bad(prompt, best_answer):
-        result = _answer_base_is_garbage(prompt)
-    elif not has_result and cluster in ("ru", "knowledge"):
-        result = _answer_from_graph_or_web(prompt)
-    elif has_result:
-        result = _answer_from_base(best_answer, best_score, prompt, cluster)
-    else:
-        result = _fallback_chain(prompt)
-        result["workspace"] = result.get("strategy", "unknown") + ": сознание — финальный резерв (провайдер/веб)"
+    result = _definition_first(prompt)
+    if result is None:
+        best_answer, best_score, has_result = _search_best(prompt, cluster)
+        if has_result and answer_looks_bad(prompt, best_answer):
+            result = _answer_base_is_garbage(prompt)
+        elif not has_result and cluster in ("ru", "knowledge"):
+            result = _answer_from_graph_or_web(prompt)
+        elif has_result:
+            result = _answer_from_base(best_answer, best_score, prompt, cluster)
+        else:
+            result = _fallback_chain(prompt)
+            result["workspace"] = result.get("strategy", "unknown") + ": сознание — финальный резерв (провайдер/веб)"
     return result
 
 
@@ -2102,18 +2102,18 @@ def _answer_base_is_garbage(prompt):
         # Раньше ответ ждал 60–70 с, пока истекут попытки веба
         result = {"content": _hint, "strategy": "english_only_hint",
                   "workspace": "сознание: русской статьи нет, подсказка про английскую базу"}
-        return result
-    try:
-        bad_web = _web_answer(prompt)
-        voiced = _voice_or_none(bad_web, prompt, "web") if bad_web else None
-        if voiced is not None:
-            result = voiced
-            result["confidence"] = 0.45
-            result["workspace"] = "сознание: база мусорная → веб (GNWT: смена рабочего пространства)"
-        else:
+    else:
+        try:
+            bad_web = _web_answer(prompt)
+            voiced = _voice_or_none(bad_web, prompt, "web") if bad_web else None
+            if voiced is not None:
+                result = voiced
+                result["confidence"] = 0.45
+                result["workspace"] = "сознание: база мусорная → веб (GNWT: смена рабочего пространства)"
+            else:
+                result["workspace"] = "сознание: пустое рабочее пространство (ни база, ни веб)"
+        except Exception:
             result["workspace"] = "сознание: пустое рабочее пространство (ни база, ни веб)"
-    except Exception:
-        result["workspace"] = "сознание: пустое рабочее пространство (ни база, ни веб)"
     return result
 
 
@@ -2340,20 +2340,21 @@ def _health_algorithm_status():
     на _HEALTH_ALGO_TTL секунд. Один return: dict."""
     now = time.time()
     if now - _HEALTH_ALGO_CACHE["ts"] < _HEALTH_ALGO_TTL:
-        return _HEALTH_ALGO_CACHE["data"] or {}
-    status = {}
-    try:
-        status = _grab_algo().status()
-        if not isinstance(status, dict):
-            status = {}
-    except Exception:
+        status = _HEALTH_ALGO_CACHE["data"] or {}
+    else:
         status = {}
-    try:
-        _health_attach_graph_metrics(status)
-    except Exception:
-        status = status if isinstance(status, dict) else {}
-    _HEALTH_ALGO_CACHE["ts"] = now
-    _HEALTH_ALGO_CACHE["data"] = status
+        try:
+            status = _grab_algo().status()
+            if not isinstance(status, dict):
+                status = {}
+        except Exception:
+            status = {}
+        try:
+            _health_attach_graph_metrics(status)
+        except Exception:
+            status = status if isinstance(status, dict) else {}
+        _HEALTH_ALGO_CACHE["ts"] = now
+        _HEALTH_ALGO_CACHE["data"] = status
     return status
 
 
@@ -2452,15 +2453,14 @@ def _health_connectivity(kg):
 def _health_quantum_summary(kg):
     """Суперпозиция узлов; пустой граф сразу даёт нули. Один return: dict."""
     summary = {"superposed_nodes": 0, "P_active_sample": []}
-    if not _safe_len(getattr(kg, "nodes", None)):
-        return summary
-    try:
-        from algos.quantum_graph import init_quantum_states
-        states = init_quantum_states(kg).states
-        summary = {"superposed_nodes": len(states),
-                   "P_active_sample": [round(a * a, 3) for a, _b in list(states.items())[:8]]}
-    except Exception:
-        summary = {"superposed_nodes": 0, "P_active_sample": []}
+    if _safe_len(getattr(kg, "nodes", None)):
+        try:
+            from algos.quantum_graph import init_quantum_states
+            states = init_quantum_states(kg).states
+            summary = {"superposed_nodes": len(states),
+                       "P_active_sample": [round(a * a, 3) for a, _b in list(states.items())[:8]]}
+        except Exception:
+            summary = {"superposed_nodes": 0, "P_active_sample": []}
     return summary
 
 
@@ -2468,18 +2468,17 @@ def _health_immunity_summary(kg):
     """Иммунный скан только на непустом графе (иначе «0 заражённых» — враньё).
     Один return: dict."""
     summary = {"quarantined": 0, "n_routes": 0, "fatigued_edges": 0}
-    if not _safe_len(getattr(kg, "edges", None)):
-        return summary
-    try:
-        from algos.immune_sentinel import run_graph_immune_scan
-        from algos.refractory import init_refractory_counters
-        _graph, quarantined = run_graph_immune_scan(kg, max_allowed_weight=5.0)
-        refr = init_refractory_counters(kg)
-        summary = {"quarantined": len(quarantined),
-                   "n_routes": len(getattr(kg, "meta_routes", {}) or {}),
-                   "fatigued_edges": sum(1 for v in refr.edge_exhaustion.values() if v > 0.0)}
-    except Exception:
-        summary = {"quarantined": 0, "n_routes": 0, "fatigued_edges": 0}
+    if _safe_len(getattr(kg, "edges", None)):
+        try:
+            from algos.immune_sentinel import run_graph_immune_scan
+            from algos.refractory import init_refractory_counters
+            _graph, quarantined = run_graph_immune_scan(kg, max_allowed_weight=5.0)
+            refr = init_refractory_counters(kg)
+            summary = {"quarantined": len(quarantined),
+                       "n_routes": len(getattr(kg, "meta_routes", {}) or {}),
+                       "fatigued_edges": sum(1 for v in refr.edge_exhaustion.values() if v > 0.0)}
+        except Exception:
+            summary = {"quarantined": 0, "n_routes": 0, "fatigued_edges": 0}
     return summary
 
 
@@ -2745,10 +2744,12 @@ class MirroAPI(BaseHTTPRequestHandler):
                                 try:
                                     ts_s = (ln.split('"ts": "')[1].split('"')[0])
                                     when = _dparse(ts_s)
-                                    if (now - when).total_seconds() < 86400:
-                                        recent += 1
+                                    is_recent = (now - when).total_seconds() < 86400
                                 except Exception:
-                                    continue
+                                    # строку без метки времени не считаем, число не трогаем
+                                    is_recent = False
+                                if is_recent:
+                                    recent += 1
                             reflection["recent_24h"] = recent
                         else:
                             reflection["recent_24h"] = 0
@@ -2901,14 +2902,14 @@ class MirroAPI(BaseHTTPRequestHandler):
             conversation = []
             last_user = ""
             for m in messages:
-                if not isinstance(m, dict):
-                    continue
-                role = str(m.get("role") or "").lower()
-                content = str(m.get("content") or "").strip()
-                if content:
-                    conversation.append(f"{'Пользователь' if role in ('user','human') else 'Mirro'}: {content}")
-                    if role in ("user", "human"):
-                        last_user = content
+                # не-словарная реплика (сырой мусор клиента) — не участвует в диалоге
+                if isinstance(m, dict):
+                    role = str(m.get("role") or "").lower()
+                    content = str(m.get("content") or "").strip()
+                    if content:
+                        conversation.append(f"{'Пользователь' if role in ('user','human') else 'Mirro'}: {content}")
+                        if role in ("user", "human"):
+                            last_user = content
             prompt = last_user or " ".join(m.get("content", "") for m in messages)
             context = "\n".join(conversation)
             cluster = core.classify_task(prompt or context)
@@ -3050,24 +3051,24 @@ class MirroAPI(BaseHTTPRequestHandler):
             prev = (body.get("response") or "").strip()
             if not q:
                 self._json({"error": "no query"}, 400)
-                return None
-            # расширенный поиск: больше кандидатов → другой набор для лучшей фразы
-            from scripts.algorithms import algo as _imp_algo
-            q2 = _semantic_expand(q)
-            results = _imp_algo.search_tfidf(q2, top_n=8)
-            _, choose_best, _ = _reasoning()
-            best, sc, _r = choose_best(q, results, preferred=None)
-            improved = None
-            if best and not answer_looks_bad(q, best) and best.strip() != prev.strip():
-                improved = _voice(best, q, "base")[:2500]
-            if not improved:
-                # нет лучшего кандидата — перефразируем прошлый ответ короче и проще
-                improved = prev[:1200]
-                short = improved[:60].rstrip()
-                if short:
-                    improved = short + " — если коротко. Хочешь, разложу подробнее?"
-            core.log_call(q, core.classify_task(q), "improve", 1, True)
-            self._json({"content": improved})
+            else:
+                # расширенный поиск: больше кандидатов → другой набор для лучшей фразы
+                from scripts.algorithms import algo as _imp_algo
+                q2 = _semantic_expand(q)
+                results = _imp_algo.search_tfidf(q2, top_n=8)
+                _, choose_best, _ = _reasoning()
+                best, sc, _r = choose_best(q, results, preferred=None)
+                improved = None
+                if best and not answer_looks_bad(q, best) and best.strip() != prev.strip():
+                    improved = _voice(best, q, "base")[:2500]
+                if not improved:
+                    # нет лучшего кандидата — перефразируем прошлый ответ короче и проще
+                    improved = prev[:1200]
+                    short = improved[:60].rstrip()
+                    if short:
+                        improved = short + " — если коротко. Хочешь, разложу подробнее?"
+                core.log_call(q, core.classify_task(q), "improve", 1, True)
+                self._json({"content": improved})
         except Exception as e:
             self._json({"error": str(e)}, 500)
         return None

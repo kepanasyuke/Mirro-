@@ -136,7 +136,7 @@
       "python tools/check_single_return.py завершается кодом 0",
       "pytest tests -q зелёный"
     ],
-    "note": "13.12: -316 из 459, осталось 143 (knowledge_graph 111, core 31, concepts.build 1)"
+    "note": "13.12: -347 из 459, осталось 112 (только knowledge_graph.py 111 и concepts.build 1)"
   },
   {
     "id": "confidence-calibration",
