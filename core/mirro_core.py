@@ -1887,7 +1887,7 @@ def _part_lead(i, total):
 
 def _multipart_answer(parts, cluster, context=""):
     """Отвечает связно по каждой части многочастного вопроса и склеивает ответ.
-    Возвращает dict-ответ или None, если хотя бы по одной части нет ответа.
+    Возвращает dict-ответ или None, если не ответила ни на одну часть.
     Один return: dict|None."""
     segments = []
     ok_all = True
@@ -1919,7 +1919,7 @@ def _multipart_answer(parts, cluster, context=""):
         if not is_web and len(" ".join(segments)) > 1800:
             break
     result = None
-    if len(segments) >= 2 and ok_all:
+    if segments:
         # оценка полноты: если на некоторые части вопрос был разбит, но ответ на них
         # не нашёлся (или ответ по частям оборвался), честно указываем, что охвачено
         covered = len(segments)
