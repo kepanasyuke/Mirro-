@@ -1676,7 +1676,9 @@ def _split_multipart(prompt, max_parts=4):
     result = [q]
     q_low = q.lower()
     has_marker = any(m in q for m in (" а ещё ", " и одновременно ", " а также ", "; "))
-    has_phrase = any(p in q_low for p in ("и как ", "и почему ", "и зачем ", "а как ", "а зачем "))
+    has_phrase = any(p in q_low for p in ("и как ", "и почему ", "и зачем ", "а как ", "а зачем ",
+                                          "и что ", "и кто ", "и где ", "и когда ", "и сколько ",
+                                          "и какой ", "и какая "))
     # простой вопрос без маркеров и без повторённого вопросительного слова — не режем
     if q and (has_marker or has_phrase):
         parts = []
@@ -1689,7 +1691,9 @@ def _split_multipart(prompt, max_parts=4):
                 break
         if not parts:
             # «как X и как Y» / «почему A и почему B»
-            for phrase in ("и как", "и почему", "и зачем", "а как", "а зачем"):
+            for phrase in ("и как", "и почему", "и зачем", "а как", "а зачем",
+                           "и что", "и кто", "и где", "и когда", "и сколько",
+                           "и какой", "и какая"):
                 if phrase in q_low:
                     idx = q_low.find(phrase)
                     parts = [q[:idx].strip(), q[idx + len("и "):].strip()]
@@ -1894,16 +1898,24 @@ def _multipart_answer(parts, cluster, context=""):
         if is_web:
             segments.append(_part_lead(i, len(parts)) + " " + web_first['content'].strip())
         else:
-            best_answer, best_score, has_result = _search_best(p2, cluster)
-            if has_result and not answer_looks_bad(p2, best_answer):
-                segments.append(_part_lead(i, len(parts)) + " " + _voice(best_answer, p2, "base")[:700].strip())
+            direct = None
+            try:
+                direct = _try_direct_handlers(p2)
+            except Exception:
+                direct = None
+            if direct and (direct.get("content") or "").strip():
+                segments.append(_part_lead(i, len(parts)) + " " + direct["content"].strip())
             else:
-                ginf = _graph_infer_unknown(p2)
-                if ginf is not None:
-                    segments.append(_part_lead(i, len(parts)) + " " + ginf['content'].strip())
-                elif segments:
-                    ok_all = False
-                    break
+                best_answer, best_score, has_result = _search_best(p2, cluster)
+                if has_result and not answer_looks_bad(p2, best_answer):
+                    segments.append(_part_lead(i, len(parts)) + " " + _voice(best_answer, p2, "base")[:700].strip())
+                else:
+                    ginf = _graph_infer_unknown(p2)
+                    if ginf is not None:
+                        segments.append(_part_lead(i, len(parts)) + " " + ginf['content'].strip())
+                    elif segments:
+                        ok_all = False
+                        break
         if not is_web and len(" ".join(segments)) > 1800:
             break
     result = None
@@ -2177,6 +2189,15 @@ def build_response(prompt, cluster, context=""):
         except Exception:
             thinking = []
         result = _guarded_first_stage(prompt)
+        multi_used = False
+        if result is None:
+            try:
+                multi = _multipart_from_parts(prompt, cluster, context)
+            except Exception:
+                multi = None
+            if multi is not None:
+                result = multi
+                multi_used = True
         direct = _try_direct_handlers(prompt) if result is None else None
         if result is None and direct is not None:
             # диспетчер иногда склеивает слова по основе («банк» → «банка»):
@@ -2192,7 +2213,7 @@ def build_response(prompt, cluster, context=""):
                 pass
             result = direct
             result["workspace"] = "сознание: локальный триггер (рабочее пространство = одна память)"
-        else:
+        elif not multi_used:
             prompt, searched = _answer_by_search_stages(prompt, cluster, context, result)
             result = searched
         # метка источника ответа для ответа-выбора лучшего пути: граф/функции/история ИИ/база/веб
@@ -2310,7 +2331,8 @@ def build_response(prompt, cluster, context=""):
     # Финальный гейт для сравнений: ответ обязан сравнивать понятия, иначе это
     # просто текст, где встретились их слова. Проверка стоит в самом конце,
     # потому что часть обработчиков возвращает ответ мимо своих валидаторов.
-    if _needs_final_gate(prompt) and answer_looks_bad(prompt, result.get("content") or ""):
+    if (result.get("strategy") != "multi" and _needs_final_gate(prompt)
+            and answer_looks_bad(prompt, result.get("content") or "")):
         result["content"] = ("Не нашла сравнения этих понятий в своей базе. Уточните, что именно "
                              "сравнить, или спросите отдельно про каждое.")
         result["strategy"] = "quality_gate"
