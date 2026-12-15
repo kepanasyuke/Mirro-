@@ -52,10 +52,29 @@ CASES = [
     {"id": "followup_pronoun", "cat": "dialog",
      "history": [{"role": "user", "content": "что такое вода"},
                  {"role": "assistant", "content": "Вода — прозрачная жидкость без вкуса и запаха."}],
-     "q": "а из чего она состоит?", "expect": ["водород", "кислород", "состо"]},
+     "q": "а из чего она состоит?", "expect_all": ["вод", "водород", "кислород"],
+     "not_contains": ["кварк"]},
     # --- опечатки / мусор ---
     {"id": "tykva", "cat": "edge", "q": "что такое тыква", "expect": ["тыкв"], "not_contains": ["mirro"]},
     {"id": "nonsense", "cat": "edge", "q": "фывфыв ываыва", "min_len": 5},
+]
+
+# многоходовые диалоги: каждая следующая реплика отправляется с историей
+TURN_SCENARIOS = [
+    {"id": "ctx_water_fire", "turns": [
+        {"q": "что такое вода", "expect": ["вод"]},
+        {"q": "а из чего она состоит?", "expect_all": ["водород", "кислород"],
+         "not_contains": ["кварк"]},
+        {"q": "а что такое огонь?", "expect": ["огон"]},
+    ]},
+    {"id": "ctx_capitals", "turns": [
+        {"q": "столица России", "expect": ["москв"]},
+        {"q": "а какая столица у Японии?", "expect": ["токио"]},
+    ]},
+    {"id": "ctx_topic_switch", "turns": [
+        {"q": "что такое гравитация", "expect": ["гравитац", "притяж"]},
+        {"q": "что такое фотосинтез", "expect": ["фотосинтез", "растен"]},
+    ]},
 ]
 
 
@@ -105,6 +124,28 @@ def check(case, answer, seen_answers):
     return reasons
 
 
+def run_scenario(base, sc, timeout):
+    """Гоняет многоходовый сценарий: каждый ход с накопленной историей.
+    Возвращает (ok, failed_turns, history_used)."""
+    history = []
+    failed = []
+    for ti, turn in enumerate(sc["turns"]):
+        try:
+            answer, ms = ask(base, turn["q"], timeout=timeout, history=history)
+        except Exception as e:
+            answer, ms = "", -1
+            reasons = ["ошибка запроса: " + str(e)[:120]]
+        else:
+            reasons = check({"id": sc["id"] + "_t%d" % ti, "q": turn["q"],
+                             "cat": "dialog", **turn}, answer, {})
+        if reasons:
+            failed.append({"turn": ti + 1, "q": turn["q"], "answer": answer[:200],
+                           "reasons": reasons})
+        history.append({"role": "user", "content": turn["q"]})
+        history.append({"role": "assistant", "content": answer or ""})
+    return not failed, failed, history
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="tools/dialog_report.json")
@@ -143,11 +184,32 @@ def main():
         "failures": [r for r in results if not r["ok"]],
         "results": results,
     }
+    # многоходовые сценарии
+    in_scope = lambda sc: not only or sc["id"] in only or "dialog" in only
+    scenarios = [sc for sc in TURN_SCENARIOS if in_scope(sc)]
+    sc_ok = 0
+    sc_results = []
+    for sc in scenarios:
+        try:
+            ok, failed, _hist = run_scenario(args.base, sc, args.timeout)
+        except Exception as e:
+            ok, failed = False, [{"turn": 0, "q": "", "answer": "",
+                                  "reasons": ["ошибка сценария: " + str(e)[:120]]}]
+        sc_ok += int(ok)
+        sc_results.append({"id": sc["id"], "ok": ok, "failed": failed,
+                           "turns": len(sc["turns"])})
+        print(("OK   " if ok else "FAIL ") + "scenario " + sc["id"] +
+              " (" + str(len(sc["turns"])) + " ходов)" +
+              ("" if ok else " -> ходы: " + ", ".join(str(f["turn"]) for f in failed)))
+        for f in failed:
+            print("     ход %d «%s»: %s" % (f["turn"], f["q"], "; ".join(f["reasons"])))
+    report["scenarios"] = sc_results
+    report["scenarios_ok"] = sc_ok
     path = pathlib.Path(args.json)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", "utf-8")
-    print("ИТОГО: %d/%d OK, багов: %d; отчёт: %s" %
-          (ok_count, len(cases), len(cases) - ok_count, args.json))
+    print("ИТОГО: вопросов %d/%d OK, сценариев %d/%d OK; отчёт: %s" %
+          (ok_count, len(cases), sc_ok, len(scenarios), args.json))
 
 
 if __name__ == "__main__":

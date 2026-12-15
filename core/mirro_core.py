@@ -1816,13 +1816,19 @@ def _enrich_followup(prompt, context):
               "как", "почему", "зачем", "где", "когда", "сколько", "чем", "это"}
     if context and any(t in pronouns for t in q_words):
         lines0 = [l for l in context.split("\n") if l.strip()]
+        # тема — из предыдущей реплики пользователя, а НЕ из текущего вопроса
+        # (в контекст к моменту разбора уже может попасть текущая реплика)
         user0 = [l for l in lines0 if l.startswith("Пользователь:")]
-        src0 = user0[-1] if user0 else (lines0[-1] if lines0 else "")
-        prev_topic = [w for w in _tokenize_for_search(
+        cur = (prompt or "").strip().lower()
+        prev_user0 = [l for l in user0
+                      if l[len("Пользователь:"):].strip().lower() != cur]
+        src0 = prev_user0[-1] if prev_user0 else (user0[-1] if user0 else "")
+        raw_topic = [w for w in _tokenize_for_search(
             src0.replace("Пользователь:", " ").replace("Mirro:", " "))
-            if w not in _DIALOG_STOPWORDS and w not in q_skip]
-        if prev_topic:
-            topic_word = prev_topic[-1]
+            if w not in _DIALOG_STOPWORDS and w not in q_skip
+            and not (len(w) > 3 and w.endswith(("ит", "ат", "ет", "ут", "ют", "ил", "ыл")))]
+        if raw_topic:
+            topic_word = raw_topic[-1]
             enriched = _re.sub(
                 r"(?<![а-яёa-z])(она|оно|они|он|его|её|ее|их|ей|ему|ней|нему|ним|ними)(?![а-яёa-z])",
                 topic_word, prompt, count=1, flags=_re.I)
