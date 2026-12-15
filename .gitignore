@@ -61,7 +61,7 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
-# Состояние и выученные данные (большие, машинно-зависимые)
+# пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)
 models/embeddings.json
 data/user_profile.json
 data/gap_queue.jsonl
@@ -77,3 +77,5 @@ tools/dialog_report.json
 logs/dialog_daemon.log
 tools/.executor.lock
 tools/.checkup_last
+data/dialogue_log.jsonl
+data/dialogue_log.jsonl.1
