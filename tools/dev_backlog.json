@@ -222,5 +222,99 @@
     "status": "done",
     "source": "user",
     "note": "сделано вручную 13.12: --json в обоих режимах"
+  },
+  {
+    "id": "regen-endpoint",
+    "title": "Перегенерация: POST /v1/regenerate",
+    "priority": "P0",
+    "area": "generation",
+    "spec": "В core/mirro_core.py добавить маршрут POST /v1/regenerate: body {query, response}; повторить поиск (search_tfidf top_n=8) и вернуть JSON {content} с альтернативным ответом, отличным от response; если альтернативы нет — пересказать прошлый ответ коротко. Пустой query → 400. Зарегистрировать в do_POST.",
+    "accept": [
+      "POST /v1/regenerate отвечает 200 и полем content",
+      "content не пуст и отличается от response",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "regen-ui",
+    "title": "Кнопка «Перегенерировать» в чате",
+    "priority": "P0",
+    "area": "ui",
+    "spec": "В web/index.html у сообщений бота в .acts добавить кнопку «↻ Перегенерировать» рядом с «Улучшить» и функцию regen(btn): берёт lastQuery и текст пузыря, шлёт POST /v1/regenerate {query, response}, заменяет bubble.innerHTML на d.content; ошибка → toast.",
+    "accept": [
+      "кнопка regen присутствует в addMsg",
+      "вызывается /v1/regenerate",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "think-provider",
+    "title": "Генерация локальной instruct-моделью",
+    "priority": "P0",
+    "area": "generation",
+    "spec": "В scripts/providers.py добавить generate(prompt, system=None, temperature=0.7, max_tokens=300): вызывает local(...) и возвращает текст или None. В core/mirro_core.py добавить try_generate(query, context='') и использовать его в _fallback_chain перед try_provider.",
+    "accept": [
+      "generate возвращает строку или None",
+      "без локальной модели поведение не меняется",
+      "pytest tests/test_providers.py -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "react-core",
+    "title": "ReAct-цикл: мысль → инструмент → наблюдение",
+    "priority": "P1",
+    "area": "reasoning",
+    "spec": "Создать algos/react.py: run(prompt, tools=None, max_steps=5) — цикл мысль→действие→наблюдение над инструментами search_base, graph_lookup, compare, calculator; возвращает {steps, answer, sources}. Тесты tests/test_react.py. Подключить в core/mirro_core.py в _fallback_chain как стратегию react, если база не ответила.",
+    "accept": [
+      "tests/test_react.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialogue-state",
+    "title": "Состояние диалога и follow-up",
+    "priority": "P1",
+    "area": "dialogue",
+    "spec": "Создать algos/dialogue_state.py: класс DialogueState (update, topic, entities) и resolve_followup(text) для «а что ещё?», «переформулируй», «объясни» → (intent, topic). Тесты tests/test_dialogue_state.py. В core/mirro_core.py _handle_chat использовать resolve_followup перед build_response.",
+    "accept": [
+      "tests/test_dialogue_state.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "critic-verify",
+    "title": "Критик ответа перед выдачей",
+    "priority": "P2",
+    "area": "quality",
+    "spec": "В core/mirro_core.py добавить _verify_answer(query, answer, prev='') -> bool: не пусто, не повторяет prev дословно, проходит answer_looks_bad. В build_response при провале один раз повторить прямой обработчик, иначе честное «Не нашла ответа». Тесты tests/test_critic.py.",
+    "accept": [
+      "tests/test_critic.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "reasoning-ui",
+    "title": "Реальное «ДУМАЛА» из reasoning_content",
+    "priority": "P2",
+    "area": "ui",
+    "spec": "В core/mirro_core.py пробрасывать reasoning_content ответа модели в поле reasoning ответа API; в web/index.html показывать его в блоке «ДУМАЛА». Если reasoning пуст — прежнее поведение.",
+    "accept": [
+      "reasoning попадает в payload чата",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
   }
 ]

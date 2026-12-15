@@ -23,14 +23,19 @@ PY = sys.executable
 COOLDOWN_MIN = int(os.environ.get("MIRRO_EXEC_COOLDOWN_MIN", "180"))
 RAM_MIN_MB = 2500
 PATCH_LIMIT = 40000
-ALLOWED = ("core/", "scripts/", "algos/", "tools/", "tests/")
+ALLOWED = ("core/", "scripts/", "algos/", "tools/", "tests/", "web/")
 DENIED = ("algos/knowledge_graph.py", "tools/pairs_pool.json",
           "tools/dev_backlog.json", "tools/pairs_rejected.json",
           "core/providers_secret.json")
 CONTEXT = {
     "retrieval": ["core/mirro_core.py", "scripts/algorithms.py",
                   "scripts/reasoning_engine.py"],
-    "generation": ["core/mirro_core.py", "scripts/voice.py"],
+    "generation": ["core/mirro_core.py", "scripts/providers.py",
+                   "scripts/voice.py"],
+    "reasoning": ["core/mirro_core.py", "scripts/providers.py", "algos/nlg.py"],
+    "dialogue": ["core/mirro_core.py", "algos/dialogue_memory.py",
+                 "algos/nlg.py"],
+    "ui": ["web/index.html", "core/mirro_core.py"],
     "quality": ["tools/ru_eval.py", "scripts/reasoning_engine.py"],
     "features": ["algos/skills/__init__.py", "algos/skills/units.py",
                  "core/mirro_core.py"],
