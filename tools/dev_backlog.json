@@ -386,5 +386,33 @@
     ],
     "status": "todo",
     "source": "user"
+  },
+  {
+    "id": "embeddings-ollama",
+    "title": "Эмбеддинги bge-m3 через Ollama",
+    "priority": "P1",
+    "area": "retrieval",
+    "spec": "В scripts/providers.py добавить embed(texts, model='bge-m3'): POST http://127.0.0.1:11434/api/embed, возвращает список векторов или None. В core/mirro_core.py _semantic_rerank_results использовать embed для sentence similarity (косинус) с откатом на старый способ, если Ollama недоступна. Тесты tests/test_embeddings_ollama.py.",
+    "accept": [
+      "embed возвращает векторы или None",
+      "rerank не ломается без Ollama",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "think-model-switch",
+    "title": "qwen3:4b как локальная чат-модель с thinking",
+    "priority": "P1",
+    "area": "generation",
+    "spec": "В scripts/providers.py добавить CHAT_MODEL = MIRRO_CHAT_MODEL или 'qwen3:4b', функцию chat(prompt, system=None, think=True): вызов /api/chat Ollama, возвращает (content, reasoning) или None; в core/mirro_core.py try_generate использовать chat() и сохранять reasoning в результат. Тесты tests/test_chat_model.py.",
+    "accept": [
+      "chat возвращает content и reasoning",
+      "без qwen3:4b откат на local",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
   }
 ]
