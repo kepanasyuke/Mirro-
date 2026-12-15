@@ -68,3 +68,12 @@ data/gap_queue.jsonl
 *.patch
 NIGHT-RUN-REPORT.md
 NIGHT-RUN-REPORT.log
+
+# Диалоговый зонд/демон: артефакты и отчёты
+daemon/DialogDaemon.class
+daemon/dialog.lock
+daemon/dialog.stop.flag
+tools/dialog_report.json
+logs/dialog_daemon.log
+tools/.executor.lock
+tools/.checkup_last
