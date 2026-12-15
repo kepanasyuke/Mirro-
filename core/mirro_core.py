@@ -3121,8 +3121,8 @@ class MirroAPI(BaseHTTPRequestHandler):
         Один return: None."""
         try:
             body = self._read()
-            q = (body.get("query") or "").strip()
-            prev = (body.get("response") or "").strip()
+            q = ((body or {}).get("query") or "").strip()
+            prev = ((body or {}).get("response") or "").strip()
             if not q:
                 self._json({"error": "no query"}, 400)
             else:
