@@ -316,5 +316,75 @@
     ],
     "status": "todo",
     "source": "user"
+  },
+  {
+    "id": "provider-context",
+    "title": "Передавать историю диалога провайдеру",
+    "priority": "P1",
+    "area": "generation",
+    "spec": "В core/mirro_core.py пробросить context (историю диалога) из build_response через _answer_by_search_stages и _search_answer в _fallback_chain и try_provider: try_provider(prompt, context=context). Диалог должен учитывать предыдущие реплики. Тесты tests/test_provider_context.py.",
+    "accept": [
+      "context доходит до try_provider",
+      "без context поведение прежнее",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialog-logs",
+    "title": "Лог диалогов для будущего обучения",
+    "priority": "P1",
+    "area": "data",
+    "spec": "В core/mirro_core.py _handle_chat писать каждую реплику в data/dialogue_log.jsonl: {ts, query, response, strategy, confidence, context_len}. Файл локальный, ротация при >20 МБ (переименовать в .1). Тесты tests/test_dialog_logs.py.",
+    "accept": [
+      "после ответа появляется запись в data/dialogue_log.jsonl",
+      "ротация работает",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "multi-hop-graph",
+    "title": "Двухшаговый вывод по графу",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "В algos/graph_infer.py добавить infer_two_hop(topic, graph=None, limit=3): цепочки topic → Y → Z по рёбрам с весами, ответ «topic связано с Z через Y». Не подменять прямые факты. Тесты tests/test_two_hop.py.",
+    "accept": [
+      "tests/test_two_hop.py проходит",
+      "прямые факты не меняются",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialog-bench",
+    "title": "Набор диалоговых сценариев",
+    "priority": "P2",
+    "area": "quality",
+    "spec": "Создать tools/dialog_eval.py и tests/test_dialog_eval.py: 10 сценариев по 5 реплик (повторный вопрос, «а что ещё?», «переформулируй», незнакомое понятие); проверки — нет дословного повтора ответа, на незнакомое — не выдумка. Печатать сводку passed/total.",
+    "accept": [
+      "python tools/dialog_eval.py печатает сводку",
+      "tests/test_dialog_eval.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "regen-alternatives",
+    "title": "Несколько вариантов при перегенерации",
+    "priority": "P2",
+    "area": "ui",
+    "spec": "В web/index.html кнопка «↻ Перегенерировать» при повторных нажатиях циклически показывает 2–3 альтернативных ответа (сохранять их в data-alt на элементе), при новом вопросе список сбрасывается. Ошибка сервера → toast.",
+    "accept": [
+      "повторное нажатие даёт другой вариант",
+      "новый вопрос сбрасывает варианты",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
   }
 ]
