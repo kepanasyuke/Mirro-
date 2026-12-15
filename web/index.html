@@ -922,21 +922,36 @@ async function improve(btn) {
   } catch (e) { toast('Не удалось улучшить: ' + errorText(e), 'err'); btn.disabled = false; }
 }
 
-/* Перегенерация ответа: просит модель ответить на тот же вопрос заново */
+/* Перегенерация ответа: при повторных нажатиях кнопка циклически
+   показывает 2–3 альтернативных ответа (сохранены в data-alt на пузыре).
+   Новый вопрос сбрасывает сохранённые варианты. */
 async function regen(btn) {
   const body = btn.closest('.body');
   const bubble = body.querySelector('.bubble');
   const q = lastQuery || '';
-  const prev = bubble.textContent || '';
   if (!q) { toast('Сначала задай вопрос', 'err'); return; }
+  let alts = [];
+  try { alts = JSON.parse(bubble.dataset.alt || '[]'); } catch (e) { alts = []; }
+  if (!Array.isArray(alts) || !alts.length) alts = [bubble.textContent || ''];
+  let idx = parseInt(bubble.dataset.altIdx || '0', 10) || 0;
+  const show = (i) => {
+    idx = i;
+    bubble.innerHTML = renderContent(alts[idx]);
+    bubble.dataset.alt = JSON.stringify(alts);
+    bubble.dataset.altIdx = String(idx);
+  };
+  // уже есть сохранённые варианты — листаем их по кругу
+  if (alts.length > 1 && idx + 1 < alts.length) { show(idx + 1); return; }
+  if (alts.length >= 3) { show((idx + 1) % alts.length); return; }
   btn.disabled = true;
   try {
     const d = await apiFetch('/v1/regenerate', {
       method: 'POST', headers: {'Content-Type':'application/json', ...AUTH_HDR},
-      body: JSON.stringify({query: q, response: prev})
+      body: JSON.stringify({query: q, response: bubble.textContent || ''})
     });
     if (!d.content) throw new Error(d.error || 'пустой ответ');
-    bubble.innerHTML = renderContent(d.content);
+    if (!alts.includes(d.content)) alts.push(d.content);
+    show(alts.length - 1);
     toast('Перегенерировала ответ.', 'ok');
   } catch (e) { toast('Не удалось перегенерировать: ' + errorText(e), 'err'); }
   btn.disabled = false;
@@ -1009,6 +1024,8 @@ async function sendChat() {
   if (!text) return;
   inp.value = ''; inp.style.height = 'auto';
   lastQuery = text;
+  // новый вопрос сбрасывает сохранённые альтернативы перегенерации
+  document.querySelectorAll('.bubble[data-alt]').forEach(b => { delete b.dataset.alt; delete b.dataset.altIdx; });
   addMsg('user', text);
   addTyping();
   reactToQuery(text);
