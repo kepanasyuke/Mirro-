@@ -1031,6 +1031,50 @@ def try_generate(query, context=""):
     return ans
 
 
+def _found_context_snippets(prompt, limit=3):
+    """Короткие фрагменты найденного в базе по вопросу — для генерации
+    провайдером поверх контекста. Один return: str (может быть пустой)."""
+    snippets = []
+    try:
+        q = _semantic_expand(prompt)
+        results = try_tfidf(q, "") or try_rag(q, "")
+        results = _semantic_rerank_results(prompt, results) if results else results
+        for item, _score in (results or [])[:limit]:
+            ans = item[1] if isinstance(item, (tuple, list)) and len(item) >= 2 else None
+            if isinstance(ans, str) and ans.strip() and ans.strip() not in snippets:
+                snippets.append(ans.strip()[:400])
+    except Exception:
+        snippets = []
+    return "\n".join(snippets)[:1500]
+
+
+def try_provider_over_context(prompt, context=""):
+    """Генерация внешним провайдером поверх найденного в базе контекста.
+
+    Без ключей провайдеров возвращает None — поведение цепочки не меняется.
+    С ключом провайдер получает найденные фрагменты базы и историю диалога
+    и отвечает по ним; ответ возвращается с честной низкой уверенностью
+    (strategy=provider, confidence=0.4). Один return: str|None."""
+    ans = None
+    try:
+        sys.path.insert(0, str(MIRRO_HOME))
+        from scripts.providers import provider_available, fallback
+        if provider_available():
+            found = _found_context_snippets(prompt)
+            if found:
+                system = (
+                    "Ты — Mirro, эволюционная нейросеть знаний, созданная в России. "
+                    "Ответь на вопрос кратко и по делу, опираясь на найденные факты "
+                    "из базы знаний. Если фактов недостаточно, скажи об этом честно.\n\n"
+                    "Найденные факты:\n" + found)
+                if context:
+                    system += "\n\nИстория диалога:\n" + str(context)[-2000:]
+                ans = fallback(prompt, system=system)
+    except Exception:
+        ans = None
+    return ans
+
+
 # сравнительные обороты не считаем темой вопроса: в «сравни TCP и UDP»
 # значащих слов всего два, а «сравни» — это глагол-просьба
 _COMPARE_STOP_ROOTS = {"отли", "похо", "сход", "обще", "чем", "межд", "сравн",
@@ -2099,8 +2143,10 @@ def _mark_unsure_web_result(result):
     return result
 
 
-def _fallback_chain(prompt):
-    """Финальная цепочка: веб → граф-вывод → провайдер → подсказка. Единственный return: dict."""
+def _fallback_chain(prompt, context=""):
+    """Финальная цепочка: веб → граф-вывод → генерация → провайдер → подсказка.
+    context — история диалога; доходит до try_generate и try_provider.
+    Единственный return: dict."""
     web_answer = _web_answer(prompt)
     if web_answer:
         result = {"content": _voice(web_answer, prompt, "web"), "strategy": "web",
@@ -2112,10 +2158,13 @@ def _fallback_chain(prompt):
             result = ginf
             result["workspace"] = "сознание: веб пуст → вывод знаний из графа (рассуждение по связям)"
         else:
-            generated = try_generate(prompt)
-            provider_answer = generated or try_provider(prompt)
+            generated = try_generate(prompt, context=context)
+            provider_answer = (generated
+                               or try_provider_over_context(prompt, context)
+                               or try_provider(prompt, context=context))
             if provider_answer:
-                result = {"content": provider_answer[:2500], "strategy": "provider"}
+                result = {"content": provider_answer[:2500], "strategy": "provider",
+                          "confidence": 0.4}
             else:
                 hint = _provider_help_hint()
                 result = {"content": "Не нашла это ни в базе, ни в интернете. Переформулируй вопрос." + hint, "strategy": "unknown"}
@@ -2173,10 +2222,10 @@ def _answer_by_search_stages(prompt, cluster, context, current=None):
         alive_prompt = _enrich_followup(prompt, context) or prompt
         multi = _multipart_from_parts(prompt, cluster, context)
         result = multi if found is None and multi is not None else found
-        result = result if result is not None else _search_answer(alive_prompt, cluster)
+        result = result if result is not None else _search_answer(alive_prompt, cluster, context)
     except Exception:
         alive_prompt = prompt
-        result = found if found is not None else _fallback_chain(prompt)
+        result = found if found is not None else _fallback_chain(prompt, context)
     # пустой ответ не отдаём: голос мог отказаться озвучивать чужой текст
     if not (result or {}).get("content"):
         result = result or {}
@@ -2199,8 +2248,9 @@ def _multipart_from_parts(prompt, cluster, context):
     return result
 
 
-def _search_answer(prompt, cluster):
+def _search_answer(prompt, cluster, context=""):
     """Локальный поиск по базе с честным переходом к вебу и графу.
+    context — история диалога (уходит в фолбэк-цепочку).
     Один return: dict-ответ (никогда не None)."""
     result = None
     try:
@@ -2209,10 +2259,10 @@ def _search_answer(prompt, cluster):
             result = web_first
             result["workspace"] = "сознание: веб-триггер свежести (GNWT: свежая внешняя трансляция)"
         else:
-            result = _search_answer_by_database(prompt, cluster)
+            result = _search_answer_by_database(prompt, cluster, context)
     except Exception:
         result = None
-    return result if result is not None else _fallback_chain(prompt)
+    return result if result is not None else _fallback_chain(prompt, context)
 
 
 def _definition_first(prompt):
@@ -2242,8 +2292,9 @@ def _definition_first(prompt):
     return result
 
 
-def _search_answer_by_database(prompt, cluster):
-    """База → веб → граф → финальный резерв. Один return: dict-ответ или None
+def _search_answer_by_database(prompt, cluster, context=""):
+    """База → веб → граф → финальный резерв. context — история диалога
+    (уходит в фолбэк-цепочку). Один return: dict-ответ или None
     (None — если стадия не смогла выбрать стратегию)."""
     result = _definition_first(prompt)
     if result is None:
@@ -2251,11 +2302,11 @@ def _search_answer_by_database(prompt, cluster):
         if has_result and answer_looks_bad(prompt, best_answer):
             result = _answer_base_is_garbage(prompt)
         elif not has_result and cluster in ("ru", "knowledge"):
-            result = _answer_from_graph_or_web(prompt)
+            result = _answer_from_graph_or_web(prompt, context)
         elif has_result:
             result = _answer_from_base(best_answer, best_score, prompt, cluster)
         else:
-            result = _fallback_chain(prompt)
+            result = _fallback_chain(prompt, context)
             result["workspace"] = result.get("strategy", "unknown") + ": сознание — финальный резерв (провайдер/веб)"
     return result
 
@@ -2288,9 +2339,10 @@ def _answer_base_is_garbage(prompt):
     return result
 
 
-def _answer_from_graph_or_web(prompt):
+def _answer_from_graph_or_web(prompt, context=""):
     """Нет прямого ответа в кластере ru/knowledge: граф по связям, затем веб,
-    затем финальный резерв. Один return: dict-ответ (не None)."""
+    затем финальный резерв (context — история диалога для провайдера).
+    Один return: dict-ответ (не None)."""
     ginf = _graph_infer_unknown(prompt)
     if isinstance(ginf, dict) and ginf.get("content"):
         result = ginf
@@ -2299,7 +2351,7 @@ def _answer_from_graph_or_web(prompt):
         cl_web = _web_answer(prompt)
         result = _voice_or_none(cl_web, prompt, "web") if cl_web else None
         if result is None:
-            result = _fallback_chain(prompt)
+            result = _fallback_chain(prompt, context)
         if result.get("strategy") == "web":
             result["confidence"] = 0.45
         result["workspace"] = "сознание: нет в базе — переход к вебу/провайдеру (GNWT: расширение пространства)"

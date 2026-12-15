@@ -83,6 +83,11 @@ def _resolve_key(provider):
     return key
 
 
+def provider_available():
+    """Есть ли ключ хотя бы одного внешнего провайдера. Один return: bool."""
+    return any(_resolve_key(name) for name in PROVIDERS)
+
+
 def _call_provider(provider, messages, timeout=DEFAULT_TIMEOUT,
                    max_tokens=MAX_TOKENS):
     """Послать запрос провайдеру (OpenAI-совместимый формат). Вернуть текст ответа."""
