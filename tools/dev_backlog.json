@@ -14,6 +14,36 @@
     "done_commit": "967f147"
   },
   {
+    "id": "regen-endpoint",
+    "title": "Перегенерация: POST /v1/regenerate",
+    "priority": "P0",
+    "area": "generation",
+    "spec": "В core/mirro_core.py добавить маршрут POST /v1/regenerate: body {query, response}; повторить поиск (search_tfidf top_n=8) и вернуть JSON {content} с альтернативным ответом, отличным от response; если альтернативы нет — пересказать прошлый ответ коротко. Пустой query → 400. Зарегистрировать в do_POST.",
+    "accept": [
+      "POST /v1/regenerate отвечает 200 и полем content",
+      "content не пуст и отличается от response",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "cba525b",
+    "note": "POST /v1/regenerate: qwen3 chat + fallback; пустое тело -> 400 (19973b8)"
+  },
+  {
+    "id": "regen-ui",
+    "title": "Кнопка «Перегенерировать» в чате",
+    "priority": "P0",
+    "area": "ui",
+    "spec": "В web/index.html у сообщений бота в .acts добавить кнопку «↻ Перегенерировать» рядом с «Улучшить» и функцию regen(btn): берёт lastQuery и текст пузыря, шлёт POST /v1/regenerate {query, response}, заменяет bubble.innerHTML на d.content; ошибка → toast.",
+    "accept": [
+      "кнопка regen присутствует в addMsg",
+      "вызывается /v1/regenerate",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
     "id": "semantic-retrieval",
     "title": "Гибридный поиск: BM25 + cosine по CBOW-эмбеддингам",
     "priority": "P0",
@@ -26,6 +56,47 @@
     "status": "done",
     "source": "analysis",
     "done_commit": "15cbda5"
+  },
+  {
+    "id": "think-provider",
+    "title": "Генерация локальной instruct-моделью",
+    "priority": "P0",
+    "area": "generation",
+    "spec": "В scripts/providers.py добавить generate(prompt, system=None, temperature=0.7, max_tokens=300): вызывает local(...) и возвращает текст или None. В core/mirro_core.py добавить try_generate(query, context='') и использовать его в _fallback_chain перед try_provider.",
+    "accept": [
+      "generate возвращает строку или None",
+      "без локальной модели поведение не меняется",
+      "pytest tests/test_providers.py -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialog-logs",
+    "title": "Лог диалогов для будущего обучения",
+    "priority": "P1",
+    "area": "data",
+    "spec": "В core/mirro_core.py _handle_chat писать каждую реплику в data/dialogue_log.jsonl: {ts, query, response, strategy, confidence, context_len}. Файл локальный, ротация при >20 МБ (переименовать в .1). Тесты tests/test_dialog_logs.py.",
+    "accept": [
+      "после ответа появляется запись в data/dialogue_log.jsonl",
+      "ротация работает",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialogue-state",
+    "title": "Состояние диалога и follow-up",
+    "priority": "P1",
+    "area": "dialogue",
+    "spec": "Создать algos/dialogue_state.py: класс DialogueState (update, topic, entities) и resolve_followup(text) для «а что ещё?», «переформулируй», «объясни» → (intent, topic). Тесты tests/test_dialogue_state.py. В core/mirro_core.py _handle_chat использовать resolve_followup перед build_response.",
+    "accept": [
+      "tests/test_dialogue_state.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
   },
   {
     "id": "embedding-coverage",
@@ -41,6 +112,22 @@
     ],
     "note": "выполняет фоновый агент 11-12.12",
     "done_commit": "e125c4c"
+  },
+  {
+    "id": "embeddings-ollama",
+    "title": "Эмбеддинги bge-m3 через Ollama",
+    "priority": "P1",
+    "area": "retrieval",
+    "spec": "В scripts/providers.py добавить embed(texts, model='bge-m3'): POST http://127.0.0.1:11434/api/embed, возвращает список векторов или None. В core/mirro_core.py _semantic_rerank_results использовать embed для sentence similarity (косинус) с откатом на старый способ, если Ollama недоступна. Тесты tests/test_embeddings_ollama.py.",
+    "accept": [
+      "embed возвращает векторы или None",
+      "rerank не ломается без Ollama",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "75e9a70",
+    "note": "embed() bge-m3 в providers.py; косинус bge-m3 в _semantic_rerank_results"
   },
   {
     "id": "index-limits",
@@ -98,6 +185,20 @@
     ]
   },
   {
+    "id": "provider-context",
+    "title": "Передавать историю диалога провайдеру",
+    "priority": "P1",
+    "area": "generation",
+    "spec": "В core/mirro_core.py пробросить context (историю диалога) из build_response через _answer_by_search_stages и _search_answer в _fallback_chain и try_provider: try_provider(prompt, context=context). Диалог должен учитывать предыдущие реплики. Тесты tests/test_provider_context.py.",
+    "accept": [
+      "context доходит до try_provider",
+      "без context поведение прежнее",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
     "id": "provider-generation",
     "title": "Генерация через провайдера поверх найденного контекста",
     "priority": "P1",
@@ -109,6 +210,19 @@
     ],
     "status": "todo",
     "source": "analysis"
+  },
+  {
+    "id": "react-core",
+    "title": "ReAct-цикл: мысль → инструмент → наблюдение",
+    "priority": "P1",
+    "area": "reasoning",
+    "spec": "Создать algos/react.py: run(prompt, tools=None, max_steps=5) — цикл мысль→действие→наблюдение над инструментами search_base, graph_lookup, compare, calculator; возвращает {steps, answer, sources}. Тесты tests/test_react.py. Подключить в core/mirro_core.py в _fallback_chain как стратегию react, если база не ответила.",
+    "accept": [
+      "tests/test_react.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
   },
   {
     "id": "skills-registry",
@@ -123,6 +237,22 @@
       "try_skill отвечает на перевод единиц",
       "pytest tests/test_skills.py зелёный"
     ]
+  },
+  {
+    "id": "think-model-switch",
+    "title": "qwen3:4b как локальная чат-модель с thinking",
+    "priority": "P1",
+    "area": "generation",
+    "spec": "В scripts/providers.py добавить CHAT_MODEL = MIRRO_CHAT_MODEL или 'qwen3:4b', функцию chat(prompt, system=None, think=True): вызов /api/chat Ollama, возвращает (content, reasoning) или None; в core/mirro_core.py try_generate использовать chat() и сохранять reasoning в результат. Тесты tests/test_chat_model.py.",
+    "accept": [
+      "chat возвращает content и reasoning",
+      "без qwen3:4b откат на local",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "75e9a70",
+    "note": "chat() с qwen3:4b и think=True через /api/chat; keep_alive 0s"
   },
   {
     "id": "checkup-single-return",
@@ -153,6 +283,19 @@
     "note": "агент работает 12.12"
   },
   {
+    "id": "critic-verify",
+    "title": "Критик ответа перед выдачей",
+    "priority": "P2",
+    "area": "quality",
+    "spec": "В core/mirro_core.py добавить _verify_answer(query, answer, prev='') -> bool: не пусто, не повторяет prev дословно, проходит answer_looks_bad. В build_response при провале один раз повторить прямой обработчик, иначе честное «Не нашла ответа». Тесты tests/test_critic.py.",
+    "accept": [
+      "tests/test_critic.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
     "id": "db-dedup",
     "title": "Чистка и дедупликация базы примеров",
     "priority": "P2",
@@ -168,6 +311,34 @@
     "done_commit": "8dfd9a0"
   },
   {
+    "id": "dialog-bench",
+    "title": "Набор диалоговых сценариев",
+    "priority": "P2",
+    "area": "quality",
+    "spec": "Создать tools/dialog_eval.py и tests/test_dialog_eval.py: 10 сценариев по 5 реплик (повторный вопрос, «а что ещё?», «переформулируй», незнакомое понятие); проверки — нет дословного повтора ответа, на незнакомое — не выдумка. Печатать сводку passed/total.",
+    "accept": [
+      "python tools/dialog_eval.py печатает сводку",
+      "tests/test_dialog_eval.py проходит",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "multi-hop-graph",
+    "title": "Двухшаговый вывод по графу",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "В algos/graph_infer.py добавить infer_two_hop(topic, graph=None, limit=3): цепочки topic → Y → Z по рёбрам с весами, ответ «topic связано с Z через Y». Не подменять прямые факты. Тесты tests/test_two_hop.py.",
+    "accept": [
+      "tests/test_two_hop.py проходит",
+      "прямые факты не меняются",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
     "id": "quality-eval",
     "title": "Набор эталонных вопросов и метрика качества",
     "priority": "P2",
@@ -181,6 +352,33 @@
     "source": "analysis",
     "note": "выполняет фоновый агент 11-12.12",
     "done_commit": "8502d83"
+  },
+  {
+    "id": "reasoning-ui",
+    "title": "Реальное «ДУМАЛА» из reasoning_content",
+    "priority": "P2",
+    "area": "ui",
+    "spec": "В core/mirro_core.py пробрасывать reasoning_content ответа модели в поле reasoning ответа API; в web/index.html показывать его в блоке «ДУМАЛА». Если reasoning пуст — прежнее поведение.",
+    "accept": [
+      "reasoning попадает в payload чата",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "regen-alternatives",
+    "title": "Несколько вариантов при перегенерации",
+    "priority": "P2",
+    "area": "ui",
+    "spec": "В web/index.html кнопка «↻ Перегенерировать» при повторных нажатиях циклически показывает 2–3 альтернативных ответа (сохранять их в data-alt на элементе), при новом вопросе список сбрасывается. Ошибка сервера → toast.",
+    "accept": [
+      "повторное нажатие даёт другой вариант",
+      "новый вопрос сбрасывает варианты",
+      "pytest tests -q зелёный"
+    ],
+    "status": "todo",
+    "source": "user"
   },
   {
     "id": "skills-calculator-date",
@@ -224,195 +422,100 @@
     "note": "сделано вручную 13.12: --json в обоих режимах"
   },
   {
-    "id": "regen-endpoint",
-    "title": "Перегенерация: POST /v1/regenerate",
-    "priority": "P0",
-    "area": "generation",
-    "spec": "В core/mirro_core.py добавить маршрут POST /v1/regenerate: body {query, response}; повторить поиск (search_tfidf top_n=8) и вернуть JSON {content} с альтернативным ответом, отличным от response; если альтернативы нет — пересказать прошлый ответ коротко. Пустой query → 400. Зарегистрировать в do_POST.",
-    "accept": [
-      "POST /v1/regenerate отвечает 200 и полем content",
-      "content не пуст и отличается от response",
-      "pytest tests -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "regen-ui",
-    "title": "Кнопка «Перегенерировать» в чате",
-    "priority": "P0",
-    "area": "ui",
-    "spec": "В web/index.html у сообщений бота в .acts добавить кнопку «↻ Перегенерировать» рядом с «Улучшить» и функцию regen(btn): берёт lastQuery и текст пузыря, шлёт POST /v1/regenerate {query, response}, заменяет bubble.innerHTML на d.content; ошибка → toast.",
-    "accept": [
-      "кнопка regen присутствует в addMsg",
-      "вызывается /v1/regenerate",
-      "pytest tests -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "think-provider",
-    "title": "Генерация локальной instruct-моделью",
-    "priority": "P0",
-    "area": "generation",
-    "spec": "В scripts/providers.py добавить generate(prompt, system=None, temperature=0.7, max_tokens=300): вызывает local(...) и возвращает текст или None. В core/mirro_core.py добавить try_generate(query, context='') и использовать его в _fallback_chain перед try_provider.",
-    "accept": [
-      "generate возвращает строку или None",
-      "без локальной модели поведение не меняется",
-      "pytest tests/test_providers.py -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "react-core",
-    "title": "ReAct-цикл: мысль → инструмент → наблюдение",
-    "priority": "P1",
-    "area": "reasoning",
-    "spec": "Создать algos/react.py: run(prompt, tools=None, max_steps=5) — цикл мысль→действие→наблюдение над инструментами search_base, graph_lookup, compare, calculator; возвращает {steps, answer, sources}. Тесты tests/test_react.py. Подключить в core/mirro_core.py в _fallback_chain как стратегию react, если база не ответила.",
-    "accept": [
-      "tests/test_react.py проходит",
-      "pytest tests -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "dialogue-state",
-    "title": "Состояние диалога и follow-up",
+    "id": "dialog-probe",
+    "title": "Диалоговый зонд: вопросы, контекст, проверка ожиданий",
     "priority": "P1",
     "area": "dialogue",
-    "spec": "Создать algos/dialogue_state.py: класс DialogueState (update, topic, entities) и resolve_followup(text) для «а что ещё?», «переформулируй», «объясни» → (intent, topic). Тесты tests/test_dialogue_state.py. В core/mirro_core.py _handle_chat использовать resolve_followup перед build_response.",
+    "spec": "tools/dialog_probe.py гоняет набор вопросов и диалогов через /v1/chat/completions: самоидентификация, болтовня, факты, арифметика, сравнения, составные, follow-up с местоимениями, опечатки. Пишет отчёт tools/dialog_report.json (total/ok/failed, причины).",
     "accept": [
-      "tests/test_dialogue_state.py проходит",
-      "pytest tests -q зелёный"
+      "python tools/dialog_probe.py пишет отчёт",
+      "баги видны в failures с причинами"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
   },
   {
-    "id": "critic-verify",
-    "title": "Критик ответа перед выдачей",
-    "priority": "P2",
-    "area": "quality",
-    "spec": "В core/mirro_core.py добавить _verify_answer(query, answer, prev='') -> bool: не пусто, не повторяет prev дословно, проходит answer_looks_bad. В build_response при провале один раз повторить прямой обработчик, иначе честное «Не нашла ответа». Тесты tests/test_critic.py.",
-    "accept": [
-      "tests/test_critic.py проходит",
-      "pytest tests -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "reasoning-ui",
-    "title": "Реальное «ДУМАЛА» из reasoning_content",
-    "priority": "P2",
-    "area": "ui",
-    "spec": "В core/mirro_core.py пробрасывать reasoning_content ответа модели в поле reasoning ответа API; в web/index.html показывать его в блоке «ДУМАЛА». Если reasoning пуст — прежнее поведение.",
-    "accept": [
-      "reasoning попадает в payload чата",
-      "pytest tests -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "provider-context",
-    "title": "Передавать историю диалога провайдеру",
+    "id": "dialog-daemon",
+    "title": "Java-демон диалогов: периодический прогон зонда",
     "priority": "P1",
-    "area": "generation",
-    "spec": "В core/mirro_core.py пробросить context (историю диалога) из build_response через _answer_by_search_stages и _search_answer в _fallback_chain и try_provider: try_provider(prompt, context=context). Диалог должен учитывать предыдущие реплики. Тесты tests/test_provider_context.py.",
+    "area": "dialogue",
+    "spec": "daemon/DialogDaemon.java периодически (intervalMinutes) запускает tools/dialog_probe.py, логирует итог и id багов в logs/dialog_daemon.log. Конфиг daemon/dialog.properties. Один экземпляр (daemon/dialog.lock), стоп по daemon/dialog.stop.flag.",
     "accept": [
-      "context доходит до try_provider",
-      "без context поведение прежнее",
-      "pytest tests -q зелёный"
+      "javac daemon/DialogDaemon.java компилируется",
+      "лог содержит итог и id багов"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
   },
   {
-    "id": "dialog-logs",
-    "title": "Лог диалогов для будущего обучения",
+    "id": "dialog-followup-pronoun",
+    "title": "Диалог: местоимения в коротких репликах",
+    "priority": "P0",
+    "area": "dialogue",
+    "spec": "Алиас a из чего она состоит после вопроса о воде отвечает про воду. _enrich_followup заменяет местоимения темой предыдущего вопроса; build_response пробует прямые обработчики на обогащённом промпте.",
+    "accept": [
+      "короткая реплика с местоимением разрешается в тему",
+      "регресс зелёный"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
+    "id": "dialog-authors",
+    "title": "Кто написал / автор произведения",
     "priority": "P1",
-    "area": "data",
-    "spec": "В core/mirro_core.py _handle_chat писать каждую реплику в data/dialogue_log.jsonl: {ts, query, response, strategy, confidence, context_len}. Файл локальный, ротация при >20 МБ (переименовать в .1). Тесты tests/test_dialog_logs.py.",
+    "area": "dialogue",
+    "spec": "Обработчик try_work_author: «кто написал войну и мир?», «кто автор романа ...» -> «Война и мир» написал Лев Толстой. Мини-словарь классики; вопросах о слове («что такое война») не перехватывает.",
     "accept": [
-      "после ответа появляется запись в data/dialogue_log.jsonl",
-      "ротация работает",
-      "pytest tests -q зелёный"
+      "ответcalled work_author",
+      "что такое война по-прежнему определение"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
   },
   {
-    "id": "multi-hop-graph",
-    "title": "Двухшаговый вывод по графу",
-    "priority": "P2",
-    "area": "reasoning",
-    "spec": "В algos/graph_infer.py добавить infer_two_hop(topic, graph=None, limit=3): цепочки topic → Y → Z по рёбрам с весами, ответ «topic связано с Z через Y». Не подменять прямые факты. Тесты tests/test_two_hop.py.",
+    "id": "dialog-capitals",
+    "title": "Столицы стран: «столица России» -> Москва",
+    "priority": "P0",
+    "area": "dialogue",
+    "spec": "Обработчик try_capital: «столица России», «какая столица у Японии» -> «Столица России — Москва». Ответ не режется гейтом answer_looks_bad (strategy=capital).",
     "accept": [
-      "tests/test_two_hop.py проходит",
-      "прямые факты не меняются",
-      "pytest tests -q зелёный"
+      "столица России -> Москва",
+      "что такое столица -> определение"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
   },
   {
-    "id": "dialog-bench",
-    "title": "Набор диалоговых сценариев",
-    "priority": "P2",
-    "area": "quality",
-    "spec": "Создать tools/dialog_eval.py и tests/test_dialog_eval.py: 10 сценариев по 5 реплик (повторный вопрос, «а что ещё?», «переформулируй», незнакомое понятие); проверки — нет дословного повтора ответа, на незнакомое — не выдумка. Печатать сводку passed/total.",
+    "id": "dialog-calc-question-mark",
+    "title": "Калькулятор: знак вопроса в конце выражения",
+    "priority": "P0",
+    "area": "dialogue",
+    "spec": "algos/skills/calculator.py _to_expr игнорирует ? и !, иначе «сколько будет 2 + 2?» не считался.",
     "accept": [
-      "python tools/dialog_eval.py печатает сводку",
-      "tests/test_dialog_eval.py проходит",
-      "pytest tests -q зелёный"
+      "сколько будет 2 + 2? -> 2+2 = 4",
+      "тесты calc зелёные"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
   },
   {
-    "id": "regen-alternatives",
-    "title": "Несколько вариантов при перегенерации",
-    "priority": "P2",
-    "area": "ui",
-    "spec": "В web/index.html кнопка «↻ Перегенерировать» при повторных нажатиях циклически показывает 2–3 альтернативных ответа (сохранять их в data-alt на элементе), при новом вопросе список сбрасывается. Ошибка сервера → toast.",
-    "accept": [
-      "повторное нажатие даёт другой вариант",
-      "новый вопрос сбрасывает варианты",
-      "pytest tests -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "embeddings-ollama",
-    "title": "Эмбеддинги bge-m3 через Ollama",
+    "id": "dialog-nds",
+    "title": "НДС в базе знаний",
     "priority": "P1",
-    "area": "retrieval",
-    "spec": "В scripts/providers.py добавить embed(texts, model='bge-m3'): POST http://127.0.0.1:11434/api/embed, возвращает список векторов или None. В core/mirro_core.py _semantic_rerank_results использовать embed для sentence similarity (косинус) с откатом на старый способ, если Ollama недоступна. Тесты tests/test_embeddings_ollama.py.",
+    "area": "dialogue",
+    "spec": "algos/module_knowledge.py: запись _ндс (налог на добавленную стоимость); «что такое НДС» отвечает определением.",
     "accept": [
-      "embed возвращает векторы или None",
-      "rerank не ломается без Ollama",
-      "pytest tests -q зелёный"
+      "что такое НДС -> НДС ... добавочную стоимость"
     ],
-    "status": "todo",
-    "source": "user"
-  },
-  {
-    "id": "think-model-switch",
-    "title": "qwen3:4b как локальная чат-модель с thinking",
-    "priority": "P1",
-    "area": "generation",
-    "spec": "В scripts/providers.py добавить CHAT_MODEL = MIRRO_CHAT_MODEL или 'qwen3:4b', функцию chat(prompt, system=None, think=True): вызов /api/chat Ollama, возвращает (content, reasoning) или None; в core/mirro_core.py try_generate использовать chat() и сохранять reasoning в результат. Тесты tests/test_chat_model.py.",
-    "accept": [
-      "chat возвращает content и reasoning",
-      "без qwen3:4b откат на local",
-      "pytest tests -q зелёный"
-    ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
   }
 ]
