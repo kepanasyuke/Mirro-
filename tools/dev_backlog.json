@@ -40,8 +40,9 @@
       "вызывается /v1/regenerate",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "30f1aee"
   },
   {
     "id": "semantic-retrieval",
@@ -68,8 +69,9 @@
       "без локальной модели поведение не меняется",
       "pytest tests/test_providers.py -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "28abf69"
   },
   {
     "id": "dialog-logs",
@@ -82,8 +84,9 @@
       "ротация работает",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "e064f13"
   },
   {
     "id": "dialogue-state",
