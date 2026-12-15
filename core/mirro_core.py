@@ -1048,6 +1048,21 @@ def _found_context_snippets(prompt, limit=3):
     return "\n".join(snippets)[:1500]
 
 
+def try_react(prompt):
+    """ReAct-цикл как стратегия фолбэка: мысль → инструмент → наблюдение.
+    Один return: str|None."""
+    ans = None
+    try:
+        from algos.react import run as _react_run
+        res = _react_run(prompt)
+        if isinstance(res, dict):
+            text = res.get("answer") or ""
+            ans = text.strip() if isinstance(text, str) and text.strip() else None
+    except Exception:
+        ans = None
+    return ans
+
+
 def try_provider_over_context(prompt, context=""):
     """Генерация внешним провайдером поверх найденного в базе контекста.
 
@@ -2174,16 +2189,21 @@ def _fallback_chain(prompt, context=""):
             result = ginf
             result["workspace"] = "сознание: веб пуст → вывод знаний из графа (рассуждение по связям)"
         else:
-            generated = try_generate(prompt, context=context)
-            provider_answer = (generated
-                               or try_provider_over_context(prompt, context)
-                               or try_provider(prompt, context=context))
-            if provider_answer:
-                result = {"content": provider_answer[:2500], "strategy": "provider",
-                          "confidence": 0.4}
+            react_answer = try_react(prompt)
+            if react_answer:
+                result = {"content": react_answer[:2500], "strategy": "react",
+                          "confidence": 0.5}
             else:
-                hint = _provider_help_hint()
-                result = {"content": "Не нашла это ни в базе, ни в интернете. Переформулируй вопрос." + hint, "strategy": "unknown"}
+                generated = try_generate(prompt, context=context)
+                provider_answer = (generated
+                                   or try_provider_over_context(prompt, context)
+                                   or try_provider(prompt, context=context))
+                if provider_answer:
+                    result = {"content": provider_answer[:2500], "strategy": "provider",
+                              "confidence": 0.4}
+                else:
+                    hint = _provider_help_hint()
+                    result = {"content": "Не нашла это ни в базе, ни в интернете. Переформулируй вопрос." + hint, "strategy": "unknown"}
     _mark_unsure_web_result(result)
     return result
 
@@ -2468,6 +2488,7 @@ def build_response(prompt, cluster, context=""):
                           "greeting": "диалог",
                           "dialog": "диалог",
                           "provider": "внешний провайдер",
+                          "react": "ReAct-рассуждение (мысль → инструмент → наблюдение)",
                           "steps": "пошаговый план",
                           "english": "английская база знаний"}
             result["source"] = source_map.get(s, "разные источники")

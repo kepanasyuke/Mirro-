@@ -1,0 +1,96 @@
+# -*- coding: utf-8 -*-
+"""ReAct-цикл: мысль → инструмент → наблюдение (algos/react.py)."""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from algos import react
+from core import mirro_core as mc
+
+
+class TestReactRun(unittest.TestCase):
+    def test_default_tools_present(self):
+        self.assertEqual(set(react._default_tools().keys()),
+                         {"search_base", "graph_lookup", "compare", "calculator"})
+
+    def test_calculator_chain(self):
+        calls = []
+        res = react.run("сколько будет 2 + 2?", tools={
+            "calculator": lambda q: (calls.append("calc"), "2 + 2 = 4")[1],
+            "search_base": lambda q: "лишнее",
+        })
+        self.assertEqual(res["answer"], "2 + 2 = 4")
+        self.assertEqual(res["sources"], ["calculator"])
+        self.assertEqual(res["steps"][0]["action"], "calculator")
+        self.assertTrue(res["steps"][0]["thought"])
+        self.assertEqual(calls, ["calc"])
+
+    def test_loop_collects_steps_until_answer(self):
+        res = react.run("что такое вода?", tools={
+            "graph_lookup": lambda q: None,
+            "search_base": lambda q: "Вода — прозрачная жидкость.",
+        })
+        actions = [s["action"] for s in res["steps"]]
+        self.assertEqual(actions, ["graph_lookup", "search_base"])
+        self.assertEqual(res["steps"][0]["observation"], "")
+        self.assertIn("Вода", res["steps"][1]["observation"])
+        self.assertEqual(res["answer"], "Вода — прозрачная жидкость.")
+        self.assertEqual(res["sources"], ["search_base"])
+
+    def test_no_answer_returns_empty(self):
+        res = react.run("абракадабра", tools={
+            "search_base": lambda q: None,
+            "graph_lookup": lambda q: "",
+        })
+        self.assertEqual(res["answer"], "")
+        self.assertEqual(res["sources"], [])
+        self.assertLessEqual(len(res["steps"]), 5)
+
+    def test_max_steps_limits_steps(self):
+        res = react.run("абракадабра", tools={
+            "search_base": lambda q: None,
+            "graph_lookup": lambda q: None,
+        }, max_steps=1)
+        self.assertEqual(len(res["steps"]), 1)
+
+    def test_tool_exception_is_observation(self):
+        def boom(q):
+            raise RuntimeError("сломан")
+        res = react.run("сколько будет 2 + 2?", tools={
+            "calculator": boom,
+            "search_base": lambda q: None,
+            "graph_lookup": lambda q: None,
+        })
+        self.assertEqual(res["answer"], "")
+        self.assertEqual(res["steps"][0]["action"], "calculator")
+
+
+class TestTryReactInChain(unittest.TestCase):
+    def test_fallback_chain_uses_react_strategy(self):
+        saved = (mc._web_answer, mc._graph_infer_unknown, mc.try_react)
+        mc._web_answer = lambda prompt: None
+        mc._graph_infer_unknown = lambda prompt: None
+        mc.try_react = lambda prompt: "ответ из ReAct"
+        try:
+            res = mc._fallback_chain("вопрос")
+        finally:
+            mc._web_answer, mc._graph_infer_unknown, mc.try_react = saved
+        self.assertEqual(res["strategy"], "react")
+        self.assertEqual(res["content"], "ответ из ReAct")
+        self.assertEqual(res["confidence"], 0.5)
+
+    def test_try_react_none_on_exception(self):
+        old = react.run
+        react.run = lambda prompt, tools=None, max_steps=5: (_ for _ in ()).throw(RuntimeError("x"))
+        try:
+            self.assertIsNone(mc.try_react("вопрос"))
+        finally:
+            react.run = old
+
+
+if __name__ == "__main__":
+    unittest.main()

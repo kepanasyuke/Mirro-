@@ -51,18 +51,19 @@ class TestProviderGeneration(unittest.TestCase):
             mc._found_context_snippets = old_snippets
 
     def test_fallback_chain_uses_context_generation_with_honest_confidence(self):
-        saved = (mc._web_answer, mc._graph_infer_unknown, mc.try_generate,
-                 mc.try_provider_over_context, mc.try_provider)
+        saved = (mc._web_answer, mc._graph_infer_unknown, mc.try_react,
+                 mc.try_generate, mc.try_provider_over_context, mc.try_provider)
         mc._web_answer = lambda prompt: None
         mc._graph_infer_unknown = lambda prompt: None
+        mc.try_react = lambda prompt: None
         mc.try_generate = lambda prompt, context="": None
         mc.try_provider_over_context = lambda prompt, context="": "по контексту"
         mc.try_provider = lambda prompt, context="": "провайдер"
         try:
             res = mc._fallback_chain("вопрос", "история")
         finally:
-            (mc._web_answer, mc._graph_infer_unknown, mc.try_generate,
-             mc.try_provider_over_context, mc.try_provider) = saved
+            (mc._web_answer, mc._graph_infer_unknown, mc.try_react,
+             mc.try_generate, mc.try_provider_over_context, mc.try_provider) = saved
         self.assertEqual(res["content"], "по контексту")
         self.assertEqual(res["strategy"], "provider")
         self.assertEqual(res["confidence"], 0.4)

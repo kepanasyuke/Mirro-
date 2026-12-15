@@ -28,6 +28,7 @@ class TestProviderContext(unittest.TestCase):
         saved = self._patch(
             _web_answer=lambda prompt: None,
             _graph_infer_unknown=lambda prompt: None,
+            try_react=lambda prompt: None,
             try_generate=lambda prompt, context="": None,
             try_provider_over_context=lambda prompt, context="": None,
             try_provider=fake_provider)
@@ -44,6 +45,7 @@ class TestProviderContext(unittest.TestCase):
         saved = self._patch(
             _web_answer=lambda prompt: None,
             _graph_infer_unknown=lambda prompt: None,
+            try_react=lambda prompt: None,
             try_generate=lambda prompt, context="": None,
             try_provider_over_context=lambda prompt, context="": None,
             try_provider=lambda prompt, context="": (seen.update(context=context) or None))
