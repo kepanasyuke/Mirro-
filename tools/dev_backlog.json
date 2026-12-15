@@ -467,8 +467,9 @@
       "reasoning попадает в payload чата",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "428eed8"
   },
   {
     "id": "regen-alternatives",
