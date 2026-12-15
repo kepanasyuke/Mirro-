@@ -821,6 +821,11 @@ def _search_best(prompt, cluster):
     return best_answer, best_score, has_result
 
 
+def _dot(a, b):
+    """Простой скалярный косинус для векторов одинаковой длины: float."""
+    return sum(x * y for x, y in zip(a, b)) if a and b and len(a) == len(b) else 0.0
+
+
 def _semantic_rerank_results(query, results):
     """Перезачоняет кандидатов по покрытию темы вопроса (когда доступен algo).
     results: list ((inst, out, cl), score). Возвращает тот же формат, отсортированный.
@@ -833,14 +838,27 @@ def _semantic_rerank_results(query, results):
         q_tokens = set(algo.tokenize(query)) if results else set()
         if q_tokens:
             scored = []
+            # эмбеддинги bge-m3 (если доступны): запрос и все ответы одним вызовом
+            qv = ev = None
+            if results:
+                try:
+                    from scripts.providers import embed
+                    embs = embed([query] + [ans for (_i, ans, _cl), _sc in results if ans])
+                    if embs and len(embs) >= 1:
+                        qv, ev = embs[0], embs[1:]
+                except Exception:
+                    qv = ev = None
             for (inst, ans, cl), sc in results:
                 if ans:
                     a_set = set(algo.tokenize(ans))
                     cov = len(q_tokens & a_set) / max(len(q_tokens), 1) if a_set else 0.0
                     # мягкий реранк: 0.7 прежний скор (score + покрытие) + 0.3 косинус
-                    # CBOW-эмбеддингов. Без эмбеддингов sentence_similarity даёт 0.0,
-                    # поэтому итоговый порядок совпадает с прежним.
+                    # CBOW-эмбеддингов, а при наличии bge-m3 — его косинусом поверх.
                     sim = algo.sentence_similarity(query, ans)
+                    if qv and ev:
+                        v = ev.pop(0)
+                        bsim = _dot(qv, v)
+                        sim = sim * 0.6 + bsim * 1.2
                     old = sc * 0.7 + cov * 3.0
                     combined = old * 0.7 + sim * 0.9
                     scored.append((combined, (inst, ans, cl), sc))

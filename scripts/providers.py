@@ -37,6 +37,15 @@ LOCAL_URL = os.environ.get("MIRRO_LOCAL_URL",
 LOCAL_MODEL = os.environ.get("MIRRO_LOCAL_MODEL", "qwen2.5-coder:3b")
 LOCAL_TIMEOUT = int(os.environ.get("MIRRO_LOCAL_TIMEOUT", "180"))
 
+# Эмбеддинги через Ollama /api/embed (ключ не нужен).
+EMBED_MODEL = os.environ.get("MIRRO_EMBED_MODEL", "bge-m3")
+EMBED_URL = os.environ.get("MIRRO_EMBED_URL", "http://127.0.0.1:11434/api/embed")
+
+# Чат-модель с thinking (qwen3) для связных ответов и перегенерации.
+CHAT_MODEL = os.environ.get("MIRRO_CHAT_MODEL", "qwen3:4b")
+CHAT_URL = os.environ.get("MIRRO_CHAT_URL", "http://127.0.0.1:11434/api/chat")
+CHAT_TIMEOUT = int(os.environ.get("MIRRO_CHAT_TIMEOUT", "300"))
+
 PROVIDERS = {
     "deepseek": {
         "env": "DEEPSEEK_API_KEY",
@@ -192,6 +201,21 @@ def local_available():
     return available
 
 
+def _model_available(name):
+    """Занята ли модель name в локальном сервере (смотрит /api/tags)."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(LOCAL_URL)
+    base = f"http://{parts.hostname or '127.0.0.1'}:{parts.port or 11434}"
+    present = False
+    try:
+        with urllib.request.urlopen(f"{base}/api/tags", timeout=1.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        present = any(m.get("name") == name for m in data.get("models", []))
+    except (urllib.error.URLError, OSError, ValueError, TimeoutError):
+        present = False
+    return present
+
+
 def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS):
     """Ответ локальной модели (Ollama). Один return: str|None."""
     messages = [
@@ -217,12 +241,71 @@ def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS):
     return out
 
 
+def embed(texts):
+    """Эмбеддинги текстов через Ollama /api/embed. texts: str|list[str].
+    Возвращает list[list[float]] векторов или None, если сервер недоступен."""
+    if isinstance(texts, str):
+        texts = [texts]
+    if not texts:
+        return []
+    body = {"model": EMBED_MODEL, "input": texts}
+    req = urllib.request.Request(
+        EMBED_URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST")
+    out = None
+    try:
+        with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        embs = data.get("embeddings")
+        if isinstance(embs, list) and embs and isinstance(embs[0], list):
+            out = embs
+        else:
+            out = None
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+        out = None
+    return out
+
+
+def chat(prompt, system=None, timeout=CHAT_TIMEOUT, max_tokens=MAX_TOKENS,
+         think=True):
+    """Связный ответ локальной чат-модели qwen3 с thinking через /api/chat.
+    Возвращает dict {"content": str, "reasoning": str} или None."""
+    messages = [
+        {"role": "system", "content": system or SYS_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    body = {
+        "model": CHAT_MODEL,
+        "messages": messages,
+        "stream": False,
+        "think": think,
+        "options": {"num_predict": max_tokens, "temperature": 0.2},
+    }
+    req = urllib.request.Request(
+        CHAT_URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST")
+    out = None
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        msg = data.get("message") or {}
+        content = (msg.get("content") or "").strip()
+        if content:
+            out = {"content": content,
+                   "reasoning": (msg.get("reasoning") or "").strip()}
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+        out = None
+    return out
+
+
 def status():
     """Статус подключённых провайдеров (без ключей)."""
     out = {}
     for name in PROVIDERS:
         out[name] = bool(_resolve_key(name))
     out["local"] = local_available()
+    out["embed"] = local_available()
+    out["chat"] = local_available() and _model_available(CHAT_MODEL)
     return out
 
 
