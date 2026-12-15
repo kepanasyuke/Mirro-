@@ -987,6 +987,22 @@ def try_provider(query, context=""):
     return ans
 
 
+def try_generate(query, context=""):
+    """Генерация локальной instruct-моделью (Ollama) как шаг фолбэка.
+
+    Если локальная модель недоступна — generate() возвращает None, и
+    поведение не меняется (цепочка идёт дальше к try_provider и подсказке).
+    """
+    ans = None
+    try:
+        sys.path.insert(0, str(MIRRO_HOME))
+        from scripts.providers import generate
+        ans = generate(query, system=context or None)
+    except Exception:
+        ans = None
+    return ans
+
+
 # сравнительные обороты не считаем темой вопроса: в «сравни TCP и UDP»
 # значащих слов всего два, а «сравни» — это глагол-просьба
 _COMPARE_STOP_ROOTS = {"отли", "похо", "сход", "обще", "чем", "межд", "сравн",
@@ -2068,7 +2084,8 @@ def _fallback_chain(prompt):
             result = ginf
             result["workspace"] = "сознание: веб пуст → вывод знаний из графа (рассуждение по связям)"
         else:
-            provider_answer = try_provider(prompt)
+            generated = try_generate(prompt)
+            provider_answer = generated or try_provider(prompt)
             if provider_answer:
                 result = {"content": provider_answer[:2500], "strategy": "provider"}
             else:

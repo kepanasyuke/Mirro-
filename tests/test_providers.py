@@ -71,7 +71,7 @@ class TestProviders(_PatchedCall):
         self.p._resolve_key = self._old_key
         st = status()
         self.assertIsInstance(st, dict)
-        self.assertTrue(set(st) <= set(PROVIDERS.keys()) | {"local"})
+        self.assertTrue(set(st) <= set(PROVIDERS.keys()) | {"local", "embed", "chat"})
 
     def test_system_prompt_present(self):
         self.assertIn("Mirro", self.p.SYS_PROMPT)
@@ -137,6 +137,45 @@ class TestFallback(_PatchedCall):
         finally:
             self.p._call_provider = old_call
             self.p.local_available = old_local
+
+
+class TestGenerate(_PatchedCall):
+    def test_generate_returns_text(self):
+        old = self.p.local
+        self.p.local = lambda prompt, **kw: "сгенерировано"
+        try:
+            self.assertEqual(self.p.generate("q"), "сгенерировано")
+        finally:
+            self.p.local = old
+
+    def test_generate_none_when_local_unavailable(self):
+        old = self.p.local
+        self.p.local = lambda prompt, **kw: None
+        try:
+            self.assertIsNone(self.p.generate("q"))
+        finally:
+            self.p.local = old
+
+    def test_generate_passes_params(self):
+        seen = {}
+
+        def fake_local(prompt, system=None, timeout=None, max_tokens=None,
+                       temperature=None):
+            seen.update(prompt=prompt, system=system, max_tokens=max_tokens,
+                        temperature=temperature)
+            return "ok"
+
+        old = self.p.local
+        self.p.local = fake_local
+        try:
+            self.p.generate("вопрос", system="сис", temperature=0.3,
+                            max_tokens=50)
+        finally:
+            self.p.local = old
+        self.assertEqual(seen["prompt"], "вопрос")
+        self.assertEqual(seen["system"], "сис")
+        self.assertEqual(seen["temperature"], 0.3)
+        self.assertEqual(seen["max_tokens"], 50)
 
 
 if __name__ == "__main__":

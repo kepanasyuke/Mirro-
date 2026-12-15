@@ -216,7 +216,8 @@ def _model_available(name):
     return present
 
 
-def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS):
+def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS,
+          temperature=0.2):
     """Ответ локальной модели (Ollama). Один return: str|None."""
     messages = [
         {"role": "system", "content": system or SYS_PROMPT},
@@ -226,7 +227,7 @@ def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS):
         "model": LOCAL_MODEL,
         "messages": messages,
         "max_tokens": max_tokens,
-        "temperature": 0.2,
+        "temperature": temperature,
     }
     req = urllib.request.Request(
         LOCAL_URL, data=json.dumps(body).encode("utf-8"),
@@ -239,6 +240,14 @@ def local(prompt, system=None, timeout=LOCAL_TIMEOUT, max_tokens=MAX_TOKENS):
     except (urllib.error.URLError, OSError, TimeoutError, ValueError):
         out = None
     return out
+
+
+def generate(prompt, system=None, temperature=0.7, max_tokens=300):
+    """Прямая генерация локальной instruct-моделью (навороченнее фолбэка).
+    Возвращает текст или None, если локальный сервер недоступен.
+    Один return: str|None."""
+    return local(prompt, system=system, timeout=min(LOCAL_TIMEOUT, 60),
+                 max_tokens=max_tokens, temperature=temperature)
 
 
 def embed(texts):
