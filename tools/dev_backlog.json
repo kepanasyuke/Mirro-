@@ -296,8 +296,9 @@
       "без context поведение прежнее",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "2d5045c"
   },
   {
     "id": "provider-generation",
@@ -309,8 +310,9 @@
       "без ключей поведение не меняется",
       "с ключом ответ лучше заглушки"
     ],
-    "status": "todo",
-    "source": "analysis"
+    "status": "done",
+    "source": "analysis",
+    "done_commit": "2d5045c"
   },
   {
     "id": "react-core",
