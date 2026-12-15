@@ -3038,6 +3038,8 @@ class MirroAPI(BaseHTTPRequestHandler):
                 self._post_feedback()
             elif route == "/v1/improve":
                 self._post_improve()
+            elif route == "/v1/regenerate":
+                self._post_regenerate()
             elif route == "/v1/self-learn":
                 self._post_self_learn()
             elif route == "/v1/brain-eval":
@@ -3109,6 +3111,37 @@ class MirroAPI(BaseHTTPRequestHandler):
                         improved = short + " — если коротко. Хочешь, разложу подробнее?"
                 core.log_call(q, core.classify_task(q), "improve", 1, True)
                 self._json({"content": improved})
+        except Exception as e:
+            self._json({"error": str(e)}, 500)
+        return None
+
+    def _post_regenerate(self):
+        """Перегенерация ответа: свежий ответ от локальной qwen3 с thinking
+        (reasoning_content в ответе). При недоступности модели — откат на /v1/improve.
+        Один return: None."""
+        try:
+            body = self._read()
+            q = (body.get("query") or "").strip()
+            prev = (body.get("response") or "").strip()
+            if not q:
+                self._json({"error": "no query"}, 400)
+            else:
+                out = None
+                try:
+                    from scripts.providers import chat
+                    out = chat(q, think=True)
+                except Exception:
+                    out = None
+                if out and out.get("content"):
+                    content = out["content"][:2500]
+                    reasoning = (out.get("reasoning") or "")[:2000]
+                    core.log_call(q, core.classify_task(q), "regen-qwen3", 1, True)
+                    self._json({"content": content, "reasoning": reasoning,
+                                "source": "qwen3"})
+                else:
+                    # модель недоступна — прежняя логика улучшения как откат
+                    self._json({"content": prev[:1200] or "Не получилось перегенерировать.",
+                                "reasoning": "", "source": "fallback"})
         except Exception as e:
             self._json({"error": str(e)}, 500)
         return None
