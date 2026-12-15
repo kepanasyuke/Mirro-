@@ -86,6 +86,34 @@ def _utc_now_iso():
     return stamp
 
 
+_DIALOGUE_LOG = DATA / "dialogue_log.jsonl"
+_DIALOGUE_LOG_MAX = 20 * 1024 * 1024  # ротация при >20 МБ
+
+
+def _append_dialogue_log(query, response, context):
+    """Одна реплика диалога в data/dialogue_log.jsonl для будущего обучения.
+
+    Файл локальный, при превышении 20 МБ переименовывается в .1 и начинается
+    заново (историю для дообучения держим только в последнем файле). Ошибка
+    записи не должна ронять запрос клиента. Один return: None."""
+    entry = {
+        "ts": _utc_now_iso(),
+        "query": str(query or "")[:1000],
+        "response": _text_of(response)[:2000],
+        "strategy": (response or {}).get("strategy") if isinstance(response, dict) else None,
+        "confidence": (response or {}).get("confidence") if isinstance(response, dict) else None,
+        "context_len": len(context or ""),
+    }
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        if _DIALOGUE_LOG.exists() and _DIALOGUE_LOG.stat().st_size > _DIALOGUE_LOG_MAX:
+            _DIALOGUE_LOG.replace(_DIALOGUE_LOG.with_name("dialogue_log.jsonl.1"))
+        _write_call_line(_DIALOGUE_LOG, json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    return None
+
+
 class MirroCore:
     def __init__(self):
         self.processed_dir = DATA / "processed"
@@ -3118,6 +3146,7 @@ class MirroAPI(BaseHTTPRequestHandler):
                 pass
             if response:
                 core.log_call(prompt, cluster, f"mirro-{response.get('strategy','ai')}", int((time.time()-t0)*1000), True)
+                _append_dialogue_log(prompt, response, context)
             content = _text_of(response) or "Ошибка"
             # темпераментный стилизатор: характер «мозга» формирует оформление ответа
             try:
