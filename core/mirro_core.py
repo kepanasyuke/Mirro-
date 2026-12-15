@@ -1285,6 +1285,22 @@ def answer_looks_bad(query, answer):
     return bad
 
 
+_CRITIC_SKIP_STRATEGIES = {
+    "dialog", "greeting", "skill", "capital", "work_author", "user_profile",
+    "metacognition", "moderated", "quality_gate", "english_only_hint",
+    "empty_fallback", "error", "clarify", "empathy_observe",
+}
+
+
+def _verify_answer(query, answer, prev=""):
+    """Критик ответа перед выдачей. True, если ответ не пуст, не повторяет
+    prev дословно и проходит answer_looks_bad. Один return: bool."""
+    text = answer.strip() if isinstance(answer, str) else ""
+    prev_text = prev.strip() if isinstance(prev, str) else ""
+    ok = bool(text) and text != prev_text and not answer_looks_bad(query, text)
+    return ok
+
+
 def _provider_help_hint():
     """Подсказка, когда внешний провайдер недоступен (нет ключа)."""
     hint = (" Подсказка: чтобы я отвечала на такие вопросы, добавь ключ DeepSeek. "
@@ -2556,6 +2572,20 @@ def build_response(prompt, cluster, context=""):
         result["content"] = ("Не нашла сравнения этих понятий в своей базе. Уточните, что именно "
                              "сравнить, или спросите отдельно про каждое.")
         result["strategy"] = "quality_gate"
+    # критик ответа перед выдачей: при провале один раз повторяем прямой
+    # обработчик; если и он не дал честного ответа — честное «Не нашла ответа»
+    try:
+        _strat = result.get("strategy") or ""
+        if (_strat not in _CRITIC_SKIP_STRATEGIES
+                and not _verify_answer(prompt, result.get("content") or "")):
+            retry = _try_direct_handlers(prompt)
+            if retry and _verify_answer(prompt, retry.get("content") or ""):
+                result = retry
+            else:
+                result["content"] = "Не нашла ответа."
+                result["strategy"] = "unknown"
+    except Exception:
+        pass
     return result
 
 
