@@ -483,8 +483,9 @@
       "новый вопрос сбрасывает варианты",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "4532b3d"
   },
   {
     "id": "skills-calculator-date",
