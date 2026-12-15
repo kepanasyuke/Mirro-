@@ -1312,6 +1312,41 @@ def _unknown_compound(prompt):
     return found
 
 
+_CAPITALS = {
+    "россии": "Москва", "россия": "Москва", "рф": "Москва",
+    "сша": "Вашингтон", "америки": "Вашингтон", "америка": "Вашингтон",
+    "японии": "Токио", "япония": "Токио", "китая": "Пекин", "китай": "Пекин",
+    "франции": "Париж", "франция": "Париж", "германии": "Берлин", "германия": "Берлин",
+    "великобритании": "Лондон", "англии": "Лондон", "италии": "Рим", "италия": "Рим",
+    "испании": "Мадрид", "испания": "Мадрид", "беларуси": "Минск", "белоруссии": "Минск",
+    "казахстана": "Астана", "казахстан": "Астана", "украины": "Киев", "украина": "Киев",
+    "индии": "Нью-Дели", "индия": "Нью-Дели", "египта": "Каир", "египет": "Каир",
+    "турции": "Анкара", "турция": "Анкара", "польши": "Варшава", "польша": "Варшава",
+}
+
+# известные литературные произведения → (название, автор)
+_WORK_AUTHORS = {
+    "война и мир": ("«Война и мир»", "Лев Толстой"),
+    "войну и мир": ("«Война и мир»", "Лев Толстой"),
+    "войне и миру": ("«Война и мир»", "Лев Толстой"),
+    "анна каренина": ("«Анна Каренина»", "Лев Толстой"),
+    "анну каренину": ("«Анна Каренина»", "Лев Толстой"),
+    "преступление и наказание": ("«Преступление и наказание»", "Фёдор Достоевский"),
+    "преступление и наказания": ("«Преступление и наказание»", "Фёдор Достоевский"),
+    "евгений онегин": ("«Евгений Онегин»", "Александр Пушкин"),
+    "евгения онегина": ("«Евгений Онегин»", "Александр Пушкин"),
+    "тихий дон": ("«Тихий Дон»", "Михаил Шолохов"),
+    "мастер и маргарита": ("«Мастер и Маргарита»", "Михаил Булгаков"),
+    "мастера и маргариту": ("«Мастер и Маргарита»", "Михаил Булгаков"),
+    "герой нашего времени": ("«Герой нашего времени»", "Михаил Лермонтов"),
+    "отцы и дети": ("«Отцы и дети»", "Иван Тургенев"),
+    "отцов и детей": ("«Отцы и дети»", "Иван Тургенев"),
+    "мертвые души": ("«Мёртвые души»", "Николай Гоголь"),
+    "мёртвые души": ("«Мёртвые души»", "Николай Гоголь"),
+    "горе от ума": ("«Горе от ума»", "Александр Грибоедов"),
+}
+
+
 def _try_direct_handlers(prompt):
     """Перебирает быстрые стратегии (приветствие, обучение, мышление, юмор,
     творчество, Джарвис, диалог, босовские алгоритмы) и возвращает первый
@@ -1329,6 +1364,39 @@ def _try_direct_handlers(prompt):
         _skill_answer = None
     # ответ навыка — отдельная ранняя стратегия; дальше используется как обычный результат
     _skill_result = {"content": _skill_answer, "strategy": "skill"} if _skill_answer else None
+    def try_capital(q):
+        ans = None
+        try:
+            ql = (q or "").lower()
+            m = _re.search(r"столиц[аыуе]?\s+(?:у\s+|в\s+)?([а-яёa-z\-]+)", ql)
+            if m and "что такое" not in ql:
+                word = m.group(1)
+                city = _CAPITALS.get(word)
+                if city:
+                    country = word.upper() if word in ("сша", "рф") else word.capitalize()
+                    ans = f"Столица {country} — {city}."
+        except Exception:
+            ans = None
+        return ans
+    def try_work_author(q):
+        ans = None
+        try:
+            ql = (q or "").lower().replace("ё", "е")
+            asks = any(w in ql for w in (
+                "кто написал", "кто автор", "кто написал роман", "автор романа",
+                "автор книги", "автор произведения", "кто создал"))
+            if asks:
+                for key, (title, author) in _WORK_AUTHORS.items():
+                    k = key.replace("ё", "е")
+                    if k in ql:
+                        if "автор" in ql and "кто " not in ql:
+                            ans = f"Автор {title} — {author}."
+                        else:
+                            ans = f"{title} написал {author}."
+                        break
+        except Exception:
+            ans = None
+        return ans
     def try_knowledge_graph(q):
         ans = None
         try:
@@ -1602,6 +1670,8 @@ def _try_direct_handlers(prompt):
         ("creative", try_creative),
         ("direct", try_jarvis),
         ("dialog", try_dialog),
+        ("capital", try_capital),
+        ("work_author", try_work_author),
         # сравнение, связи, причина, подсчёт и статистика — до общего определения,
         # иначе ответ на любое упоминание темы съедает их
         ("concept_special", try_concept_special),
@@ -1679,7 +1749,7 @@ def _try_direct_handlers(prompt):
                     _glossed = False
                 if _bridge_knows(prompt) or _glossed:
                     msg = None
-            if msg is not None and (strategy == "concept_special"
+            if msg is not None and (strategy in ("concept_special", "capital")
                                    or not answer_looks_bad(prompt, msg)):
                 result = {"content": msg, "strategy": strategy}
                 break
@@ -1738,6 +1808,24 @@ def _enrich_followup(prompt, context):
     continuation = any(w in prompt.lower() for w in ("это", "её", "его", "этих",
                                                   "дальше", "продолж", "ещё",
                                                   "а теперь", "и ещё", "такая же"))
+    # местоимение в короткой реплике («а из чего она состоит?») отсылает
+    # к теме предыдущего вопроса — подставляем её вместо местоимения
+    pronouns = {"она", "он", "оно", "они", "его", "её", "ее", "их",
+                "ей", "ему", "ней", "нему", "ним", "ними"}
+    q_skip = {"что", "кто", "такое", "такой", "такая", "какой", "какая",
+              "как", "почему", "зачем", "где", "когда", "сколько", "чем", "это"}
+    if context and any(t in pronouns for t in q_words):
+        lines0 = [l for l in context.split("\n") if l.strip()]
+        user0 = [l for l in lines0 if l.startswith("Пользователь:")]
+        src0 = user0[-1] if user0 else (lines0[-1] if lines0 else "")
+        prev_topic = [w for w in _tokenize_for_search(
+            src0.replace("Пользователь:", " ").replace("Mirro:", " "))
+            if w not in _DIALOG_STOPWORDS and w not in q_skip]
+        if prev_topic:
+            topic_word = prev_topic[-1]
+            enriched = _re.sub(
+                r"(?<![а-яёa-z])(она|оно|они|он|его|её|ее|их|ей|ему|ней|нему|ним|ними)(?![а-яёa-z])",
+                topic_word, prompt, count=1, flags=_re.I)
     if (len(content_words) < 2 or continuation) and context:
         lines = [l for l in context.split("\n") if l.strip()]
         hist_words = set()
@@ -1755,7 +1843,8 @@ def _enrich_followup(prompt, context):
                     if w not in _DIALOG_STOPWORDS:
                         hist_words.add(w)
         enrichment = " ".join(sorted(hist_words)[:40])
-        enriched = (prompt + " " + enrichment).strip()
+        if enriched == prompt:
+            enriched = (prompt + " " + enrichment).strip()
     return enriched
 
 
@@ -2218,6 +2307,15 @@ def build_response(prompt, cluster, context=""):
                 result = multi
                 multi_used = True
         direct = _try_direct_handlers(prompt) if result is None else None
+        if result is None and direct is None and context:
+            # короткая реплика с местоимением («а из чего она состоит?») —
+            # пробуем прямые обработчики на промпте, обогащённом темой диалога
+            try:
+                _enr = _enrich_followup(prompt, context)
+                if _enr and _enr != prompt:
+                    direct = _try_direct_handlers(_enr)
+            except Exception:
+                direct = None
         if result is None and direct is not None:
             # диспетчер иногда склеивает слова по основе («банк» → «банка»):
             # точная глосса словаря важнее такого попадания

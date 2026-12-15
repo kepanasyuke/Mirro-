@@ -279,6 +279,7 @@ def chat(prompt, system=None, timeout=CHAT_TIMEOUT, max_tokens=MAX_TOKENS,
         "messages": messages,
         "stream": False,
         "think": think,
+        "keep_alive": "0s",
         "options": {"num_predict": max_tokens, "temperature": 0.2},
     }
     req = urllib.request.Request(

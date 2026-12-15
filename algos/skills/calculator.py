@@ -33,6 +33,7 @@ _NOISE = ("будет", "быть", "рассчитай")
 def _to_expr(query):
     """Строка запроса -> выражение из цифр и операторов ('' если не похоже)."""
     text = query.lower().replace("ё", "е")
+    text = text.replace("?", " ").replace("!", " ")
     text = re.sub(r"(?<=\d)\s*,\s*(?=\d)", ".", text)
     text = text.replace(",", "").replace("×", "*").replace(":", "/").replace("^", "**")
     for word, sign in _WORDS:
