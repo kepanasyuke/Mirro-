@@ -895,7 +895,7 @@ function addMsg(role, text) {
   d.innerHTML = '<div class="av">' + av + '</div><div class="body">' +
     '<div class="bubble">' + body + '</div>' +
     '<div class="meta">' + new Date().toLocaleTimeString() + '</div>' +
-    (role === 'bot' ? '<div class="acts"><button onclick="rate(this,1,true)">+ Полезно</button><button onclick="rate(this,-1,false)">— Не то</button><button onclick="improve(this)">↻ Улучшить</button></div>' : '') +
+    (role === 'bot' ? '<div class="acts"><button onclick="rate(this,1,true)">+ Полезно</button><button onclick="rate(this,-1,false)">— Не то</button><button onclick="improve(this)">↻ Улучшить</button><button onclick="regen(this)">↻ Перегенерировать</button></div>' : '') +
     '</div>';
   msgsEl.appendChild(d);
   scrollTop();
@@ -920,6 +920,26 @@ async function improve(btn) {
     btn.closest('.acts').querySelectorAll('button').forEach(b => { b.classList.add('done'); b.disabled = true; });
     toast('Переформулировала ответ.', 'ok');
   } catch (e) { toast('Не удалось улучшить: ' + errorText(e), 'err'); btn.disabled = false; }
+}
+
+/* Перегенерация ответа: просит модель ответить на тот же вопрос заново */
+async function regen(btn) {
+  const body = btn.closest('.body');
+  const bubble = body.querySelector('.bubble');
+  const q = lastQuery || '';
+  const prev = bubble.textContent || '';
+  if (!q) { toast('Сначала задай вопрос', 'err'); return; }
+  btn.disabled = true;
+  try {
+    const d = await apiFetch('/v1/regenerate', {
+      method: 'POST', headers: {'Content-Type':'application/json', ...AUTH_HDR},
+      body: JSON.stringify({query: q, response: prev})
+    });
+    if (!d.content) throw new Error(d.error || 'пустой ответ');
+    bubble.innerHTML = renderContent(d.content);
+    toast('Перегенерировала ответ.', 'ok');
+  } catch (e) { toast('Не удалось перегенерировать: ' + errorText(e), 'err'); }
+  btn.disabled = false;
 }
 
 /* Печать ответа посимвольно (живой набор текста) */
