@@ -439,8 +439,9 @@
       "прямые факты не меняются",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "e03254c"
   },
   {
     "id": "quality-eval",
