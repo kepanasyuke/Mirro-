@@ -33,11 +33,13 @@ def _topic_words(query):
 
 def _calc_tool(query):
     """Калькулятор: результат выражения или None. Один return: str|None."""
+    ans = None
     try:
         from algos.skills.calculator import try_calc
-        return try_calc(query)
+        ans = try_calc(query)
     except Exception:
-        return None
+        ans = None
+    return ans
 
 
 def _graph_lookup_tool(query):
@@ -149,18 +151,17 @@ def run(prompt, tools=None, max_steps=5):
     if query:
         for name in _plan_actions(query, merged)[:limit]:
             handler = merged.get(name)
-            if not callable(handler):
-                continue
-            thought = _THOUGHTS.get(name, "использую инструмент " + name)
-            try:
-                observation = handler(query)
-            except Exception:
-                observation = None
-            obs = observation.strip() if isinstance(observation, str) else ""
-            steps.append({"thought": thought, "action": name,
-                          "observation": obs[:1000]})
-            if obs:
-                sources.append(name)
-                answer = obs
-                break
+            if callable(handler):
+                thought = _THOUGHTS.get(name, "использую инструмент " + name)
+                try:
+                    observation = handler(query)
+                except Exception:
+                    observation = None
+                obs = observation.strip() if isinstance(observation, str) else ""
+                steps.append({"thought": thought, "action": name,
+                              "observation": obs[:1000]})
+                if obs:
+                    sources.append(name)
+                    answer = obs
+                    break
     return {"steps": steps, "answer": answer, "sources": sources}

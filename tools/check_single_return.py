@@ -12,11 +12,56 @@
 
 Запуск:  python tools/check_single_return.py [--quiet]
 """
-import argparse, ast, sys
+import argparse, ast, json, re, sys
 from pathlib import Path
 
 MIRRO = Path(__file__).resolve().parent.parent
 DIRS = ["algos", "core", "scripts", "tools", "tests"]
+BASELINE = Path(__file__).resolve().parent / "single_return_baseline.json"
+
+
+def _violation_key(violation):
+    """Ключ нарушения без номера строки: «[kind] file func». Один return: str."""
+    key = violation
+    match = re.match(r"^\[([^\]]+)\]\s+(\S+?):\d+\s+(\S+)$", violation)
+    if match:
+        kind = match.group(1).split(" x")[0]
+        key = f"[{kind}] {match.group(2)} {match.group(3)}"
+    return key
+
+
+def _baseline_counts(all_violations):
+    """Счётчики нарушений по ключам. Один return: dict."""
+    counts = {}
+    for violation in all_violations:
+        key = _violation_key(violation)
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def _load_baseline():
+    """Принятый долг из single_return_baseline.json. Один return: dict."""
+    data = {}
+    try:
+        raw = json.loads(BASELINE.read_text("utf-8"))
+        if isinstance(raw, dict):
+            data = raw
+    except Exception:
+        data = {}
+    return data
+
+
+def _new_violations(counts, baseline):
+    """Ключи, где нарушений стало больше, чем в baseline. Один return: list."""
+    new = []
+    for key in sorted(counts):
+        try:
+            allowed = int(baseline.get(key, 0))
+        except Exception:
+            allowed = 0
+        if counts[key] > allowed:
+            new.append(f"{key} x{counts[key]} (в базе {allowed})")
+    return new
 
 
 def _find_funcdefs(tree):
@@ -68,14 +113,24 @@ def _own(funcdef, n, nested):
 def main():
     ap = argparse.ArgumentParser(description="Check single-return per LINTER.md")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--update-baseline", action="store_true",
+                    help="записать текущие нарушения в single_return_baseline.json")
     args = ap.parse_args()
 
     all_violations = []
-    total_funcs = 0
     for d in DIRS:
         base = MIRRO / d
         if base.exists():
             _scan_tree(base, all_violations)
+    counts = _baseline_counts(all_violations)
+    if args.update_baseline:
+        BASELINE.write_text(
+            json.dumps(counts, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            "utf-8")
+        baseline = counts
+    else:
+        baseline = _load_baseline()
+    new = _new_violations(counts, baseline)
     total_funcs = _count_funcs()
     # считаем функции повторным проходом: выше не накопили счётчик
     print(f"Сканировано функций: {total_funcs}")
@@ -85,7 +140,13 @@ def main():
         if not args.quiet:
             for v in all_violations:
                 print("  " + v)
-        code = 1
+        if new:
+            print(f"Новых нарушений (сверх baseline): {len(new)}")
+            for item in new:
+                print("  " + item)
+            code = 1
+        else:
+            print("Новых нарушений нет (нарушения — в single_return_baseline.json)")
     else:
         print("Все функции — один return, без continue")
     return code

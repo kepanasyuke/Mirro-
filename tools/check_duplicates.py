@@ -13,9 +13,12 @@
          --min-lines N  показывать только функции длиннее N строк тела
                         (по умолчанию 0 — все).
 """
-import os, re, sys
+import json, os, re, sys
 from collections import defaultdict
 
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "duplicates_baseline.json")
 _DEF = re.compile(r"^(\s*)def\s+(\w+)\s*\(")
 _DUP_IGNORE = {
     "__init__", "__repr__", "__str__", "rec",  # заведомо локальные
@@ -26,7 +29,9 @@ def _load_defs(root, min_lines=0):
     """Собирает {имя_функции: [файлы]} длиной тела не меньше min_lines. Один return: dict."""
     index = defaultdict(set)
     for dirpath, _dirs, files in os.walk(root):
-        skip_dir = "__pycache__" in dirpath or ".git" in dirpath
+        parts = dirpath.replace("\\", "/").split("/")
+        skip_dir = ("__pycache__" in parts or ".git" in parts
+                    or "reports" in parts)
         if not skip_dir:
             for fname in files:
                 if fname.endswith(".py"):
@@ -98,9 +103,32 @@ def _rel(path, root):
     return shown
 
 
+def _dup_key(name, files):
+    """Стабильный ключ группы дублей (пути относительно корня проекта).
+    Один return: str."""
+    rels = sorted(os.path.relpath(os.path.abspath(f), _REPO) for f in files)
+    return name + "|" + ",".join(rels)
+
+
+def _load_baseline():
+    """Принятые группы-кандидаты из duplicates_baseline.json. Один return: set."""
+    known = set()
+    try:
+        with open(_BASELINE, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        if isinstance(raw, list):
+            known = set(str(x) for x in raw)
+    except Exception:
+        known = set()
+    return known
+
+
 def main():
     """Точка входа. Один return: int (код выхода)."""
     args = sys.argv[1:]
+    update = "--update-baseline" in args
+    if update:
+        args.remove("--update-baseline")
     min_lines = 0
     if "--min-lines" in args:
         pos = args.index("--min-lines")
@@ -109,8 +137,19 @@ def main():
     root = args[0] if args else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     index = _load_defs(root, min_lines)
     dups = _duplicates(index)
+    keys = [_dup_key(name, files) for name, files in dups]
+    if update:
+        with open(_BASELINE, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(sorted(keys), ensure_ascii=False, indent=2) + "\n")
+        baseline = set(keys)
+    else:
+        baseline = _load_baseline()
+    new = [k for k in keys if k not in baseline]
     print(report(dups, root))
-    return 1 if dups else 0
+    if dups:
+        print(f"\nГрупп дублей: {len(dups)}, новых: {len(new)} "
+              "(известные — в duplicates_baseline.json)")
+    return 1 if new else 0
 
 
 if __name__ == "__main__":

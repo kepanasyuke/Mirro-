@@ -416,12 +416,11 @@ def infer_two_hop(topic, graph=None, limit=3):
             direct = {other for _p, other, _w in _edge_rows(kg, t)}
             candidates = []
             for _p1, y, w1 in _edge_rows(kg, t):
-                if not isinstance(y, str) or y == t:
-                    continue
-                for _p2, z, w2 in _edge_rows(kg, y):
-                    if not isinstance(z, str) or z == t or z == y or z in direct:
-                        continue
-                    candidates.append((w1 * w2, z, y))
+                if isinstance(y, str) and y != t:
+                    for _p2, z, w2 in _edge_rows(kg, y):
+                        if (isinstance(z, str) and z != t and z != y
+                                and z not in direct):
+                            candidates.append((w1 * w2, z, y))
             candidates.sort(key=lambda item: -item[0])
             try:
                 cap = int(limit)
@@ -431,10 +430,9 @@ def infer_two_hop(topic, graph=None, limit=3):
             for _score, z, y in candidates:
                 if len(result) >= cap:
                     break
-                if z in seen:
-                    continue
-                seen.add(z)
-                result.append(f"{t} связано с {z} через {y}")
+                if z not in seen:
+                    seen.add(z)
+                    result.append(f"{t} связано с {z} через {y}")
     except Exception:
         result = []
     return result

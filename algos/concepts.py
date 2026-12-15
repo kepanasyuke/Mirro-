@@ -210,10 +210,10 @@ def _add_aliases(concept, values, taken=None, own_keys=None):
 
 def build():
     """Реестр понятий: один словарь на весь проект, собирается один раз."""
-    if "concepts" in _CACHE:
-        return _CACHE["concepts"]
-    registry = _build_registry()
-    _CACHE["concepts"] = registry
+    registry = _CACHE.get("concepts")
+    if registry is None:
+        registry = _build_registry()
+        _CACHE["concepts"] = registry
     return registry
 
 

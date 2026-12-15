@@ -260,23 +260,23 @@ def embed(texts):
     Возвращает list[list[float]] векторов или None, если сервер недоступен."""
     if isinstance(texts, str):
         texts = [texts]
-    if not texts:
-        return []
-    body = {"model": EMBED_MODEL, "input": texts}
-    req = urllib.request.Request(
-        EMBED_URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"}, method="POST")
-    out = None
-    try:
-        with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        embs = data.get("embeddings")
-        if isinstance(embs, list) and embs and isinstance(embs[0], list):
-            out = embs
-        else:
-            out = None
-    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+    out = []
+    if texts:
+        body = {"model": EMBED_MODEL, "input": texts}
+        req = urllib.request.Request(
+            EMBED_URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
         out = None
+        try:
+            with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            embs = data.get("embeddings")
+            if isinstance(embs, list) and embs and isinstance(embs[0], list):
+                out = embs
+            else:
+                out = None
+        except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+            out = None
     return out
 
 
