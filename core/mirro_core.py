@@ -3151,12 +3151,18 @@ class MirroAPI(BaseHTTPRequestHandler):
             reasoning = (steps + "\n" if steps else "") + _quantum_context_note()
         except Exception:
             reasoning = ""
+        # reasoning_content ответа модели (если модель его дала) — в поле reasoning;
+        # пусто → остаётся прежнее поведение (reasoning = reasoning_content)
+        model_reasoning = ""
+        if isinstance(response, dict):
+            model_reasoning = _text_of({"content": response.get("reasoning", "")}).strip()
         return {"id": f"mirro-{int(time.time())}", "object": "chat.completion",
                 "model": "mirro-evolutionary-v4",
                 "usage": {"prompt_tokens": len(prompt)//4, "completion_tokens": len(content)//4},
                 "choices": [{"index": 0, "message": {"role": "assistant",
                              "content": content,
                              "reasoning_content": reasoning,
+                             "reasoning": model_reasoning or reasoning,
                              "plan": _text_of({"content": response.get("plan", "")}) if isinstance(response, dict) else "",
                              "source": _text_of({"content": response.get("source", "")}) if isinstance(response, dict) else "",
                              "confidence": response.get("confidence", None)}}]}

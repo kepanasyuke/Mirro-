@@ -1024,7 +1024,7 @@ async function sendChat() {
       body: JSON.stringify({messages: [{role:'user', content:text}]})
     });
     const reply = d.choices?.[0]?.message?.content || 'Нет ответа';
-    const reasoning = d.choices?.[0]?.message?.reasoning_content || '';
+    const reasoning = d.choices?.[0]?.message?.reasoning || d.choices?.[0]?.message?.reasoning_content || '';
     const plan = d.choices?.[0]?.message?.plan || '';
     const source = d.choices?.[0]?.message?.source || '';
     document.getElementById('typing')?.remove();
