@@ -647,7 +647,8 @@ def try_dialog(query):
     """
     q = query.lower().strip()
     ans = None
-    if any(w in q for w in ["кто ты", "что ты такое", "ты кто", "представься", "твоё имя"]):
+    if (any(w in q for w in ["кто ты", "что ты такое", "ты кто", "представься", "твоё имя"])
+            or _re.search(r"\bчто такое (ты|mirro)\b", q)):
         ans = _DIALOG_REPLIES["who"]
     elif any(w in q for w in ["ты программа", "ты бот", "ты компьютерная программа",
                               "ты живая", "ты настоящая", "ты робот", "ты искусственный интеллект",
