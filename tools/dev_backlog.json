@@ -363,14 +363,15 @@
     "title": "Нарушения правила «один return» из LINTER.md",
     "priority": "P2",
     "area": "quality",
-    "status": "todo",
+    "status": "done",
     "source": "checkup",
     "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nСканировано функций: 2727\nНарушений: 435",
     "accept": [
       "python tools/check_single_return.py завершается кодом 0",
       "pytest tests -q зелёный"
     ],
-    "note": "13.12: -347 из 459, осталось 112 (только knowledge_graph.py 111 и concepts.build 1)"
+    "note": "13.12: -347 из 459, осталось 112 (только knowledge_graph.py 111 и concepts.build 1)",
+    "done_commit": "00fca1f"
   },
   {
     "id": "confidence-calibration",
@@ -508,13 +509,14 @@
     "title": "Одноимённые функции в разных файлах — кандидаты на вынос",
     "priority": "P3",
     "area": "quality",
-    "status": "todo",
+    "status": "done",
     "source": "checkup",
     "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nНайденные повторения функций (кандидаты на общий код):\n  try_english  (19):\n      algos\\english_kb.py\n      core\\mirro_core.py\n      reports\\2026-11-14\\03-english-kb\\work\\305-dupes.py\n      reports\\2026-11-14\\03-english-kb\\work\\306-encoding.py\n      reports\\2026-11-14\\03-english-kb\\work\\307-all.py\n      reports\\2026-11-14\\03-english-kb\\work\\allfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\archive-d0-dupfix.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_base.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_head.py\n      reports\\2026-11-14\\03-english-kb\\work\\dupfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\encfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\topicfix\\english_kb.py\n      reports\\2026-11-14\\05-core-api\\work\\mirro_core.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-0734.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-1619.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-2159.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.001.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.002.py\n      reports\\2026-11-14\\06-tests",
     "accept": [
       "python tools/check_duplicates.py завершается кодом 0",
       "pytest tests -q зелёный"
-    ]
+    ],
+    "done_commit": "00fca1f"
   },
   {
     "id": "ru-eval-json",
