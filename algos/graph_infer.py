@@ -380,6 +380,66 @@ def remember_pattern(graph, pattern, max_experience=50):
     return size
 
 
+def _edge_rows(kg, node):
+    """Рёбра узла (pred, other, weight) по индексу графа. Один return: list."""
+    rows = []
+    try:
+        raw = kg.neighbors(node) if kg is not None and isinstance(node, str) else []
+        for row in raw or []:
+            if isinstance(row, (tuple, list)) and len(row) >= 2:
+                weight = row[2] if len(row) >= 3 else 1.0
+                try:
+                    weight = abs(float(weight))
+                except Exception:
+                    weight = 1.0
+                rows.append((row[0], row[1], weight))
+    except Exception:
+        rows = []
+    return rows
+
+
+def infer_two_hop(topic, graph=None, limit=3):
+    """Двухшаговый вывод по графу: topic → Y → Z по рёбрам с весами.
+
+    Возвращает до limit строк «topic связано с Z через Y», отсортированных по
+    силе цепочки (произведение весов). Узлы Z, напрямую связанные с topic,
+    пропускаются: прямой факт не подменяется двухшаговым выводом.
+    Один return: list[str]."""
+    result = []
+    try:
+        kg = graph
+        if kg is None:
+            from knowledge_graph import kg as _default_kg
+            kg = _default_kg
+        t = topic.strip() if isinstance(topic, str) else ""
+        if kg is not None and t:
+            direct = {other for _p, other, _w in _edge_rows(kg, t)}
+            candidates = []
+            for _p1, y, w1 in _edge_rows(kg, t):
+                if not isinstance(y, str) or y == t:
+                    continue
+                for _p2, z, w2 in _edge_rows(kg, y):
+                    if not isinstance(z, str) or z == t or z == y or z in direct:
+                        continue
+                    candidates.append((w1 * w2, z, y))
+            candidates.sort(key=lambda item: -item[0])
+            try:
+                cap = int(limit)
+            except Exception:
+                cap = 3
+            seen = set()
+            for _score, z, y in candidates:
+                if len(result) >= cap:
+                    break
+                if z in seen:
+                    continue
+                seen.add(z)
+                result.append(f"{t} связано с {z} через {y}")
+    except Exception:
+        result = []
+    return result
+
+
 if __name__ == "__main__":
     from knowledge_graph import KnowledgeGraph
     g = KnowledgeGraph()
