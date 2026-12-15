@@ -1,5 +1,47 @@
 [
   {
+    "id": "dialog-calc-question-mark",
+    "title": "Калькулятор: знак вопроса в конце выражения",
+    "priority": "P0",
+    "area": "dialogue",
+    "spec": "algos/skills/calculator.py _to_expr игнорирует ? и !, иначе «сколько будет 2 + 2?» не считался.",
+    "accept": [
+      "сколько будет 2 + 2? -> 2+2 = 4",
+      "тесты calc зелёные"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
+    "id": "dialog-capitals",
+    "title": "Столицы стран: «столица России» -> Москва",
+    "priority": "P0",
+    "area": "dialogue",
+    "spec": "Обработчик try_capital: «столица России», «какая столица у Японии» -> «Столица России — Москва». Ответ не режется гейтом answer_looks_bad (strategy=capital).",
+    "accept": [
+      "столица России -> Москва",
+      "что такое столица -> определение"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
+    "id": "dialog-followup-pronoun",
+    "title": "Диалог: местоимения в коротких репликах",
+    "priority": "P0",
+    "area": "dialogue",
+    "spec": "Алиас a из чего она состоит после вопроса о воде отвечает про воду. _enrich_followup заменяет местоимения темой предыдущего вопроса; build_response пробует прямые обработчики на обогащённом промпте.",
+    "accept": [
+      "короткая реплика с местоимением разрешается в тему",
+      "регресс зелёный"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
     "id": "exact-word-priority",
     "title": "Точная словоформа важнее стема в поиске",
     "priority": "P0",
@@ -74,6 +116,34 @@
     "done_commit": "28abf69"
   },
   {
+    "id": "dialog-authors",
+    "title": "Кто написал / автор произведения",
+    "priority": "P1",
+    "area": "dialogue",
+    "spec": "Обработчик try_work_author: «кто написал войну и мир?», «кто автор романа ...» -> «Война и мир» написал Лев Толстой. Мини-словарь классики; вопросах о слове («что такое война») не перехватывает.",
+    "accept": [
+      "ответcalled work_author",
+      "что такое война по-прежнему определение"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
+    "id": "dialog-daemon",
+    "title": "Java-демон диалогов: периодический прогон зонда",
+    "priority": "P1",
+    "area": "dialogue",
+    "spec": "daemon/DialogDaemon.java периодически (intervalMinutes) запускает tools/dialog_probe.py, логирует итог и id багов в logs/dialog_daemon.log. Конфиг daemon/dialog.properties. Один экземпляр (daemon/dialog.lock), стоп по daemon/dialog.stop.flag.",
+    "accept": [
+      "javac daemon/DialogDaemon.java компилируется",
+      "лог содержит итог и id багов"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
     "id": "dialog-logs",
     "title": "Лог диалогов для будущего обучения",
     "priority": "P1",
@@ -89,6 +159,33 @@
     "done_commit": "e064f13"
   },
   {
+    "id": "dialog-nds",
+    "title": "НДС в базе знаний",
+    "priority": "P1",
+    "area": "dialogue",
+    "spec": "algos/module_knowledge.py: запись _ндс (налог на добавленную стоимость); «что такое НДС» отвечает определением.",
+    "accept": [
+      "что такое НДС -> НДС ... добавочную стоимость"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
+    "id": "dialog-probe",
+    "title": "Диалоговый зонд: вопросы, контекст, проверка ожиданий",
+    "priority": "P1",
+    "area": "dialogue",
+    "spec": "tools/dialog_probe.py гоняет набор вопросов и диалогов через /v1/chat/completions: самоидентификация, болтовня, факты, арифметика, сравнения, составные, follow-up с местоимениями, опечатки. Пишет отчёт tools/dialog_report.json (total/ok/failed, причины).",
+    "accept": [
+      "python tools/dialog_probe.py пишет отчёт",
+      "баги видны в failures с причинами"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "PENDING"
+  },
+  {
     "id": "dialogue-state",
     "title": "Состояние диалога и follow-up",
     "priority": "P1",
@@ -98,8 +195,9 @@
       "tests/test_dialogue_state.py проходит",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "3210cb9"
   },
   {
     "id": "embedding-coverage",
@@ -423,102 +521,5 @@
     "status": "done",
     "source": "user",
     "note": "сделано вручную 13.12: --json в обоих режимах"
-  },
-  {
-    "id": "dialog-probe",
-    "title": "Диалоговый зонд: вопросы, контекст, проверка ожиданий",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "tools/dialog_probe.py гоняет набор вопросов и диалогов через /v1/chat/completions: самоидентификация, болтовня, факты, арифметика, сравнения, составные, follow-up с местоимениями, опечатки. Пишет отчёт tools/dialog_report.json (total/ok/failed, причины).",
-    "accept": [
-      "python tools/dialog_probe.py пишет отчёт",
-      "баги видны в failures с причинами"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-daemon",
-    "title": "Java-демон диалогов: периодический прогон зонда",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "daemon/DialogDaemon.java периодически (intervalMinutes) запускает tools/dialog_probe.py, логирует итог и id багов в logs/dialog_daemon.log. Конфиг daemon/dialog.properties. Один экземпляр (daemon/dialog.lock), стоп по daemon/dialog.stop.flag.",
-    "accept": [
-      "javac daemon/DialogDaemon.java компилируется",
-      "лог содержит итог и id багов"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-followup-pronoun",
-    "title": "Диалог: местоимения в коротких репликах",
-    "priority": "P0",
-    "area": "dialogue",
-    "spec": "Алиас a из чего она состоит после вопроса о воде отвечает про воду. _enrich_followup заменяет местоимения темой предыдущего вопроса; build_response пробует прямые обработчики на обогащённом промпте.",
-    "accept": [
-      "короткая реплика с местоимением разрешается в тему",
-      "регресс зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-authors",
-    "title": "Кто написал / автор произведения",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "Обработчик try_work_author: «кто написал войну и мир?», «кто автор романа ...» -> «Война и мир» написал Лев Толстой. Мини-словарь классики; вопросах о слове («что такое война») не перехватывает.",
-    "accept": [
-      "ответcalled work_author",
-      "что такое война по-прежнему определение"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-capitals",
-    "title": "Столицы стран: «столица России» -> Москва",
-    "priority": "P0",
-    "area": "dialogue",
-    "spec": "Обработчик try_capital: «столица России», «какая столица у Японии» -> «Столица России — Москва». Ответ не режется гейтом answer_looks_bad (strategy=capital).",
-    "accept": [
-      "столица России -> Москва",
-      "что такое столица -> определение"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-calc-question-mark",
-    "title": "Калькулятор: знак вопроса в конце выражения",
-    "priority": "P0",
-    "area": "dialogue",
-    "spec": "algos/skills/calculator.py _to_expr игнорирует ? и !, иначе «сколько будет 2 + 2?» не считался.",
-    "accept": [
-      "сколько будет 2 + 2? -> 2+2 = 4",
-      "тесты calc зелёные"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-nds",
-    "title": "НДС в базе знаний",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "algos/module_knowledge.py: запись _ндс (налог на добавленную стоимость); «что такое НДС» отвечает определением.",
-    "accept": [
-      "что такое НДС -> НДС ... добавочную стоимость"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
   }
 ]
