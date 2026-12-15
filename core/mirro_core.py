@@ -3102,6 +3102,24 @@ class MirroAPI(BaseHTTPRequestHandler):
                             last_user = content
             prompt = last_user or " ".join(m.get("content", "") for m in messages)
             context = "\n".join(conversation)
+            # follow-up-намерения («а что ещё?», «переформулируй», «объясни»):
+            # тема восстанавливается по репликам пользователя
+            try:
+                from algos.dialogue_state import DialogueState, resolve_followup
+                dstate = DialogueState()
+                for _m in messages:
+                    if isinstance(_m, dict) and str(_m.get("role") or "").lower() in ("user", "human"):
+                        dstate.update(str(_m.get("content") or "").strip())
+                _intent, _topic = resolve_followup(prompt, dstate)
+                if _intent and _topic:
+                    if _intent == "more":
+                        prompt = f"что ещё известно про {_topic}"
+                    elif _intent == "explain":
+                        prompt = f"объясни подробнее: {_topic}"
+                    else:
+                        prompt = f"скажи по-другому: {_topic}"
+            except Exception:
+                pass
             cluster = core.classify_task(prompt or context)
             t0 = time.time()
             response = build_response(prompt, cluster, context)
