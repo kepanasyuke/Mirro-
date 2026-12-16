@@ -22,6 +22,8 @@ _STOP = {
     "как", "работает", "расскажи", "объясни", "сравни", "отличается",
     "чем", "это", "есть", "или", "для", "про", "всё", "ещё", "еще",
     "сколько", "будет", "посчитай", "вычисли", "почему", "зачем",
+    "можешь", "можете", "можно", "пожалуйста", "давай", "нужно", "надо",
+    "хочу", "хочется", "плиз",
 }
 
 
@@ -84,20 +86,37 @@ def _compare_tool(query):
     return answer
 
 
+def _relevant_to_query(query, answer):
+    """Ответ хотя бы про одно значимое (длинное) слово вопроса. Один return: bool."""
+    words = _topic_words(query)
+    low = str(answer or "").lower()
+    ok = False
+    if words and low:
+        long_words = [w for w in words if len(w) >= 6] or words
+        ok = any(w[:max(4, len(w) - 2)] in low for w in long_words)
+    return ok
+
+
 def _search_base_tool(query):
     """Поиск по базе знаний (TF-IDF): лучший найденный ответ или None.
-    Один return: str|None."""
+
+    Кандидат принимается, только если он реально про тему вопроса: иначе
+    корпусный шум («а можешь перКформулировать?» → книги про Vue.js) не
+    становится ответом. Один return: str|None."""
     answer = None
-    try:
-        from core import mirro_core as _mc
-        results = _mc.try_tfidf(query, "")
-        for item, _score in (results or [])[:3]:
-            ans = item[1] if isinstance(item, (tuple, list)) and len(item) >= 2 else None
-            if isinstance(ans, str) and ans.strip():
-                answer = ans.strip()[:800]
-                break
-    except Exception:
-        answer = None
+    if _topic_words(query):
+        try:
+            from core import mirro_core as _mc
+            results = _mc.try_tfidf(query, "")
+            for item, _score in (results or [])[:3]:
+                ans = item[1] if isinstance(item, (tuple, list)) and len(item) >= 2 else None
+                if (isinstance(ans, str) and ans.strip()
+                        and _relevant_to_query(query, ans)
+                        and not _mc.answer_looks_bad(query, ans)):
+                    answer = ans.strip()[:800]
+                    break
+        except Exception:
+            answer = None
     return answer
 
 

@@ -92,5 +92,32 @@ class TestTryReactInChain(unittest.TestCase):
             react.run = old
 
 
+class TestSearchBaseToolRelevance(unittest.TestCase):
+    def test_topic_words_drop_conversational(self):
+        self.assertEqual(react._topic_words("а можешь перКформулировать?"),
+                         ["перкформулировать"])
+
+    def test_irrelevant_candidate_rejected(self):
+        old = mc.try_tfidf
+        vue = ("Конечно! Вот несколько книг, которые можете рассмотреть: "
+               "Vue.js: Up and Running от Callum Macrae")
+        mc.try_tfidf = lambda q, c: [((("i", vue, "code")), 3.0)]
+        try:
+            self.assertIsNone(react._search_base_tool(
+                "а можешь перКформулировать?"))
+        finally:
+            mc.try_tfidf = old
+
+    def test_relevant_candidate_accepted(self):
+        old = mc.try_tfidf
+        ans = ("Вода — прозрачная жидкость без вкуса и запаха, "
+               "без которой не живёт ни одно существо.")
+        mc.try_tfidf = lambda q, c: [((("i", ans, "ru")), 3.0)]
+        try:
+            self.assertEqual(react._search_base_tool("что такое вода?"), ans)
+        finally:
+            mc.try_tfidf = old
+
+
 if __name__ == "__main__":
     unittest.main()
