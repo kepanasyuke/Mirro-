@@ -2174,8 +2174,35 @@ def _mark_unsure_web_result(result):
     return result
 
 
+def _provider_keyed():
+    """Есть ли ключ внешнего провайдера (DeepSeek/OpenAI). Один return: bool."""
+    keyed = False
+    try:
+        sys.path.insert(0, str(MIRRO_HOME))
+        from scripts.providers import provider_available
+        keyed = bool(provider_available())
+    except Exception:
+        keyed = False
+    return keyed
+
+
+_NUM_RE = _re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def _numbers_grounded(query, answer, context=""):
+    """Все числа ответа есть в вопросе или контексте диалога. False — модель
+    выдумала числа (например, «температура от -180 до +373» про воду).
+    Один return: bool."""
+    answer_nums = set(_NUM_RE.findall(str(answer or "")))
+    ok = True
+    if answer_nums:
+        src = str(query or "") + " " + str(context or "")
+        ok = answer_nums <= set(_NUM_RE.findall(src))
+    return ok
+
+
 def _fallback_chain(prompt, context=""):
-    """Финальная цепочка: веб → граф-вывод → генерация → провайдер → подсказка.
+    """Финальная цепочка: веб → граф-вывод → реакт → генерация → провайдер → подсказка.
     context — история диалога; доходит до try_generate и try_provider.
     Единственный return: dict."""
     web_answer = _web_answer(prompt)
@@ -2198,6 +2225,11 @@ def _fallback_chain(prompt, context=""):
                 provider_answer = (generated
                                    or try_provider_over_context(prompt, context)
                                    or try_provider(prompt, context=context))
+                # без внешнего ключа генерация локальная: неподтверждённые числа
+                # в ответе — повод не доверять ему (честный отказ лучше выдумки)
+                if (provider_answer and not _provider_keyed()
+                        and not _numbers_grounded(prompt, provider_answer, context)):
+                    provider_answer = None
                 if provider_answer:
                     result = {"content": provider_answer[:2500], "strategy": "provider",
                               "confidence": 0.4}

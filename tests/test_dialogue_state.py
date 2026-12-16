@@ -48,5 +48,25 @@ class TestResolveFollowup(unittest.TestCase):
         self.assertEqual(resolve_followup("а что ещё?"), ("more", ""))
 
 
+class TestFollowupTypo(unittest.TestCase):
+    def _state(self):
+        return DialogueState().update("что такое вода")
+
+    def test_rephrase_with_typo(self):
+        self.assertEqual(
+            resolve_followup("а можешь перКформулировать?", self._state()),
+            ("rephrase", "вода"))
+
+    def test_typo_followup_keeps_topic(self):
+        st = DialogueState().update("что такое вода")
+        st.update("а можешь перКформулировать?")
+        self.assertEqual(st.topic, "вода")
+
+    def test_normal_question_still_updates_topic(self):
+        st = DialogueState().update("что такое вода")
+        st.update("что такое огонь?")
+        self.assertEqual(st.topic, "огонь")
+
+
 if __name__ == "__main__":
     unittest.main()
