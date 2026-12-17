@@ -62,6 +62,15 @@ class TestDialogueBugs(unittest.TestCase):
         self.assertIn("водород", r["content"].lower())
         self.assertIn("кислород", r["content"].lower())
 
+    def test_chem_uchishsya_is_dialog(self):
+        self.assertEqual(mc.try_dialog("неплохо чем учишься?"),
+                         mc._DIALOG_REPLIES["learn"])
+
+    def test_enrich_does_not_double_topic(self):
+        ctx = "Пользователь: что такое вода?\nMirro: Вода — прозрачная жидкость."
+        self.assertEqual(mc._enrich_followup("что ещё известно про вода", ctx),
+                         "что ещё известно про вода")
+
 
 if __name__ == "__main__":
     unittest.main()

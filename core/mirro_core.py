@@ -686,7 +686,9 @@ def try_dialog(query):
         ans = _DIALOG_REPLIES["program"]
     elif any(w in q for w in ["что ты умеешь", "что умеешь", "твои возможности", "на что способна"]):
         ans = _DIALOG_REPLIES["can"]
-    elif any(w in q for w in ["как ты учишься", "как учишься", "как обучаешься", "как запоминаешь"]):
+    elif any(w in q for w in ["как ты учишься", "как учишься", "как обучаешься", "как запоминаешь",
+                              "чем учишься", "чему учишься", "на чём учишься", "на чем учишься",
+                              "где учишься", "как ты обучаешься", "как ты запоминаешь", "как растёшь", "как растешь"]):
         ans = _DIALOG_REPLIES["learn"]
     elif any(w in q for w in ["как ты", "как твои дела", "как настроение", "ты в порядке"]):
         ans = _DIALOG_REPLIES["howami"]
@@ -1781,7 +1783,13 @@ def _try_direct_handlers(prompt):
         except Exception:
             ans = None
         return ans
+    def try_nonsense(q):
+        ans = None
+        if _looks_like_nonsense(q):
+            ans = _NONSENSE_REPLY
+        return ans
     handlers = [
+        ("nonsense", try_nonsense),
         ("greeting", try_greetings),
         ("learn", try_learn),
         ("think", try_algos_think),
@@ -1968,7 +1976,11 @@ def _enrich_followup(prompt, context):
                     if w not in _DIALOG_STOPWORDS:
                         hist_words.add(w)
         enrichment = " ".join(sorted(hist_words)[:40])
-        if enriched == prompt:
+        # реплика уже самостоятельно назвала тему из истории («что ещё известно
+        # про вода») — второй раз доклеивать историю нельзя, иначе получается
+        # «про известно вода»
+        own_topic = any(len(w) >= 4 and w in hist_words for w in content_words)
+        if enriched == prompt and not own_topic:
             enriched = (prompt + " " + enrichment).strip()
     return enriched
 
@@ -1998,6 +2010,43 @@ def _voice_or_none(raw, prompt, strategy):
         voiced = _voice(raw, prompt, strategy)
         if voiced:
             result = {"content": voiced, "strategy": strategy}
+    return result
+
+
+_KB_ROWS = (
+    "йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю",
+    "qwertyuiop", "asdfghjkl", "zxcvbnm",
+)
+_NONSENSE_REPLY = ("Не поняла эту фразу — похоже, это просто набор букв. "
+                   "Напиши, пожалуйста, вопрос по-другому.")
+
+
+def _is_mash_word(word):
+    """Слово похоже на случайный набор букв с клавиатуры («фывфыв», «asdf»).
+    Один return: bool."""
+    w = str(word or "").lower()
+    is_mash = False
+    if len(w) >= 3:
+        if any(w in row for row in _KB_ROWS):
+            is_mash = True
+        m = _re.fullmatch(r"(.{3,5})\1+", w)
+        if m and any(m.group(1) in row for row in _KB_ROWS):
+            is_mash = True
+        if len(set(w)) == 1 and len(w) >= 4:
+            is_mash = True
+    return is_mash
+
+
+def _looks_like_nonsense(prompt):
+    """Запрос — бессмысленный набор букв с клавиатуры («фывфыв ываыва»).
+    Один return: bool."""
+    q = str(prompt or "").strip().lower()
+    tokens = [t for t in _re.findall(r"[а-яёa-z]+", q) if len(t) >= 3]
+    result = False
+    if tokens:
+        mash_all = all(_is_mash_word(t) for t in tokens)
+        long_enough = any(len(t) >= 4 for t in tokens)
+        result = mash_all and long_enough and sum(len(t) for t in tokens) >= 5
     return result
 
 
