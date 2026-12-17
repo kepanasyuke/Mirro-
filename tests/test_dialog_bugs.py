@@ -72,5 +72,19 @@ class TestDialogueBugs(unittest.TestCase):
                          "что ещё известно про вода")
 
 
+class TestAskPermission(unittest.TestCase):
+    def test_pure_permission_phrases(self):
+        for q in ("можно тебя спросить", "можно спросить?", "а можно вопрос",
+                  "могу спросить?", "можно задать вопрос?",
+                  "можно тебя кое о чём спросить"):
+            self.assertEqual(mc.try_dialog(q), mc._DIALOG_REPLIES["ask"], q)
+
+    def test_question_after_permission_is_not_swallowed(self):
+        for q in ("можно спросить, как работает интернет?",
+                  "можно тебя спросить про воду?",
+                  "могу спросить почему небо синее"):
+            self.assertIsNone(mc.try_dialog(q), q)
+
+
 if __name__ == "__main__":
     unittest.main()
