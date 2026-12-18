@@ -15,7 +15,82 @@ from core import mirro_core as mc
 class TestReactRun(unittest.TestCase):
     def test_default_tools_present(self):
         self.assertEqual(set(react._default_tools().keys()),
-                         {"search_base", "graph_lookup", "compare", "calculator"})
+                         {"search_base", "graph_lookup", "compare", "calculator",
+                          "units", "two_hop"})
+
+    def test_units_chain(self):
+        res = react.run("5 миль в километрах", tools={
+            "two_hop": lambda q: None,
+        })
+        self.assertEqual(res["sources"], ["units"])
+        self.assertEqual(res["steps"][0]["action"], "units")
+        self.assertIn("8.0467", res["answer"])
+
+    def test_plan_includes_two_hop_for_causal_question(self):
+        plan = react._plan_actions("почему солнце светит?",
+                                   react._default_tools())
+        self.assertIn("two_hop", plan)
+        self.assertIn("graph_lookup", plan)
+
+    def test_plan_has_units_first_for_conversion(self):
+        plan = react._plan_actions("5 км в метрах", react._default_tools())
+        self.assertEqual(plan[0], "units")
+
+    def test_two_hop_tool_filters_noise_and_weak_chains(self):
+        from algos import graph_infer
+        old_infer = graph_infer.infer_two_hop
+        old_weight = react._neighbor_weight
+        graph_infer.infer_two_hop = lambda topic, kg, limit=3: [
+            "вода связано с энергия через жизнь",
+            "вода связано с градусов через 100 градусов",
+            "вода связано с решишь через почему",
+        ]
+        react._neighbor_weight = lambda kg, a, b: 2.0
+        try:
+            ans = react._two_hop_tool("почему вода важна")
+        finally:
+            graph_infer.infer_two_hop = old_infer
+            react._neighbor_weight = old_weight
+        self.assertEqual(ans, "вода связано с энергия через жизнь")
+
+    def test_two_hop_tool_rejects_weak_chain(self):
+        from algos import graph_infer
+        old_infer = graph_infer.infer_two_hop
+        old_weight = react._neighbor_weight
+        graph_infer.infer_two_hop = lambda topic, kg, limit=3: [
+            "вода связано с энергия через жизнь",
+        ]
+        react._neighbor_weight = lambda kg, a, b: 0.3
+        try:
+            ans = react._two_hop_tool("почему вода важна")
+        finally:
+            graph_infer.infer_two_hop = old_infer
+            react._neighbor_weight = old_weight
+        self.assertIsNone(ans)
+
+    def test_invented_numbers_observation_rejected(self):
+        res = react.run("что такое вода?", tools={
+            "graph_lookup": lambda q: None,
+            "search_base": lambda q: "Вода кипит при +373 градусах.",
+            "two_hop": lambda q: None,
+        })
+        self.assertEqual(res["answer"], "")
+        self.assertEqual(res["sources"], [])
+        self.assertEqual(res["steps"][1]["observation"], "")
+
+    def test_answer_looks_bad_observation_rejected(self):
+        old = mc.answer_looks_bad
+        mc.answer_looks_bad = lambda q, a: True
+        try:
+            res = react.run("что такое вода?", tools={
+                "graph_lookup": lambda q: None,
+                "search_base": lambda q: "Вода — прозрачная жидкость.",
+                "two_hop": lambda q: None,
+            })
+        finally:
+            mc.answer_looks_bad = old
+        self.assertEqual(res["answer"], "")
+        self.assertEqual(res["sources"], [])
 
     def test_calculator_chain(self):
         calls = []
@@ -88,6 +163,25 @@ class TestTryReactInChain(unittest.TestCase):
         react.run = lambda prompt, tools=None, max_steps=5: (_ for _ in ()).throw(RuntimeError("x"))
         try:
             self.assertIsNone(mc.try_react("вопрос"))
+        finally:
+            react.run = old
+
+    def test_try_react_guards_ungrounded_numbers(self):
+        old = react.run
+        react.run = lambda prompt, tools=None, max_steps=5: {
+            "steps": [], "answer": "Вода кипит при +373 градусах.",
+            "sources": ["search_base"]}
+        try:
+            self.assertIsNone(mc.try_react("что такое вода?"))
+        finally:
+            react.run = old
+
+    def test_try_react_allows_exact_calculator_numbers(self):
+        old = react.run
+        react.run = lambda prompt, tools=None, max_steps=5: {
+            "steps": [], "answer": "2 + 2 = 4", "sources": ["calculator"]}
+        try:
+            self.assertEqual(mc.try_react("сколько будет 2 + 2?"), "2 + 2 = 4")
         finally:
             react.run = old
 

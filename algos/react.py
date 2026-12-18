@@ -2,8 +2,10 @@
 """ReAct-цикл Mirro: мысль → действие (инструмент) → наблюдение.
 
 run(prompt, tools=None, max_steps=5) прогоняет короткий цикл рассуждения
-над инструментами search_base, graph_lookup, compare, calculator и
-возвращает {"steps": [...], "answer": str, "sources": [...]}.
+над инструментами search_base, graph_lookup, compare, calculator, units,
+two_hop и возвращает {"steps": [...], "answer": str, "sources": [...]}.
+Наблюдение принимается, только если проходит критику ядра
+(_verify_answer/answer_looks_bad) и guard чисел (_numbers_grounded).
 """
 import re
 
@@ -12,6 +14,8 @@ _THOUGHTS = {
     "compare": "сравню понятия по связям графа",
     "graph_lookup": "посмотрю связи в графе знаний",
     "search_base": "поищу ответ в базе знаний",
+    "units": "переведу единицы измерения",
+    "two_hop": "попробую вывести ответ по цепочке связей графа",
 }
 
 _ARITH_RE = re.compile(
@@ -23,7 +27,14 @@ _STOP = {
     "чем", "это", "есть", "или", "для", "про", "всё", "ещё", "еще",
     "сколько", "будет", "посчитай", "вычисли", "почему", "зачем",
     "можешь", "можете", "можно", "пожалуйста", "давай", "нужно", "надо",
-    "хочу", "хочется", "плиз",
+    "хочу", "хочется", "плиз", "откуда", "где", "куда", "когда", "чего",
+    "отчего", "зачем", "почему",
+}
+_NOISE_NODES = _STOP | {
+    "чтобы", "например", "означает", "означают", "означать", "который",
+    "которая", "которые", "связанных", "делает", "решишь", "удалось",
+    "узнать", "сделать", "получится", "бывает", "называется", "является",
+    "можно", "нельзя", "скажи", "напиши", "хочешь", "значит",
 }
 
 
@@ -42,6 +53,31 @@ def _calc_tool(query):
     except Exception:
         ans = None
     return ans
+
+
+def _looks_like_units(query):
+    """В запросе есть число и две разные единицы измерения. Один return: bool."""
+    ok = False
+    try:
+        from algos.skills.units import _FORM_TO_UNIT
+        q = str(query or "").lower()
+        tokens = re.findall(r"[a-zа-яё0-9]+", q)
+        names = {_FORM_TO_UNIT[t] for t in tokens if t in _FORM_TO_UNIT}
+        ok = len(names) >= 2 and bool(re.search(r"\d", q))
+    except Exception:
+        ok = False
+    return ok
+
+
+def _units_tool(query):
+    """Перевод единиц измерения («5 миль в километрах»). Один return: str|None."""
+    answer = None
+    try:
+        from algos.skills.units import try_units
+        answer = try_units(query)
+    except Exception:
+        answer = None
+    return answer
 
 
 def _graph_lookup_tool(query):
@@ -86,6 +122,60 @@ def _compare_tool(query):
     return answer
 
 
+def _node_ok(part):
+    """Узел цепочки без служебных слов и чисел. Один return: bool."""
+    text = str(part or "")
+    tokens = re.findall(r"[a-zа-яё]+", text.lower())
+    ok = bool(tokens) and not re.search(r"\d", text)
+    if ok:
+        ok = all(len(t) >= 3 and t not in _NOISE_NODES for t in tokens)
+    return ok
+
+
+def _neighbor_weight(kg, source, target):
+    """Сила связи source → target в графе знаний. Один return: float."""
+    weight = 0.0
+    try:
+        for row in kg.neighbors(source) or []:
+            if (isinstance(row, (tuple, list)) and len(row) >= 3
+                    and row[1] == target):
+                weight = max(weight, abs(float(row[2])))
+    except Exception:
+        weight = 0.0
+    return weight
+
+
+def _two_hop_tool(query):
+    """Двухшаговый вывод по графу: «X связано с Z через Y» по сильным связям.
+    Шумные цепочки (служебные слова, числа, слабые рёбра) отбрасываются.
+    Один return: str|None."""
+    answer = None
+    try:
+        from algos.graph_infer import infer_two_hop
+        from algos.knowledge_graph import kg as _kg
+        chains = []
+        for topic in _topic_words(query)[:2]:
+            for line in infer_two_hop(topic, _kg, 8) or []:
+                m = re.match(r"^(.+?) связано с (.+?) через (.+)$", str(line))
+                if not m:
+                    continue
+                t, z, y = m.groups()
+                if not (_node_ok(z) and _node_ok(y)):
+                    continue
+                w1 = _neighbor_weight(_kg, t, y)
+                w2 = _neighbor_weight(_kg, y, z)
+                if w1 >= 1.0 and w2 >= 1.0:
+                    chains.append((w1 * w2, str(line)))
+            if chains:
+                break
+        if chains:
+            chains.sort(key=lambda item: -item[0])
+            answer = "; ".join(line for _w, line in chains[:2])
+    except Exception:
+        answer = None
+    return answer
+
+
 def _relevant_to_query(query, answer):
     """Ответ хотя бы про одно значимое (длинное) слово вопроса. Один return: bool."""
     words = _topic_words(query)
@@ -94,6 +184,25 @@ def _relevant_to_query(query, answer):
     if words and low:
         long_words = [w for w in words if len(w) >= 6] or words
         ok = any(w[:max(4, len(w) - 2)] in low for w in long_words)
+    return ok
+
+
+def _observation_ok(query, name, observation):
+    """Наблюдение проходит критику ядра: не «плохой» ответ (_verify_answer)
+    и без выдуманных чисел (_numbers_grounded). Точные вычисления
+    calculator/units доверяются как есть: их ответы бывают короче 10
+    символов и содержат результат, которого нет в вопросе. Один return: bool."""
+    ok = bool(observation and str(observation).strip())
+    if ok and name not in ("calculator", "units"):
+        try:
+            from core import mirro_core as _mc
+            text = str(observation).strip()
+            if not _mc._verify_answer(query, text):
+                ok = False
+            elif not _mc._numbers_grounded(query, text):
+                ok = False
+        except Exception:
+            ok = True
     return ok
 
 
@@ -127,6 +236,8 @@ def _default_tools():
         "graph_lookup": _graph_lookup_tool,
         "compare": _compare_tool,
         "calculator": _calc_tool,
+        "units": _units_tool,
+        "two_hop": _two_hop_tool,
     }
 
 
@@ -136,12 +247,16 @@ def _plan_actions(query, tools):
     order = []
     if _ARITH_RE.search(q):
         order.append("calculator")
+    if _looks_like_units(q):
+        order.append("units")
     if any(w in q for w in _COMPARE_WORDS):
         order.append("compare")
     if any(w in q for w in ("связ", "отнош", "что такое", "кто так", "кто это",
-                            "расскажи", "что значит", "объясни")):
-        order.extend(["graph_lookup", "search_base"])
-    order.extend(["search_base", "graph_lookup"])
+                            "расскажи", "что значит", "объясни",
+                            "почему", "зачем", "откуда", "из-за", "зависит",
+                            "влияет", "следств")):
+        order.extend(["graph_lookup", "search_base", "two_hop"])
+    order.extend(["search_base", "graph_lookup", "two_hop"])
     uniq = []
     for name in order:
         if name in tools and name not in uniq:
@@ -177,6 +292,8 @@ def run(prompt, tools=None, max_steps=5):
                 except Exception:
                     observation = None
                 obs = observation.strip() if isinstance(observation, str) else ""
+                if obs and not _observation_ok(query, name, obs):
+                    obs = ""
                 steps.append({"thought": thought, "action": name,
                               "observation": obs[:1000]})
                 if obs:

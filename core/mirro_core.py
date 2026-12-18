@@ -1081,7 +1081,8 @@ _REACT_STEPS = []
 def try_react(prompt):
     """ReAct-цикл как стратегия фолбэка: мысль → инструмент → наблюдение.
     Шаги цикла сохраняются в _REACT_STEPS — они попадают в «ДУМАЛА» ответа.
-    Один return: str|None."""
+    Ответ проходит критику _verify_answer и guard _numbers_grounded
+    (кроме точных вычислений calculator/units). Один return: str|None."""
     ans = None
     try:
         from algos.react import run as _react_run
@@ -1089,7 +1090,12 @@ def try_react(prompt):
         if isinstance(res, dict):
             _REACT_STEPS.extend(res.get("steps") or [])
             text = res.get("answer") or ""
-            ans = text.strip() if isinstance(text, str) and text.strip() else None
+            text = text.strip() if isinstance(text, str) and text.strip() else ""
+            sources = set(res.get("sources") or [])
+            exact = bool(sources) and sources <= {"calculator", "units"}
+            if text and (exact or (_verify_answer(prompt, text)
+                                   and _numbers_grounded(prompt, text))):
+                ans = text
     except Exception:
         ans = None
     return ans
