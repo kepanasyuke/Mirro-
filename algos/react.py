@@ -157,15 +157,13 @@ def _two_hop_tool(query):
         for topic in _topic_words(query)[:2]:
             for line in infer_two_hop(topic, _kg, 8) or []:
                 m = re.match(r"^(.+?) связано с (.+?) через (.+)$", str(line))
-                if not m:
-                    continue
-                t, z, y = m.groups()
-                if not (_node_ok(z) and _node_ok(y)):
-                    continue
-                w1 = _neighbor_weight(_kg, t, y)
-                w2 = _neighbor_weight(_kg, y, z)
-                if w1 >= 1.0 and w2 >= 1.0:
-                    chains.append((w1 * w2, str(line)))
+                if m:
+                    t, z, y = m.groups()
+                    if _node_ok(z) and _node_ok(y):
+                        w1 = _neighbor_weight(_kg, t, y)
+                        w2 = _neighbor_weight(_kg, y, z)
+                        if w1 >= 1.0 and w2 >= 1.0:
+                            chains.append((w1 * w2, str(line)))
             if chains:
                 break
         if chains:

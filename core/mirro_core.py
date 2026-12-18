@@ -3920,6 +3920,14 @@ def _seed_knowledge_graph():
             ("Закон", "защищает", "права"),
             ("Культура", "передаётся через", "традиции"),
         ])
+        # 1б) Проверенные факты (курируемые тройки algos/verified_facts.py)
+        try:
+            from algos.verified_facts import apply_verified_facts
+            vf_added = apply_verified_facts(kg)
+            if vf_added:
+                print(f"  Проверенных фактов в граф добавлено: {vf_added}")
+        except Exception:
+            pass
         # 2) Извлечение триплетов из малых текстовых корпусов (не из .py — код) 
         srcs = []
         for d in (DATA / "self_learned", DATA / "corpus_ready"):
