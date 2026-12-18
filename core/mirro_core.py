@@ -2182,7 +2182,7 @@ def _split_multipart(prompt, max_parts=4):
     return result
 
 
-def _norm_ws(text):
+def _fu_norm_ws(text):
     """Схлопывает пробелы и переводы строк. Один return: str."""
     return " ".join(str(text or "").split())
 
@@ -2200,9 +2200,9 @@ def _last_assistant_message(messages):
     return answer
 
 
-def _first_sentence(text, limit=240):
+def _fu_first_sentence(text, limit=240):
     """Первое предложение текста (с обрезкой до limit). Один return: str."""
-    raw = _norm_ws(text)
+    raw = _fu_norm_ws(text)
     parts = _re.split(r"(?<=[.!?])\s+", raw) if raw else []
     first = parts[0].strip() if parts else ""
     if len(first) > limit:
@@ -2215,7 +2215,7 @@ def _first_sentence(text, limit=240):
 def _rephrase_prev(prev_answer, topic=""):
     """Пересказ прошлого ответа короче и проще, без ухода в чужую тему.
     Один return: str."""
-    raw = _norm_ws(prev_answer)
+    raw = _fu_norm_ws(prev_answer)
     result = ""
     if raw:
         sentences = [s.strip() for s in _re.split(r"(?<=[.!?])\s+", raw) if s.strip()]
@@ -2227,7 +2227,7 @@ def _rephrase_prev(prev_answer, topic=""):
             if picked:
                 chosen = picked
         lead = "Если коротко: " if len(sentences) > 1 else "Проще говоря: "
-        base = _first_sentence(chosen)
+        base = _fu_first_sentence(chosen)
         base = _re.sub(r"^(если коротко|проще говоря|другими словами)\s*:\s*",
                        "", base, flags=_re.I)
         result = lead + base

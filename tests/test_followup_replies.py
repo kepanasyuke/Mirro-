@@ -106,13 +106,13 @@ class TestChatHandlerFollowup(unittest.TestCase):
     def tearDown(self):
         mc.build_response, mc._append_dialogue_log = self._orig
 
-    def _payload(self, messages):
+    def _fu_payload(self, messages):
         h = self._mk_follow_handler()
         h._handle_chat({"messages": messages})
         return h.sent[-1][2]["choices"][0]["message"]
 
     def test_rephrase_keeps_topic_and_skips_chain(self):
-        message = self._payload([
+        message = self._fu_payload([
             {"role": "user", "content": "что такое огонь?"},
             {"role": "assistant", "content": "Огонь — пламя от горения, которое даёт свет и тепло."},
             {"role": "user", "content": "переформулируй"},
@@ -124,7 +124,7 @@ class TestChatHandlerFollowup(unittest.TestCase):
 
     def test_more_for_nds_does_not_repeat_definition(self):
         prev = "НДС — это налог на добавленную стоимость."
-        message = self._payload([
+        message = self._fu_payload([
             {"role": "user", "content": "что такое НДС?"},
             {"role": "assistant", "content": prev},
             {"role": "user", "content": "а что ещё?"},
@@ -134,7 +134,7 @@ class TestChatHandlerFollowup(unittest.TestCase):
         self.assertTrue(message["content"])
 
     def test_ordinary_question_still_uses_chain(self):
-        message = self._payload([
+        message = self._fu_payload([
             {"role": "user", "content": "что такое вода?"},
             {"role": "assistant", "content": "Вода — жидкость."},
             {"role": "user", "content": "что такое огонь?"},
