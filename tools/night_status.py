@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Утренняя сводка по Mirro: прогоняет оценку и тесты и дописывает статус
-в NIGHT-RUN-REPORT.md. Запускается Планировщиком Windows, руками — тоже можно.
+"""Утренняя сводка по Mirro: прогоняет оценку, тесты, покрытие и качество
+знаний и дописывает статус в NIGHT-RUN-REPORT.md. Запускается Планировщиком
+Windows или night_watch.py, руками — тоже можно.
 
 Один проход: собрать статус, дописать блок в конец файла отчёта.
 """
@@ -33,50 +34,69 @@ def tail(text, lines=8, width=120):
     return "\n".join(rows[-lines:]) or "(пусто)"
 
 
-stamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
+def _ns_build_report(stamp, res):
+    """Текст блока утренней сводки. Один return: str."""
+    head = str(res.get("out_head") or "").strip()
+    origin = str(res.get("out_origin") or "").strip()
+    block = [
+        "",
+        "## Проверка %s" % stamp,
+        "",
+        "**Оценка набора** (код %s):" % res.get("code_eval"),
+        "```",
+        tail(str(res.get("out_eval") or ""), 6),
+        "```",
+        "",
+        "**Тесты** (код %s):" % res.get("code_tests"),
+        "```",
+        tail(str(res.get("out_tests") or ""), 4),
+        "```",
+        "",
+        "**Покрытие:**",
+        "```",
+        tail(str(res.get("out_cov") or ""), 6),
+        "```",
+        "",
+        "**Качество знаний:**",
+        "```",
+        tail(str(res.get("out_kq") or ""), 14),
+        "```",
+        "",
+        "**Git:** локально `%s`, на сервере `%s`%s"
+        % (head, origin, "" if head == origin else " — РАСХОЖДЕНИЕ"),
+        "",
+        "**Последние коммиты:**",
+        "```",
+        str(res.get("out_log") or "").strip() or "(нет)",
+        "```",
+        "",
+    ]
+    return "\n".join(block)
 
-code_eval, out_eval = run([PY, "tools/ru_eval.py"])
-code_tests, out_tests = run([PY, "-m", "pytest",
-                             "tests/test_ru_bridge.py",
-                             "tests/test_ru_eval.py",
-                             "tests/test_core_helpers.py",
-                             "-q", "-p", "no:cacheprovider", "--tb=line"])
-code_head, out_head = run(["git", "rev-parse", "--short", "HEAD"])
-code_origin, out_origin = run(["git", "rev-parse", "--short", "origin/main"])
-code_log, out_log = run(["git", "log", "--oneline", "-8"])
-code_cov, out_cov = run([PY, "tools/ru_coverage.py"])
 
-block = [
-    "",
-    "## Проверка %s" % stamp,
-    "",
-    "**Оценка набора** (код %s):" % code_eval,
-    "```",
-    tail(out_eval, 6),
-    "```",
-    "",
-    "**Тесты** (код %s):" % code_tests,
-    "```",
-    tail(out_tests, 4),
-    "```",
-    "",
-    "**Покрытие:**",
-    "```",
-    tail(out_cov, 6),
-    "```",
-    "",
-    "**Git:** локально `%s`, на сервере `%s`%s"
-    % (out_head.strip(), out_origin.strip(),
-       "" if out_head.strip() == out_origin.strip() else " — РАСХОЖДЕНИЕ"),
-    "",
-    "**Последние коммиты:**",
-    "```",
-    out_log.strip() or "(нет)",
-    "```",
-    "",
-]
+def main():
+    """Собрать статус и дописать блок в отчёт. Один return: int."""
+    stamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
+    code_eval, out_eval = run([PY, "tools/ru_eval.py"])
+    code_tests, out_tests = run([PY, "-m", "pytest",
+                                 "tests/test_ru_bridge.py",
+                                 "tests/test_ru_eval.py",
+                                 "tests/test_core_helpers.py",
+                                 "-q", "-p", "no:cacheprovider", "--tb=line"])
+    _code_head, out_head = run(["git", "rev-parse", "--short", "HEAD"])
+    _code_origin, out_origin = run(["git", "rev-parse", "--short", "origin/main"])
+    _code_log, out_log = run(["git", "log", "--oneline", "-8"])
+    _code_cov, out_cov = run([PY, "tools/ru_coverage.py"])
+    _code_kq, out_kq = run([PY, "tools/knowledge_quality.py", "--no-debt-scan"], timeout=600)
+    res = {"code_eval": code_eval, "out_eval": out_eval,
+           "code_tests": code_tests, "out_tests": out_tests,
+           "out_head": out_head, "out_origin": out_origin, "out_log": out_log,
+           "out_cov": out_cov, "out_kq": out_kq}
+    with io.open(REPORT, "a", encoding="utf-8") as handle:
+        handle.write(_ns_build_report(stamp, res))
+    print("дописано в %s" % REPORT)
+    return 0
 
-with io.open(REPORT, "a", encoding="utf-8") as handle:
-    handle.write("\n".join(block))
 
-print("дописано в %s" % REPORT)
+if __name__ == "__main__":
+    sys.exit(main())
