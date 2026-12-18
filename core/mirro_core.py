@@ -4122,6 +4122,14 @@ def _seed_knowledge_graph():
                 print(f"  Нормализовано узлов в понятия: {norm_added}")
         except Exception:
             pass
+        # Сливаем узлы-варианты (ё/е, дефис/пробел): убираем дубли графа
+        try:
+            from algos.knowledge_cleanup import dedupe_node_variants
+            dnv = dedupe_node_variants(kg)
+            if dnv:
+                print(f"  Слито дублей-вариантов узлов: {dnv}")
+        except Exception:
+            pass
         # Проверенные факты (курируемые тройки algos/verified_facts.py) добавляем
         # после чистки/слияния, чтобы prune_noise и consolidate их не срезали
         try:
