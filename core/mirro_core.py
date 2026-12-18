@@ -1060,11 +1060,14 @@ def try_generate(query, context=""):
 
 _THINK_MODE_SYSTEM = (
     "Ты Mirro — дружелюбный русскоязычный помощник. Подумай кратко (2–4 "
-    "предложения, это твоё внутреннее рассуждение), затем сразу дай ясный, "
-    "короткий и точный ответ на русском языке. Не выдумывай факты и числа: "
-    "если не уверена — честно скажи об этом."
+    "предложения), затем сразу дай ясный, короткий и точный ответ на русском "
+    "языке. Не выдумывай факты и числа: если не уверена — честно скажи об этом."
 )
-_THINK_MODE_MAX_TOKENS = 1000
+# qwen3:4b с thinking на CPU раскисает (1000 токенов без ответа), поэтому
+# по умолчанию — более быстрая reasoning-модель qwen3:1.7b (ответ за ~50–60 с).
+_THINK_MODE_MODEL = os.environ.get("MIRRO_THINK_MODEL", "qwen3:1.7b").strip() or "qwen3:1.7b"
+_THINK_MODE_MAX_TOKENS = 900
+_THINK_MODE_TIMEOUT = 240
 
 
 def _think_mode_requested(body):
@@ -1091,10 +1094,15 @@ def try_think_mode(prompt, context=""):
             from scripts.providers import chat as _chat
             system = _THINK_MODE_SYSTEM
             history = str(context or "").strip()
+            current_line = "Пользователь: " + query
+            if history.endswith(current_line):
+                history = history[:-len(current_line)].strip()
             if history:
-                system = system + "\n\nИстория диалога (для контекста):\n" + history[-1500:]
+                system = system + "\n\nИстория диалога (для контекста):\n" + history[-1200:]
             out = _chat(query, system=system, think=True,
-                        max_tokens=_THINK_MODE_MAX_TOKENS)
+                        max_tokens=_THINK_MODE_MAX_TOKENS,
+                        model=_THINK_MODE_MODEL,
+                        timeout=_THINK_MODE_TIMEOUT)
             if isinstance(out, dict) and str(out.get("content") or "").strip():
                 content = str(out.get("content")).strip()
                 rationale = str(out.get("reasoning") or "").strip()

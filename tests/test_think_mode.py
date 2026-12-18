@@ -30,6 +30,8 @@ class TestThinkModeCore(unittest.TestCase):
             seen["system"] = system
             seen["think"] = kwargs.get("think")
             seen["max_tokens"] = kwargs.get("max_tokens")
+            seen["model"] = kwargs.get("model")
+            seen["timeout"] = kwargs.get("timeout")
             return {"content": "Небо синее из-за рассеяния света.",
                     "reasoning": "Свет рассеивается в атмосфере сильнее всего."}
 
@@ -44,8 +46,26 @@ class TestThinkModeCore(unittest.TestCase):
         self.assertTrue(any("qwen3" in s for s in res["thinking"]))
         self.assertEqual(seen["prompt"], "почему небо синее?")
         self.assertTrue(seen["think"])
-        self.assertEqual(seen["max_tokens"], 1000)
+        self.assertEqual(seen["max_tokens"], 900)
+        self.assertEqual(seen["model"], "qwen3:1.7b")
+        self.assertEqual(seen["timeout"], 240)
         self.assertIn("История диалога", seen["system"])
+
+    def test_try_think_mode_drops_current_prompt_from_history(self):
+        from scripts import providers
+        old = providers.chat
+        seen = {}
+
+        def fake_chat(prompt, system=None, **kwargs):
+            seen["system"] = system
+            return {"content": "Ответ", "reasoning": "Ход мысли"}
+
+        providers.chat = fake_chat
+        try:
+            mc.try_think_mode("вопрос", "Пользователь: вопрос")
+        finally:
+            providers.chat = old
+        self.assertNotIn("История диалога", seen["system"])
 
     def test_providers_chat_reads_thinking_field(self):
         import json
@@ -56,14 +76,22 @@ class TestThinkModeCore(unittest.TestCase):
                                   "__exit__": lambda self, *a: False,
                                   "read": lambda self: payload})()
         old = urllib.request.urlopen
-        urllib.request.urlopen = lambda req, timeout=None: response
+        captured = {}
+
+        def fake_urlopen(req, timeout=None):
+            captured["body"] = json.loads(req.data.decode("utf-8"))
+            return response
+
+        urllib.request.urlopen = fake_urlopen
         try:
             from scripts import providers
-            out = providers.chat("вопрос", think=True)
+            out = providers.chat("вопрос", think=True, model="qwen3:1.7b")
         finally:
             urllib.request.urlopen = old
         self.assertEqual(out["content"], "Ответ модели")
         self.assertEqual(out["reasoning"], "Рассуждение модели")
+        self.assertEqual(captured["body"]["model"], "qwen3:1.7b")
+        self.assertTrue(captured["body"]["think"])
 
     def test_try_think_mode_without_reasoning_gets_honest_note(self):
         from scripts import providers

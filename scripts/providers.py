@@ -281,15 +281,17 @@ def embed(texts):
 
 
 def chat(prompt, system=None, timeout=CHAT_TIMEOUT, max_tokens=MAX_TOKENS,
-         think=True):
-    """Связный ответ локальной чат-модели qwen3 с thinking через /api/chat.
-    Возвращает dict {"content": str, "reasoning": str} или None."""
+         think=True, model=None):
+    """Связный ответ локальной чат-модели (по умолчанию qwen3) с thinking
+    через /api/chat. model — другая установленная модель (например qwen3:1.7b
+    для быстрого режима размышления). Возвращает dict {"content", "reasoning"}
+    или None."""
     messages = [
         {"role": "system", "content": system or SYS_PROMPT},
         {"role": "user", "content": prompt},
     ]
     body = {
-        "model": CHAT_MODEL,
+        "model": model or CHAT_MODEL,
         "messages": messages,
         "stream": False,
         "think": think,
