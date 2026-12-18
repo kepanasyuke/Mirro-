@@ -516,8 +516,9 @@
       "шаги ReAct видны в трассе размышления",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "d7c2e49"
   },
   {
     "id": "reasoning-ui",
