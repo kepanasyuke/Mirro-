@@ -78,11 +78,11 @@ class TestThinkModeCore(unittest.TestCase):
         old = urllib.request.urlopen
         captured = {}
 
-        def fake_urlopen(req, timeout=None):
+        def _tm_fake_urlopen(req, timeout=None):
             captured["body"] = json.loads(req.data.decode("utf-8"))
             return response
 
-        urllib.request.urlopen = fake_urlopen
+        urllib.request.urlopen = _tm_fake_urlopen
         try:
             from scripts import providers
             out = providers.chat("вопрос", think=True, model="qwen3:1.7b")

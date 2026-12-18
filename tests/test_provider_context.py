@@ -6,14 +6,14 @@ from core import mirro_core as mc
 
 
 class TestProviderContext(unittest.TestCase):
-    def _patch(self, **kw):
+    def _pc_patch(self, **kw):
         saved = {}
         for name, value in kw.items():
             saved[name] = getattr(mc, name)
             setattr(mc, name, value)
         return saved
 
-    def _restore(self, saved):
+    def _pc_restore(self, saved):
         for name, value in saved.items():
             setattr(mc, name, value)
 
@@ -25,7 +25,7 @@ class TestProviderContext(unittest.TestCase):
             seen["context"] = context
             return "ответ провайдера"
 
-        saved = self._patch(
+        saved = self._pc_patch(
             _web_answer=lambda prompt: None,
             _graph_infer_unknown=lambda prompt: None,
             try_react=lambda prompt: None,
@@ -35,14 +35,14 @@ class TestProviderContext(unittest.TestCase):
         try:
             res = mc._fallback_chain("вопрос", "Пользователь: а\nMirro: б")
         finally:
-            self._restore(saved)
+            self._pc_restore(saved)
         self.assertEqual(seen["context"], "Пользователь: а\nMirro: б")
         self.assertEqual(res["content"], "ответ провайдера")
         self.assertEqual(res["strategy"], "provider")
 
     def test_fallback_chain_without_context_keeps_empty(self):
         seen = {}
-        saved = self._patch(
+        saved = self._pc_patch(
             _web_answer=lambda prompt: None,
             _graph_infer_unknown=lambda prompt: None,
             try_react=lambda prompt: None,
@@ -52,7 +52,7 @@ class TestProviderContext(unittest.TestCase):
         try:
             res = mc._fallback_chain("вопрос")
         finally:
-            self._restore(saved)
+            self._pc_restore(saved)
         self.assertEqual(seen["context"], "")
         self.assertEqual(res["strategy"], "unknown")
 
@@ -63,14 +63,14 @@ class TestProviderContext(unittest.TestCase):
             seen["context"] = context
             return {"content": "ok", "strategy": "graph_infer"}
 
-        saved = self._patch(
+        saved = self._pc_patch(
             _definition_first=lambda prompt: None,
             _search_best=lambda prompt, cluster: (None, 0.0, False),
             _answer_from_graph_or_web=fake_graph_or_web)
         try:
             res = mc._search_answer_by_database("вопрос", "ru", "история")
         finally:
-            self._restore(saved)
+            self._pc_restore(saved)
         self.assertEqual(seen["context"], "история")
         self.assertEqual(res["content"], "ok")
 
@@ -81,14 +81,14 @@ class TestProviderContext(unittest.TestCase):
             seen["context"] = context
             return {"content": "ok", "strategy": "provider"}
 
-        saved = self._patch(
+        saved = self._pc_patch(
             _graph_infer_unknown=lambda prompt: None,
             _web_answer=lambda prompt: None,
             _fallback_chain=fake_fallback)
         try:
             mc._answer_from_graph_or_web("вопрос", "контекст")
         finally:
-            self._restore(saved)
+            self._pc_restore(saved)
         self.assertEqual(seen["context"], "контекст")
 
     def test_answer_by_search_stages_passes_context_to_search_answer(self):
@@ -98,14 +98,14 @@ class TestProviderContext(unittest.TestCase):
             seen["context"] = context
             return {"content": "ответ поиска", "strategy": "base"}
 
-        saved = self._patch(
+        saved = self._pc_patch(
             _enrich_followup=lambda prompt, context: prompt,
             _multipart_from_parts=lambda prompt, cluster, context: None,
             _search_answer=fake_search)
         try:
             _prompt, res = mc._answer_by_search_stages("вопрос", "ru", "история")
         finally:
-            self._restore(saved)
+            self._pc_restore(saved)
         self.assertEqual(seen["context"], "история")
         self.assertEqual(res["content"], "ответ поиска")
 
