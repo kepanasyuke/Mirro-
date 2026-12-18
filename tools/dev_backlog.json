@@ -607,5 +607,61 @@
     "status": "done",
     "source": "user",
     "note": "сделано вручную 13.12: --json в обоих режимах"
+  },
+  {
+    "id": "graph-variant-dedupe",
+    "title": "Чистка дублей узлов графа: ё/е, дефис/пробел",
+    "priority": "P2",
+    "area": "knowledge",
+    "spec": "algos/knowledge_cleanup.py: слияние узлов-вариантов в канонический (ё/дефис), перенос рёбер, один _rebuild_adj; вызывается в seeding после normalize_nodes и до сохранения.",
+    "accept": [
+      "дублей-вариантов в графе 0",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "night",
+    "done_commit": "e585458"
+  },
+  {
+    "id": "followup-quick-replies",
+    "title": "Быстрые ответы на follow-up «а что ещё?» и «переформулируй»",
+    "priority": "P1",
+    "area": "dialogue",
+    "spec": "Тема из 3 букв (НДС); детерминированные ответы в _handle_chat: rephrase пересказывает прошлый ответ короче, more даёт факт из nlg.try_more или честный отказ; без ухода в чужую тему.",
+    "accept": [
+      "dialog_eval.py 10/10 passed",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "night",
+    "done_commit": "a650c99"
+  },
+  {
+    "id": "night-quality-report",
+    "title": "Блок «Качество знаний» в утренней сводке",
+    "priority": "P2",
+    "area": "data",
+    "spec": "tools/night_status.py рефакторен в main/_ns_build_report; в NIGHT-RUN-REPORT.md добавляется вывод tools/knowledge_quality.py --no-debt-scan.",
+    "accept": [
+      "tests/test_night_status.py зелёный",
+      "сводка содержит блок Качество знаний"
+    ],
+    "status": "done",
+    "source": "night",
+    "done_commit": "a3dba02"
+  },
+  {
+    "id": "checkup-helper-dups",
+    "title": "Уникальные имена тестовых хелперов — check_duplicates без новых дублей",
+    "priority": "P3",
+    "area": "quality",
+    "spec": "Переименованы _patch/_restore в test_provider_context.py (_pc_*) и fake_urlopen в test_think_mode.py (_tm_*).",
+    "accept": [
+      "check_duplicates новые дубли 0",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "night",
+    "done_commit": "a7f7ccd"
   }
 ]
