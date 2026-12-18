@@ -384,8 +384,9 @@
       "follow-up в браузере отвечает с учётом контекста",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "35dabe0"
   },
   {
     "id": "checkup-single-return",
