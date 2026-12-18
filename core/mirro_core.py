@@ -1059,11 +1059,12 @@ def try_generate(query, context=""):
 
 
 _THINK_MODE_SYSTEM = (
-    "Ты Mirro — дружелюбный русскоязычный помощник. Сначала подумай над "
-    "вопросом пошагово (это твоё внутреннее рассуждение), потом дай ясный, "
-    "краткий и точный ответ на русском языке. Не выдумывай факты и числа: "
+    "Ты Mirro — дружелюбный русскоязычный помощник. Подумай кратко (2–4 "
+    "предложения, это твоё внутреннее рассуждение), затем сразу дай ясный, "
+    "короткий и точный ответ на русском языке. Не выдумывай факты и числа: "
     "если не уверена — честно скажи об этом."
 )
+_THINK_MODE_MAX_TOKENS = 1000
 
 
 def _think_mode_requested(body):
@@ -1092,7 +1093,8 @@ def try_think_mode(prompt, context=""):
             history = str(context or "").strip()
             if history:
                 system = system + "\n\nИстория диалога (для контекста):\n" + history[-1500:]
-            out = _chat(query, system=system, think=True)
+            out = _chat(query, system=system, think=True,
+                        max_tokens=_THINK_MODE_MAX_TOKENS)
             if isinstance(out, dict) and str(out.get("content") or "").strip():
                 content = str(out.get("content")).strip()
                 rationale = str(out.get("reasoning") or "").strip()
@@ -3984,14 +3986,6 @@ def _seed_knowledge_graph():
             ("Закон", "защищает", "права"),
             ("Культура", "передаётся через", "традиции"),
         ])
-        # 1б) Проверенные факты (курируемые тройки algos/verified_facts.py)
-        try:
-            from algos.verified_facts import apply_verified_facts
-            vf_added = apply_verified_facts(kg)
-            if vf_added:
-                print(f"  Проверенных фактов в граф добавлено: {vf_added}")
-        except Exception:
-            pass
         # 2) Извлечение триплетов из малых текстовых корпусов (не из .py — код) 
         srcs = []
         for d in (DATA / "self_learned", DATA / "corpus_ready"):
@@ -4118,6 +4112,15 @@ def _seed_knowledge_graph():
             norm_added = _kgn.normalize_nodes(max_phrase_words=4, weight=0.4)
             if norm_added:
                 print(f"  Нормализовано узлов в понятия: {norm_added}")
+        except Exception:
+            pass
+        # Проверенные факты (курируемые тройки algos/verified_facts.py) добавляем
+        # после чистки/слияния, чтобы prune_noise и consolidate их не срезали
+        try:
+            from algos.verified_facts import apply_verified_facts
+            vf_added = apply_verified_facts(kg)
+            if vf_added:
+                print(f"  Проверенных фактов в граф добавлено: {vf_added}")
         except Exception:
             pass
         # Сохраняем граф на диск, чтобы знания не терялись при перезапуске

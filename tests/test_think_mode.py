@@ -29,6 +29,7 @@ class TestThinkModeCore(unittest.TestCase):
             seen["prompt"] = prompt
             seen["system"] = system
             seen["think"] = kwargs.get("think")
+            seen["max_tokens"] = kwargs.get("max_tokens")
             return {"content": "Небо синее из-за рассеяния света.",
                     "reasoning": "Свет рассеивается в атмосфере сильнее всего."}
 
@@ -43,7 +44,26 @@ class TestThinkModeCore(unittest.TestCase):
         self.assertTrue(any("qwen3" in s for s in res["thinking"]))
         self.assertEqual(seen["prompt"], "почему небо синее?")
         self.assertTrue(seen["think"])
+        self.assertEqual(seen["max_tokens"], 1000)
         self.assertIn("История диалога", seen["system"])
+
+    def test_providers_chat_reads_thinking_field(self):
+        import json
+        import urllib.request
+        payload = json.dumps({"message": {"content": "Ответ модели",
+                                          "thinking": "Рассуждение модели"}}).encode("utf-8")
+        response = type("R", (), {"__enter__": lambda self: self,
+                                  "__exit__": lambda self, *a: False,
+                                  "read": lambda self: payload})()
+        old = urllib.request.urlopen
+        urllib.request.urlopen = lambda req, timeout=None: response
+        try:
+            from scripts import providers
+            out = providers.chat("вопрос", think=True)
+        finally:
+            urllib.request.urlopen = old
+        self.assertEqual(out["content"], "Ответ модели")
+        self.assertEqual(out["reasoning"], "Рассуждение модели")
 
     def test_try_think_mode_without_reasoning_gets_honest_note(self):
         from scripts import providers

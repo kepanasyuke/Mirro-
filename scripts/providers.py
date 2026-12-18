@@ -307,7 +307,8 @@ def chat(prompt, system=None, timeout=CHAT_TIMEOUT, max_tokens=MAX_TOKENS,
         content = (msg.get("content") or "").strip()
         if content:
             out = {"content": content,
-                   "reasoning": (msg.get("reasoning") or "").strip()}
+                   "reasoning": (msg.get("thinking")
+                                 or msg.get("reasoning") or "").strip()}
     except (urllib.error.URLError, OSError, TimeoutError, ValueError):
         out = None
     return out
