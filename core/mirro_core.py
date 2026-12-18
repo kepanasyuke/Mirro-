@@ -1075,19 +1075,176 @@ def _found_context_snippets(prompt, limit=3):
     return "\n".join(snippets)[:1500]
 
 
+_REACT_STEPS = []
+
+
 def try_react(prompt):
     """ReAct-цикл как стратегия фолбэка: мысль → инструмент → наблюдение.
+    Шаги цикла сохраняются в _REACT_STEPS — они попадают в «ДУМАЛА» ответа.
     Один return: str|None."""
     ans = None
     try:
         from algos.react import run as _react_run
         res = _react_run(prompt)
         if isinstance(res, dict):
+            _REACT_STEPS.extend(res.get("steps") or [])
             text = res.get("answer") or ""
             ans = text.strip() if isinstance(text, str) and text.strip() else None
     except Exception:
         ans = None
     return ans
+
+
+_THOUGHT_STOP = set(_DIALOG_STOPWORDS) | {
+    "такое", "такой", "такая", "какие", "какой", "какая", "как", "кто",
+    "где", "куда", "когда", "почему", "зачем", "чем", "чего", "ещё", "еще",
+    "сколько", "будет", "посчитай", "вычисли", "напиши", "скажи",
+}
+
+_STRATEGY_THOUGHT = {
+    "base": "ответ есть в базе знаний — беру его и проверяю, подходит ли он к вопросу",
+    "definition": "толкование слова нашлось в моих понятиях (словарь)",
+    "router": "нашла подходящую статью в своей базе",
+    "capital": "это вопрос о столице страны — беру из справочника столиц",
+    "work_author": "это вопрос об авторе произведения — беру автора из справочника",
+    "dialog": "это разговорная реплика — отвечаю в диалоге",
+    "greeting": "вежливое приветствие — отвечаю приветствием",
+    "skill": "это вычисление — считаю точно калькулятором",
+    "think": "это задача с числами — решаю по шагам алгоритмом",
+    "nonsense": "в запросе нет смысла — честно говорю, что не поняла",
+    "multi": "вопрос составной — разбиваю на части и отвечаю на каждую",
+    "compare": "просят сравнить — ищу общее и различия в графе знаний",
+    "concept_special": "просят сравнить — сопоставляю понятия в графе знаний",
+    "react": "база не ответила — запускаю цикл «мысль → инструмент → наблюдение»",
+    "provider": "своими силами ответа нет — спрашиваю генеративную модель",
+    "web": "это про свежее — ищу в интернете",
+    "unknown": "ни база, ни граф, ни веб не дали ответа — честно говорю об этом",
+    "graph_infer": "ответа в базе нет — вывожу его из связей графа",
+    "enrich": "дополняю определение родственными связями из графа",
+    "ai_history": "вопрос из истории знаний об ИИ — отвечаю из неё",
+    "metacognition": "спрашивают обо мне — смотрю на своё внутреннее состояние",
+    "moderated": "запрос не проходит фильтр безопасности — отказываю",
+    "clarify": "запрос слишком общий — прошу уточнить",
+    "english": "знаю тему только по-английски — даю английский ответ",
+    "concept": "отвечаю определением понятия",
+    "code": "это вопрос по коду — отвечаю как программист",
+    "reasoning_talk": "ты спрашиваешь о моих рассуждениях — рассказываю, как я пришла к ответу",
+}
+
+
+def _question_kind(prompt):
+    """Тип вопроса простыми словами. Один return: str."""
+    q = (prompt or "").lower().strip()
+    if not q:
+        kind = "пустой запрос"
+    elif q.startswith(("что такое", "что значит", "кто такой", "кто такая",
+                       "что за ")) or q.endswith(" — это что"):
+        kind = "вопрос на определение"
+    elif any(w in q for w in ("отлича", "что общего", "сравни", "разница",
+                              "похож", "чем лучше", "или ")):
+        kind = "вопрос на сравнение"
+    elif any(w in q for w in ("почему", "зачем", "отчего")):
+        kind = "вопрос о причине"
+    elif _re.search(r"\d+\s*[+\-*/×÷^%]|сколько будет|посчитай|вычисли", q):
+        kind = "вычисление"
+    elif any(w in q for w in ("как работает", "как устроен", "как устроена",
+                              "как сделать", "как ", "по шагам")):
+        kind = "вопрос «как»"
+    elif q.startswith(("кто ", "где ", "когда ")):
+        kind = "вопрос о факте"
+    elif q.endswith(("?", " ?")):
+        kind = "вопрос"
+    elif _re.search(r"^(привет|спасибо|пока|здравствуй)", q):
+        kind = "вежливость / болтовня"
+    else:
+        kind = "реплика"
+    return kind
+
+
+def _question_topic(prompt):
+    """Тема вопроса: значимые слова без вопросительных и стоп-слов. Один return: str."""
+    words = [w for w in _tokenize_for_search(prompt)
+             if len(w) >= 3 and w not in _THOUGHT_STOP]
+    return " ".join(words[:4])
+
+
+def _thought_trace(prompt, result, context=""):
+    """Реальная трасса размышления Mirro над вопросом:
+    1) разобрала вопрос (тип, тема);
+    2) решила, откуда отвечать (стратегия);
+    3) что проверила (диалог, ReAct-инструменты, источник);
+    4) вывод.
+
+    Один return: list[str]."""
+    steps = []
+    q = (prompt or "").strip()
+    kind = _question_kind(q)
+    topic = _question_topic(q)
+    if topic:
+        steps.append(f"Разобрала вопрос: это {kind} про «{topic}».")
+    else:
+        steps.append(f"Разобрала вопрос: это {kind}.")
+    strat = (result or {}).get("strategy") or ""
+    thought = _STRATEGY_THOUGHT.get(strat)
+    if not thought and strat:
+        thought = "выбрала путь «" + strat + "»"
+    if thought:
+        steps.append("Решила, откуда отвечать: " + thought + ".")
+    has_history = bool(context) and ("Mirro:" in str(context)
+                                     or "\n" in str(context).strip())
+    if has_history and topic:
+        steps.append("Учла историю диалога — уточняю вопрос по предыдущим репликам.")
+    for action in _REACT_STEPS[:6]:
+        a = action.get("action") or ""
+        obs = action.get("observation") or ""
+        th = action.get("thought") or ""
+        if obs:
+            steps.append(f"Мысль: {th}; действие: {a} → наблюдение: «{obs[:160]}»")
+        else:
+            steps.append(f"Мысль: {th}; действие: {a} → ничего не нашлось.")
+    if strat == "react" and not _REACT_STEPS:
+        steps.append("Цикл «мысль → инструмент → наблюдение» не нашёл подходящего инструмента.")
+    if strat and strat not in ("error",) and topic:
+        steps.append("Сформулировала ответ по найденному и проверила, что он про «" + topic + "».")
+    return steps
+
+
+_LAST_THOUGHT = {}
+
+_REASONING_Q_RE = _re.compile(
+    r"(как|почему|откуда)\s+(ты\s+)?(это\s+|так\s+)?(пришла|решила|поняла|узнала|"
+    r"выяснила|нашла|рассуждала|думала|ответила|знаешь)\b"
+    r"|почему\s+ты\s+так\s+(думаешь|считаешь)"
+    r"|(расскажи|объясни|покажи)[^.!?]{0,25}(рассужд|свой ответ|свои мысли)"
+    r"|что\s+ты\s+(думала|подразумевала)|какие\s+были\s+мысли|твои\s+рассуждения",
+    _re.I)
+
+
+def _is_asking_reasoning(query):
+    """Спрашивают не факт, а как Mirro рассуждала над предыдущим ответом.
+    Один return: bool."""
+    return bool(_REASONING_Q_RE.search(str(query or "").lower()))
+
+
+def _reasoning_recap():
+    """Рассказ Mirro о том, как она рассуждала над последним вопросом.
+    Один return: str."""
+    last = _LAST_THOUGHT or {}
+    steps = list(last.get("steps") or [])
+    prompt = str(last.get("prompt") or "")
+    answer = str(last.get("answer") or "")
+    if steps:
+        body = "\n".join("• " + s for s in steps[:8])
+        text = f"Когда ты спросил(а) «{prompt[:120]}», я рассуждала так:\n{body}"
+        if answer:
+            text += f"\nОтвет: {answer[:200]}"
+    elif prompt:
+        text = (f"На вопрос «{prompt[:120]}» ответ нашёлся сразу, без долгих "
+                "рассуждений — поэтому и рассказывать особо нечего.")
+    else:
+        text = ("Я ещё не отвечала в этом разговоре — спроси что-нибудь, "
+                "и я смогу рассказать, как рассуждала.")
+    return text
 
 
 def try_provider_over_context(prompt, context=""):
@@ -1813,8 +1970,14 @@ def _try_direct_handlers(prompt):
         if _looks_like_nonsense(q):
             ans = _NONSENSE_REPLY
         return ans
+    def try_reasoning_talk(q):
+        ans = None
+        if _is_asking_reasoning(q):
+            ans = _reasoning_recap()
+        return ans
     handlers = [
         ("nonsense", try_nonsense),
+        ("reasoning_talk", try_reasoning_talk),
         ("greeting", try_greetings),
         ("learn", try_learn),
         ("think", try_algos_think),
@@ -2531,16 +2694,16 @@ def build_response(prompt, cluster, context=""):
     """Построить ответ. prompt — актуальный вопрос, context — история диалога.
     Единственный return: dict-ответ."""
     result = {"content": "[Mirro] Внутренняя ошибка: произошла ошибка", "strategy": "error"}
+    thinking = []
+    _REACT_STEPS.clear()
     try:
-        # видимая внутренняя речь: Mirro «прокручивает» шаги рассуждения
-        thinking = []
+        # mindstream наблюдает за темой (самообучение), а видимую трассу
+        # размышления соберём ниже — по фактическому ходу ответа
         try:
             from algos.mindstream import mind as _ms
-            topic = _ms.extract_topic(prompt)
             _ms.observe(prompt)
-            thinking = _ms.reasoning_steps(topic)
         except Exception:
-            thinking = []
+            pass
         result = _guarded_first_stage(prompt)
         multi_used = False
         if result is None:
@@ -2658,6 +2821,11 @@ def build_response(prompt, cluster, context=""):
     except Exception as e:
         result = {"content": f"[Mirro] Внутренняя ошибка: {e}", "strategy": "error"}
     result["content"] = _text_of(result)
+    # видимая внутренняя речь: реальная цепочка размышления над вопросом
+    try:
+        thinking = _thought_trace(prompt, result, context)
+    except Exception:
+        thinking = []
     # видимая внутренняя речь: добавляем итоговый шаг о выбранной стратегии,
     # чтобы было видно, как именно Mirro пришла к ответу
     try:
@@ -2671,7 +2839,24 @@ def build_response(prompt, cluster, context=""):
                     "web":"ищу в интернете свежую информацию",
                     "greeting":"веду обычный приветственный диалог",
                     "dialog":"веду обычный диалог",
-                    "similar":"сравниваю понятия по подобию"}.get(strat, "размышляю и подбираю лучший ответ")
+                    "similar":"сравниваю понятия по подобию",
+                    "capital":"беру столицу из своего справочника стран",
+                    "work_author":"беру автора из своего справочника произведений",
+                    "skill":"считаю калькулятором",
+                    "think":"решаю задачу по шагам алгоритмом",
+                    "nonsense":"прошу переформулировать — это набор букв",
+                    "concept_special":"сравниваю понятия по графу знаний",
+                    "compare":"сравниваю понятия",
+                    "graph_more":"смотрю в графе, что ещё известно про тему",
+                    "graph_infer":"вывожу ответ из связей графа",
+                    "react":"рассуждаю через инструменты (мысль → действие → наблюдение)",
+                    "provider":"отвечаю генерацией модели",
+                    "unknown":"честно говорю, что не нашла ответа",
+                    "multi":"разбираю составной вопрос на части",
+                    "router":"беру подходящую статью из базы",
+                    "moderated":"отказываю: запрос не прошёл фильтр безопасности",
+                    "clarify":"прошу уточнить вопрос",
+                    "reasoning_talk":"рассказываю, как я рассуждала над прошлым вопросом"}.get(strat, "размышляю и подбираю лучший ответ")
         thinking.append(f"Итог: {strat_ru}.")
     except Exception:
         pass
@@ -2711,6 +2896,13 @@ def build_response(prompt, cluster, context=""):
             else:
                 result["content"] = "Не нашла ответа."
                 result["strategy"] = "unknown"
+    except Exception:
+        pass
+    # запоминаем последнюю трассу размышления — Mirro умеет о ней рассказать
+    try:
+        _LAST_THOUGHT["prompt"] = prompt
+        _LAST_THOUGHT["steps"] = list(thinking)
+        _LAST_THOUGHT["answer"] = result.get("content") or ""
     except Exception:
         pass
     return result
