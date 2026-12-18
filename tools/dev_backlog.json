@@ -576,8 +576,9 @@
       "обычный чат не тормозит",
       "pytest tests -q зелёный"
     ],
-    "status": "todo",
-    "source": "user"
+    "status": "done",
+    "source": "user",
+    "done_commit": "9ed7ae3"
   },
   {
     "id": "checkup-duplicates",
