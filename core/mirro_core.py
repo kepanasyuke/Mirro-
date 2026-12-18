@@ -2182,6 +2182,87 @@ def _split_multipart(prompt, max_parts=4):
     return result
 
 
+def _norm_ws(text):
+    """Схлопывает пробелы и переводы строк. Один return: str."""
+    return " ".join(str(text or "").split())
+
+
+def _last_assistant_message(messages):
+    """Последний ответ ассистента из истории чата. Один return: str."""
+    answer = ""
+    for message in reversed(list(messages or [])):
+        if (isinstance(message, dict)
+                and str(message.get("role") or "").lower() in ("assistant", "bot")):
+            text = str(message.get("content") or "").strip()
+            if text:
+                answer = text
+                break
+    return answer
+
+
+def _first_sentence(text, limit=240):
+    """Первое предложение текста (с обрезкой до limit). Один return: str."""
+    raw = _norm_ws(text)
+    parts = _re.split(r"(?<=[.!?])\s+", raw) if raw else []
+    first = parts[0].strip() if parts else ""
+    if len(first) > limit:
+        cut = first[:limit]
+        space = cut.rfind(" ")
+        first = (cut[:space] if space > 60 else cut).rstrip(" ,;:-—") + "…"
+    return first
+
+
+def _rephrase_prev(prev_answer, topic=""):
+    """Пересказ прошлого ответа короче и проще, без ухода в чужую тему.
+    Один return: str."""
+    raw = _norm_ws(prev_answer)
+    result = ""
+    if raw:
+        sentences = [s.strip() for s in _re.split(r"(?<=[.!?])\s+", raw) if s.strip()]
+        chosen = sentences[0] if sentences else raw
+        t = str(topic or "").strip().lower()
+        if t:
+            stem = t[:max(4, len(t) - 2)]
+            picked = next((s for s in sentences if stem and stem in s.lower()), None)
+            if picked:
+                chosen = picked
+        lead = "Если коротко: " if len(sentences) > 1 else "Проще говоря: "
+        base = _first_sentence(chosen)
+        base = _re.sub(r"^(если коротко|проще говоря|другими словами)\s*:\s*",
+                       "", base, flags=_re.I)
+        result = lead + base
+        if result.lower() == raw.lower():
+            result = "Другими словами: " + base
+    return result
+
+
+def _followup_response(intent, topic, prev_answer):
+    """Быстрый детерминированный ответ на follow-up: «а что ещё?» (факты из
+    графа или честный отказ) и «переформулируй» (пересказ прошлого ответа).
+    Один return: dict|None."""
+    result = None
+    if intent == "rephrase":
+        text = _rephrase_prev(prev_answer, topic)
+        if text:
+            result = {"content": text, "strategy": "rephrase", "confidence": 0.55,
+                      "thinking": ["Пересказываю прошлый ответ короче и проще."]}
+    elif intent == "more":
+        text = ""
+        t = str(topic or "").strip()
+        if t:
+            try:
+                from algos.nlg import try_more
+                text = (try_more(f"что ещё известно про {t}")
+                        or try_more(f"а что ещё про {t}?") or "")
+            except Exception:
+                text = ""
+        if not text:
+            text = "Других проверенных фактов по этой теме у меня пока нет."
+        result = {"content": text, "strategy": "graph_more", "confidence": 0.55,
+                  "thinking": ["Смотрю, что ещё известно по теме."]}
+    return result
+
+
 def _enrich_followup(prompt, context):
     """Если реплика слишком короткая и без своей темы, обогащает её словами из
     истории диалога, чтобы поиск не ушёл в мусор. Также подхватывает «продолжение
@@ -3578,6 +3659,7 @@ class MirroAPI(BaseHTTPRequestHandler):
                             last_user = content
             prompt = last_user or " ".join(m.get("content", "") for m in messages)
             context = "\n".join(conversation)
+            follow = None
             # follow-up-намерения («а что ещё?», «переформулируй», «объясни»):
             # тема восстанавливается по репликам пользователя
             try:
@@ -3587,29 +3669,32 @@ class MirroAPI(BaseHTTPRequestHandler):
                     if isinstance(_m, dict) and str(_m.get("role") or "").lower() in ("user", "human"):
                         dstate.update(str(_m.get("content") or "").strip())
                 _intent, _topic = resolve_followup(prompt, dstate)
-                if _intent and _topic:
+                if _intent and (_topic or _intent == "rephrase"):
+                    prev_answer = _last_assistant_message(messages)
                     if _intent == "more":
+                        follow = _followup_response("more", _topic, prev_answer)
                         prompt = f"что ещё известно про {_topic}"
                     elif _intent == "explain":
                         prompt = f"объясни подробнее: {_topic}"
                     else:
+                        follow = _followup_response("rephrase", _topic, prev_answer)
                         prompt = f"скажи по-другому: {_topic}"
             except Exception:
-                pass
+                follow = None
             cluster = core.classify_task(prompt or context)
             t0 = time.time()
             response = None
             if _think_mode_requested(body):
                 response = try_think_mode(prompt, context)
                 if response is None:
-                    response = build_response(prompt, cluster, context)
+                    response = follow if follow is not None else build_response(prompt, cluster, context)
                     if isinstance(response, dict):
                         fallback_note = ("Режим размышления недоступен: локальная модель не "
                                          "ответила — честный откат на обычный ответ.")
                         response["thinking"] = [fallback_note] + list(response.get("thinking") or [])
                         response["reasoning"] = fallback_note
             if response is None:
-                response = build_response(prompt, cluster, context)
+                response = follow if follow is not None else build_response(prompt, cluster, context)
             try:
                 if response.get("strategy") in ("base",) and response.get("content"):
                     algo = _grab_algo()
