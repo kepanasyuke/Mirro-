@@ -1058,6 +1058,59 @@ def try_generate(query, context=""):
     return ans
 
 
+_THINK_MODE_SYSTEM = (
+    "Ты Mirro — дружелюбный русскоязычный помощник. Сначала подумай над "
+    "вопросом пошагово (это твоё внутреннее рассуждение), потом дай ясный, "
+    "краткий и точный ответ на русском языке. Не выдумывай факты и числа: "
+    "если не уверена — честно скажи об этом."
+)
+
+
+def _think_mode_requested(body):
+    """Запрошен ли режим размышления флагом think_mode или моделью mirro/think.
+    Один return: bool."""
+    requested = False
+    if isinstance(body, dict):
+        model = str(body.get("model") or "").strip().lower()
+        requested = bool(body.get("think_mode") or body.get("thinking_mode")
+                         or model in ("mirro/think", "think", "mirro-reasoning"))
+    return requested
+
+
+def try_think_mode(prompt, context=""):
+    """Режим размышления: локальная qwen3 с thinking (qwen3:4b, /api/chat).
+    Возвращает dict-ответ с reasoning модели или None, если модель недоступна
+    или не ответила (тогда _handle_chat делает честный откат на обычный ответ).
+    Один return: dict|None."""
+    result = None
+    query = str(prompt or "").strip()
+    if query:
+        try:
+            sys.path.insert(0, str(MIRRO_HOME))
+            from scripts.providers import chat as _chat
+            system = _THINK_MODE_SYSTEM
+            history = str(context or "").strip()
+            if history:
+                system = system + "\n\nИстория диалога (для контекста):\n" + history[-1500:]
+            out = _chat(query, system=system, think=True)
+            if isinstance(out, dict) and str(out.get("content") or "").strip():
+                content = str(out.get("content")).strip()
+                rationale = str(out.get("reasoning") or "").strip()
+                steps = ["Включён режим размышления: спрашиваю локальную модель qwen3 (thinking)."]
+                if rationale:
+                    steps.append("Рассуждение модели (кратко): "
+                                 + rationale[:200].replace("\n", " "))
+                else:
+                    steps.append("Модель ответила без развёрнутого рассуждения.")
+                result = {"content": content[:2500], "strategy": "think_mode",
+                          "confidence": 0.5,
+                          "reasoning": rationale[:3000] or "Модель дала ответ без текста рассуждения.",
+                          "thinking": steps}
+        except Exception:
+            result = None
+    return result
+
+
 def _found_context_snippets(prompt, limit=3):
     """Короткие фрагменты найденного в базе по вопросу — для генерации
     провайдером поверх контекста. Один return: str (может быть пустой)."""
@@ -3535,7 +3588,18 @@ class MirroAPI(BaseHTTPRequestHandler):
                 pass
             cluster = core.classify_task(prompt or context)
             t0 = time.time()
-            response = build_response(prompt, cluster, context)
+            response = None
+            if _think_mode_requested(body):
+                response = try_think_mode(prompt, context)
+                if response is None:
+                    response = build_response(prompt, cluster, context)
+                    if isinstance(response, dict):
+                        fallback_note = ("Режим размышления недоступен: локальная модель не "
+                                         "ответила — честный откат на обычный ответ.")
+                        response["thinking"] = [fallback_note] + list(response.get("thinking") or [])
+                        response["reasoning"] = fallback_note
+            if response is None:
+                response = build_response(prompt, cluster, context)
             try:
                 if response.get("strategy") in ("base",) and response.get("content"):
                     algo = _grab_algo()

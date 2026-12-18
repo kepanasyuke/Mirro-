@@ -369,6 +369,17 @@ html[data-theme="dark"] .think { color: #9aa0b5; }
 .send-btn:hover { transform: translateY(-1px); filter: brightness(1.1); box-shadow: 0 6px 20px rgba(108,92,231,.35); }
 .send-btn:active { transform: translateY(0) scale(.96); }
 .send-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+.think-btn {
+  height: 44px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--border2);
+  background: var(--surface2); color: var(--text2); font-size: var(--fs-ui); cursor: pointer;
+  transition: all .18s var(--ease); white-space: nowrap; flex-shrink: 0;
+}
+.think-btn:hover { border-color: var(--accent); color: var(--accent2); background: var(--accent-dim); }
+.think-btn.active {
+  border-color: var(--accent); color: #fff;
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  box-shadow: 0 4px 14px rgba(108,92,231,.3);
+}
 
 /* ===== Cards / dash ===== */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; padding: 20px 22px; }
@@ -588,6 +599,26 @@ function resetReaction() {
     }
   } catch (e) {}
 })();
+/* Режим размышления: обычный чат быстрый, размышление — только по кнопке */
+let thinkMode = false;
+try { thinkMode = localStorage.getItem('mirro_think_mode') === '1'; } catch (e) {}
+function applyThinkMode() {
+  const b = document.getElementById('thinkBtn');
+  if (b) {
+    b.classList.toggle('active', thinkMode);
+    b.setAttribute('aria-pressed', thinkMode ? 'true' : 'false');
+  }
+}
+function toggleThinkMode() {
+  thinkMode = !thinkMode;
+  try { localStorage.setItem('mirro_think_mode', thinkMode ? '1' : '0'); } catch (e) {}
+  applyThinkMode();
+  if (typeof toast === 'function') {
+    toast(thinkMode ? 'Режим размышления включён: локальная модель думает дольше (до пары минут).'
+                    : 'Режим размышления выключен.', 'ok');
+  }
+}
+document.addEventListener('DOMContentLoaded', applyThinkMode);
 </script>
 
 <!-- ===================== SIDEBAR ===================== -->
@@ -647,6 +678,7 @@ function resetReaction() {
     <div class="chat-input">
       <textarea id="inp" placeholder="Спроси что-нибудь у Mirro..." rows="1"></textarea>
       <div class="reaction-lamp" id="reactLamp" title="Mirro распознала ключевое слово"><i></i></div>
+      <button class="think-btn" id="thinkBtn" onclick="toggleThinkMode()" aria-pressed="false" title="Режим размышления: локальная qwen3 отвечает с пошаговым рассуждением (дольше обычного)">Размышлять</button>
       <button class="send-btn" id="sendBtn" onclick="sendChat()" aria-label="Отправить">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </button>
@@ -1034,6 +1066,7 @@ async function sendChat() {
   // Промежутки мышления: Mirro показывает этапы перед ответом
   const steps = ['Разбираю условие…', 'Подбираю алгоритм…', 'Считаю и проверяю…', 'Формулирую ответ…'];
   for (const s of steps) { typingText(s); await sleep(350); }
+  if (thinkMode) typingText('Размышляю: локальная модель думает — это может занять до пары минут…');
 
   try {
     // история диалога: последние 6 пар реплик, чтобы follow-up («а из чего она состоит?»)
@@ -1044,9 +1077,11 @@ async function sendChat() {
       if (h && h.a) ctxMessages.push({role: 'assistant', content: h.a});
     }
     ctxMessages.push({role: 'user', content: text});
+    const reqBody = {messages: ctxMessages};
+    if (thinkMode) reqBody.think_mode = true;
     const d = await apiFetch('/v1/chat/completions', {
       method: 'POST', headers: {'Content-Type': 'application/json', ...AUTH_HDR},
-      body: JSON.stringify({messages: ctxMessages})
+      body: JSON.stringify(reqBody)
     });
     const reply = d.choices?.[0]?.message?.content || 'Нет ответа';
     const reasoning = d.choices?.[0]?.message?.reasoning || d.choices?.[0]?.message?.reasoning_content || '';
