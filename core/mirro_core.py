@@ -1917,6 +1917,17 @@ def _try_direct_handlers(prompt):
         except Exception:
             ans = None
         return ans
+    def try_why_curated(q):
+        # курируемые причины («почему память важна для обучения») точнее
+        # общего concept_special, который отвечает ближайшим планом из корпуса
+        ans = None
+        try:
+            from algos.knowledge_graph import _WHY_REASONS, _extract_why_concept, try_why as _f
+            if _extract_why_concept(q) in _WHY_REASONS:
+                ans = _f(q)
+        except Exception:
+            ans = None
+        return ans
     def try_function_knowledge(q):
         ans = None
         try:
@@ -2063,6 +2074,8 @@ def _try_direct_handlers(prompt):
         ("dialog", try_dialog),
         ("capital", try_capital),
         ("work_author", try_work_author),
+        # курируемые причины — раньше общего concept_special
+        ("why", try_why_curated),
         # сравнение, связи, причина, подсчёт и статистика — до общего определения,
         # иначе ответ на любое упоминание темы съедает их
         ("concept_special", try_concept_special),

@@ -55,6 +55,15 @@ class TestGapDescriptions(unittest.TestCase):
 
 
 class TestMemoryLearningFact(unittest.TestCase):
+    def test_why_memory_answers_from_curated_reasons(self):
+        from core import mirro_core as mc
+        res = mc._try_direct_handlers("почему память важна для обучения")
+        self.assertIsNotNone(res)
+        content = res.get("content", "")
+        self.assertIn("потому что", content)
+        self.assertIn("сохранения", content)
+        self.assertNotIn("держать то, чем пользуешься", content)
+
     def test_curated_fact_added(self):
         import corpus_facts
         questions = {q: a for q, a in corpus_facts.FACTS}
