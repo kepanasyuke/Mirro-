@@ -8,7 +8,10 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from algos.knowledge_cleanup import _canonical_name, _norm_variant, dedupe_node_variants  # noqa: E402
+from algos.knowledge_cleanup import (  # noqa: E402
+    _canonical_name, _norm_variant, clean_graph_junk, dedupe_node_variants,
+    junk_node_names,
+)
 from algos.knowledge_graph import KnowledgeGraph  # noqa: E402
 
 
@@ -71,6 +74,54 @@ class TestKnowledgeCleanup(unittest.TestCase):
 
     def test_none_graph_is_safe(self):
         self.assertEqual(dedupe_node_variants(None), 0)
+
+
+class TestGraphJunkCleanup(unittest.TestCase):
+    def _junk_graph(self):
+        graph = KnowledgeGraph()
+        graph.add_node("память")
+        graph.add_node("хаос")
+        graph.add_node("а")
+        graph.add_node("42")
+        graph.add_edge("память", "связано_с", "хаос", weight=0.2)
+        graph.add_edge("память", "связано_с", "понятие", weight=0.8)
+        graph.edges[("память", "связано_с", "память")] = 1.0
+        graph.add_edge("а", "связано_с", "хаос", weight=0.2)
+        graph.add_edge("42", "равен", "ответ", weight=1.0)
+        graph.add_edge("память", "влияет на", "хаос", weight=0.1)
+        return graph
+
+    def test_junk_node_names(self):
+        graph = self._junk_graph()
+        names = set(junk_node_names(graph))
+        self.assertEqual(names, {"а", "42"})
+
+    def test_clean_removes_loops_weak_noise_and_junk(self):
+        graph = self._junk_graph()
+        result = clean_graph_junk(graph)
+        self.assertEqual(result, {"self_loops": 1, "junk_nodes": 2, "weak_edges": 2})
+        self.assertFalse(graph.has_edge("память", "связано_с", "память"))
+        self.assertFalse(graph.has_edge("память", "связано_с", "хаос"))
+        self.assertTrue(graph.has_edge("память", "связано_с", "понятие"))
+        # слабое ребро с другим предикатом не трогаем
+        self.assertTrue(graph.has_edge("память", "влияет на", "хаос"))
+        self.assertNotIn("а", graph.nodes)
+        self.assertNotIn("42", graph.nodes)
+        self.assertNotIn(("42", "равен", "ответ"), graph.edges)
+
+    def test_clean_rebuilds_neighbours_and_is_idempotent(self):
+        graph = self._junk_graph()
+        clean_graph_junk(graph)
+        pairs = {(pred, dst) for pred, dst, _w in graph.neighbors("память")}
+        self.assertIn(("связано_с", "понятие"), pairs)
+        self.assertNotIn(("связано_с", "хаос"), pairs)
+        self.assertIn(("влияет на", "хаос"), pairs)
+        again = clean_graph_junk(graph)
+        self.assertEqual(again, {"self_loops": 0, "junk_nodes": 0, "weak_edges": 0})
+
+    def test_clean_none_is_safe(self):
+        self.assertEqual(clean_graph_junk(None),
+                         {"self_loops": 0, "junk_nodes": 0, "weak_edges": 0})
 
 
 if __name__ == "__main__":
