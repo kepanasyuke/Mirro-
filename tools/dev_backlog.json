@@ -273,6 +273,21 @@
     ]
   },
   {
+    "id": "mindstream-tidy",
+    "title": "Чистка mindstream от тестового мусора и дублей, дедуп при записи",
+    "priority": "P1",
+    "area": "quality",
+    "spec": "tools/knowledge_quality.py --tidy [--apply] с бэкапом; MindStream.learn_new_pair дедуплицирует и фильтрует заглушки; под pytest самообучение в боевые данные отключено.",
+    "accept": [
+      "mindstream 54.9 МБ → 1.16 МБ",
+      "битых строк и коротких ответов 0",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "4b34f77"
+  },
+  {
     "id": "nlg-from-triples",
     "title": "Шаблонная генерация ответа из фактов графа",
     "priority": "P1",
@@ -476,6 +491,21 @@
     "done_commit": "e9392c0"
   },
   {
+    "id": "gap-queue-descriptions",
+    "title": "Пробелы gap_queue: русские описания и алиасы + почему память важна",
+    "priority": "P2",
+    "area": "knowledge",
+    "spec": "RU_TEXT и RU_KEYS для angler/flesh/peck/snare/fissure; убрана пара Викиданных fissure→фиссурелла; факт «почему память важна для обучения» в corpus_facts; try_why_curated раньше concept_special.",
+    "accept": [
+      "что такое расщелина и what is fissure отвечают про трещину",
+      "dialog_eval 10/10",
+      "pytest tests -q зелёный"
+    ],
+    "status": "done",
+    "source": "user",
+    "done_commit": "2e2d81f"
+  },
+  {
     "id": "graph-variant-dedupe",
     "title": "Чистка дублей узлов графа: ё/е, дефис/пробел",
     "priority": "P2",
@@ -665,33 +695,18 @@
     "note": "сделано вручную 13.12: --json в обоих режимах"
   },
   {
-    "id": "gap-queue-descriptions",
-    "title": "Пробелы gap_queue: русские описания и алиасы + почему память важна",
-    "priority": "P2",
-    "area": "knowledge",
-    "spec": "RU_TEXT и RU_KEYS для angler/flesh/peck/snare/fissure; убрана пара Викиданных fissure→фиссурелла; факт «почему память важна для обучения» в corpus_facts; try_why_curated раньше concept_special.",
-    "accept": [
-      "что такое расщелина и what is fissure отвечают про трещину",
-      "dialog_eval 10/10",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "2e2d81f"
-  },
-  {
-    "id": "mindstream-tidy",
-    "title": "Чистка mindstream от тестового мусора и дублей, дедуп при записи",
+    "id": "ru-coverage-batch",
+    "title": "Русское покрытие: +258 описаний (51.1% → 55.7%)",
     "priority": "P1",
-    "area": "quality",
-    "spec": "tools/knowledge_quality.py --tidy [--apply] с бэкапом; MindStream.learn_new_pair дедуплицирует и фильтрует заглушки; под pytest самообучение в боевые данные отключено.",
+    "area": "knowledge",
+    "spec": "RU_TEXT: 80 качеств/наукa + 178 понятий (язык, математика, поэтика, инструменты, природа); RU_KEYS-алиасы для первой партии; исправлен общий алиас «себя» (self-reliance → metacognition).",
     "accept": [
-      "mindstream 54.9 МБ → 1.16 МБ",
-      "битых строк и коротких ответов 0",
-      "pytest tests -q зелёный"
+      "русский текст ≥55%",
+      "pytest tests -q зелёный",
+      "qa_cases 14/14"
     ],
     "status": "done",
     "source": "user",
-    "done_commit": "4b34f77"
+    "done_commit": "edcde71"
   }
 ]
