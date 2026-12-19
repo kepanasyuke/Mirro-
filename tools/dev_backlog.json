@@ -1,712 +1,755 @@
 [
-  {
-    "id": "dialog-calc-question-mark",
-    "title": "Калькулятор: знак вопроса в конце выражения",
-    "priority": "P0",
-    "area": "dialogue",
-    "spec": "algos/skills/calculator.py _to_expr игнорирует ? и !, иначе «сколько будет 2 + 2?» не считался.",
-    "accept": [
-      "сколько будет 2 + 2? -> 2+2 = 4",
-      "тесты calc зелёные"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-capitals",
-    "title": "Столицы стран: «столица России» -> Москва",
-    "priority": "P0",
-    "area": "dialogue",
-    "spec": "Обработчик try_capital: «столица России», «какая столица у Японии» -> «Столица России — Москва». Ответ не режется гейтом answer_looks_bad (strategy=capital).",
-    "accept": [
-      "столица России -> Москва",
-      "что такое столица -> определение"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-followup-pronoun",
-    "title": "Диалог: местоимения в коротких репликах",
-    "priority": "P0",
-    "area": "dialogue",
-    "spec": "Алиас a из чего она состоит после вопроса о воде отвечает про воду. _enrich_followup заменяет местоимения темой предыдущего вопроса; build_response пробует прямые обработчики на обогащённом промпте.",
-    "accept": [
-      "короткая реплика с местоимением разрешается в тему",
-      "регресс зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "exact-word-priority",
-    "title": "Точная словоформа важнее стема в поиске",
-    "priority": "P0",
-    "area": "retrieval",
-    "spec": "При ранжировании кандидатов отдавать приоритет точному совпадению слова, затем лемме, затем стему. Убирает коллизии кабан/кабачок, комар/команда, плов/пловец, берет/берег, стол/столица.",
-    "accept": [
-      "запросы по этим словам не отвечают чужим понятием",
-      "регресс зелёный"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "done_commit": "967f147"
-  },
-  {
-    "id": "regen-endpoint",
-    "title": "Перегенерация: POST /v1/regenerate",
-    "priority": "P0",
-    "area": "generation",
-    "spec": "В core/mirro_core.py добавить маршрут POST /v1/regenerate: body {query, response}; повторить поиск (search_tfidf top_n=8) и вернуть JSON {content} с альтернативным ответом, отличным от response; если альтернативы нет — пересказать прошлый ответ коротко. Пустой query → 400. Зарегистрировать в do_POST.",
-    "accept": [
-      "POST /v1/regenerate отвечает 200 и полем content",
-      "content не пуст и отличается от response",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "cba525b",
-    "note": "POST /v1/regenerate: qwen3 chat + fallback; пустое тело -> 400 (19973b8)"
-  },
-  {
-    "id": "regen-ui",
-    "title": "Кнопка «Перегенерировать» в чате",
-    "priority": "P0",
-    "area": "ui",
-    "spec": "В web/index.html у сообщений бота в .acts добавить кнопку «↻ Перегенерировать» рядом с «Улучшить» и функцию regen(btn): берёт lastQuery и текст пузыря, шлёт POST /v1/regenerate {query, response}, заменяет bubble.innerHTML на d.content; ошибка → toast.",
-    "accept": [
-      "кнопка regen присутствует в addMsg",
-      "вызывается /v1/regenerate",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "30f1aee"
-  },
-  {
-    "id": "semantic-retrieval",
-    "title": "Гибридный поиск: BM25 + cosine по CBOW-эмбеддингам",
-    "priority": "P0",
-    "area": "retrieval",
-    "spec": "В _search_best/search_tfidf добавить семантический скор из готовых CBOW-эмбеддингов (scripts/algorithms.py) и смешать его с лексическим (например 0.7 лексика + 0.3 cosine). Без новых зависимостей.",
-    "accept": [
-      "pytest tests -q проходит",
-      "на 10 эталонных вопросах ответ не хуже текущего"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "done_commit": "15cbda5"
-  },
-  {
-    "id": "think-provider",
-    "title": "Генерация локальной instruct-моделью",
-    "priority": "P0",
-    "area": "generation",
-    "spec": "В scripts/providers.py добавить generate(prompt, system=None, temperature=0.7, max_tokens=300): вызывает local(...) и возвращает текст или None. В core/mirro_core.py добавить try_generate(query, context='') и использовать его в _fallback_chain перед try_provider.",
-    "accept": [
-      "generate возвращает строку или None",
-      "без локальной модели поведение не меняется",
-      "pytest tests/test_providers.py -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "28abf69"
-  },
-  {
-    "id": "dialog-authors",
-    "title": "Кто написал / автор произведения",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "Обработчик try_work_author: «кто написал войну и мир?», «кто автор романа ...» -> «Война и мир» написал Лев Толстой. Мини-словарь классики; вопросах о слове («что такое война») не перехватывает.",
-    "accept": [
-      "ответcalled work_author",
-      "что такое война по-прежнему определение"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-daemon",
-    "title": "Java-демон диалогов: периодический прогон зонда",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "daemon/DialogDaemon.java периодически (intervalMinutes) запускает tools/dialog_probe.py, логирует итог и id багов в logs/dialog_daemon.log. Конфиг daemon/dialog.properties. Один экземпляр (daemon/dialog.lock), стоп по daemon/dialog.stop.flag.",
-    "accept": [
-      "javac daemon/DialogDaemon.java компилируется",
-      "лог содержит итог и id багов"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-logs",
-    "title": "Лог диалогов для будущего обучения",
-    "priority": "P1",
-    "area": "data",
-    "spec": "В core/mirro_core.py _handle_chat писать каждую реплику в data/dialogue_log.jsonl: {ts, query, response, strategy, confidence, context_len}. Файл локальный, ротация при >20 МБ (переименовать в .1). Тесты tests/test_dialog_logs.py.",
-    "accept": [
-      "после ответа появляется запись в data/dialogue_log.jsonl",
-      "ротация работает",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "e064f13"
-  },
-  {
-    "id": "dialog-nds",
-    "title": "НДС в базе знаний",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "algos/module_knowledge.py: запись _ндс (налог на добавленную стоимость); «что такое НДС» отвечает определением.",
-    "accept": [
-      "что такое НДС -> НДС ... добавочную стоимость"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialog-probe",
-    "title": "Диалоговый зонд: вопросы, контекст, проверка ожиданий",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "tools/dialog_probe.py гоняет набор вопросов и диалогов через /v1/chat/completions: самоидентификация, болтовня, факты, арифметика, сравнения, составные, follow-up с местоимениями, опечатки. Пишет отчёт tools/dialog_report.json (total/ok/failed, причины).",
-    "accept": [
-      "python tools/dialog_probe.py пишет отчёт",
-      "баги видны в failures с причинами"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "PENDING"
-  },
-  {
-    "id": "dialogue-state",
-    "title": "Состояние диалога и follow-up",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "Создать algos/dialogue_state.py: класс DialogueState (update, topic, entities) и resolve_followup(text) для «а что ещё?», «переформулируй», «объясни» → (intent, topic). Тесты tests/test_dialogue_state.py. В core/mirro_core.py _handle_chat использовать resolve_followup перед build_response.",
-    "accept": [
-      "tests/test_dialogue_state.py проходит",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "3210cb9"
-  },
-  {
-    "id": "embedding-coverage",
-    "title": "Расширить словарь CBOW-эмбеддингов (50k стемов мало)",
-    "priority": "P1",
-    "area": "retrieval",
-    "status": "done",
-    "source": "session",
-    "spec": "sentence_similarity часто возвращает 0.0 из-за разреженного словаря; расширить обучение CBOW на частые бытовые слова или добавить фолбэк на символьные n-граммы.",
-    "accept": [
-      "доля ненулевых sim на 20 бытовых вопросах выше 50%",
-      "pytest зелёный"
-    ],
-    "note": "выполняет фоновый агент 11-12.12",
-    "done_commit": "e125c4c"
-  },
-  {
-    "id": "embeddings-ollama",
-    "title": "Эмбеддинги bge-m3 через Ollama",
-    "priority": "P1",
-    "area": "retrieval",
-    "spec": "В scripts/providers.py добавить embed(texts, model='bge-m3'): POST http://127.0.0.1:11434/api/embed, возвращает список векторов или None. В core/mirro_core.py _semantic_rerank_results использовать embed для sentence similarity (косинус) с откатом на старый способ, если Ollama недоступна. Тесты tests/test_embeddings_ollama.py.",
-    "accept": [
-      "embed возвращает векторы или None",
-      "rerank не ломается без Ollama",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "75e9a70",
-    "note": "embed() bge-m3 в providers.py; косинус bge-m3 в _semantic_rerank_results"
-  },
-  {
-    "id": "followup-quick-replies",
-    "title": "Быстрые ответы на follow-up «а что ещё?» и «переформулируй»",
-    "priority": "P1",
-    "area": "dialogue",
-    "spec": "Тема из 3 букв (НДС); детерминированные ответы в _handle_chat: rephrase пересказывает прошлый ответ короче, more даёт факт из nlg.try_more или честный отказ; без ухода в чужую тему.",
-    "accept": [
-      "dialog_eval.py 10/10 passed",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "night",
-    "done_commit": "a650c99"
-  },
-  {
-    "id": "index-limits",
-    "title": "Расширить покрытие индекса (100k/1.5M при базе 2.79M)",
-    "priority": "P1",
-    "area": "retrieval",
-    "spec": "Разобраться, включён ли MIRRO_LITE; поднять MAX_INMEMORY_EXAMPLES / перейти на сегментный поиск вне памяти, чтобы искались все примеры базы.",
-    "accept": [
-      "индекс отдаёт >1.5M примеров или честно логирует cap",
-      "RAM в пределах"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "note": "агент работает 12.12"
-  },
-  {
-    "id": "llm-executor",
-    "title": "LLM-исполнитель задач в демоне (патчи + тесты + откат)",
-    "priority": "P1",
-    "area": "infra",
-    "status": "done",
-    "source": "session",
-    "spec": "tools/dev_executor.py: берёт задачу из бэклога, просит unified diff у провайдера, проверяет пути, применяет git apply, гоняет тесты, коммитит при успехе или откатывает. Активируется после добавления ключа в core/providers_secret.json.",
-    "accept": [
-      "без ключа не меняет репозиторий",
-      "патч вне allowlist отклоняется",
-      "при падении тестов откат"
-    ]
-  },
-  {
-    "id": "mindstream-tidy",
-    "title": "Чистка mindstream от тестового мусора и дублей, дедуп при записи",
-    "priority": "P1",
-    "area": "quality",
-    "spec": "tools/knowledge_quality.py --tidy [--apply] с бэкапом; MindStream.learn_new_pair дедуплицирует и фильтрует заглушки; под pytest самообучение в боевые данные отключено.",
-    "accept": [
-      "mindstream 54.9 МБ → 1.16 МБ",
-      "битых строк и коротких ответов 0",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "4b34f77"
-  },
-  {
-    "id": "nlg-from-triples",
-    "title": "Шаблонная генерация ответа из фактов графа",
-    "priority": "P1",
-    "area": "generation",
-    "spec": "Собирать ответ из триплетов (объект-признак-значение) вместо сырых кусков, с шаблонами по типу вопроса.",
-    "accept": [
-      "ответы на why/как собраны из фактов",
-      "нет заглушек при наличии фактов"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "done_commit": "4fe127f"
-  },
-  {
-    "id": "pair-generator",
-    "title": "Генератор пар из графа существующих сравнений",
-    "priority": "P1",
-    "area": "data",
-    "status": "done",
-    "source": "session",
-    "spec": "tools/pair_generator.py: соседи по графу сравнений + текст из what; пул пополняется автоматически.",
-    "accept": [
-      "пул > 0 после запуска",
-      "воркер потребляет пул"
-    ]
-  },
-  {
-    "id": "provider-context",
-    "title": "Передавать историю диалога провайдеру",
-    "priority": "P1",
-    "area": "generation",
-    "spec": "В core/mirro_core.py пробросить context (историю диалога) из build_response через _answer_by_search_stages и _search_answer в _fallback_chain и try_provider: try_provider(prompt, context=context). Диалог должен учитывать предыдущие реплики. Тесты tests/test_provider_context.py.",
-    "accept": [
-      "context доходит до try_provider",
-      "без context поведение прежнее",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "2d5045c"
-  },
-  {
-    "id": "provider-generation",
-    "title": "Генерация через провайдера поверх найденного контекста",
-    "priority": "P1",
-    "area": "generation",
-    "spec": "Если в базе нет прямого ответа — отдать найденный контекст провайдеру (scripts/providers) и вернуть сгенерированный ответ с честной уверенностью.",
-    "accept": [
-      "без ключей поведение не меняется",
-      "с ключом ответ лучше заглушки"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "done_commit": "2d5045c"
-  },
-  {
-    "id": "react-core",
-    "title": "ReAct-цикл: мысль → инструмент → наблюдение",
-    "priority": "P1",
-    "area": "reasoning",
-    "spec": "Создать algos/react.py: run(prompt, tools=None, max_steps=5) — цикл мысль→действие→наблюдение над инструментами search_base, graph_lookup, compare, calculator; возвращает {steps, answer, sources}. Тесты tests/test_react.py. Подключить в core/mirro_core.py в _fallback_chain как стратегию react, если база не ответила.",
-    "accept": [
-      "tests/test_react.py проходит",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "885791e"
-  },
-  {
-    "id": "skills-registry",
-    "title": "Реестр навыков Mirro (algos/skills)",
-    "priority": "P1",
-    "area": "features",
-    "status": "done",
-    "done_commit": "946a2f2",
-    "source": "session",
-    "spec": "Подключаемые умения: SKILLS + try_skill раньше базовых стратегий; первый навык — перевод единиц.",
-    "accept": [
-      "try_skill отвечает на перевод единиц",
-      "pytest tests/test_skills.py зелёный"
-    ]
-  },
-  {
-    "id": "think-model-switch",
-    "title": "qwen3:4b как локальная чат-модель с thinking",
-    "priority": "P1",
-    "area": "generation",
-    "spec": "В scripts/providers.py добавить CHAT_MODEL = MIRRO_CHAT_MODEL или 'qwen3:4b', функцию chat(prompt, system=None, think=True): вызов /api/chat Ollama, возвращает (content, reasoning) или None; в core/mirro_core.py try_generate использовать chat() и сохранять reasoning в результат. Тесты tests/test_chat_model.py.",
-    "accept": [
-      "chat возвращает content и reasoning",
-      "без qwen3:4b откат на local",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "75e9a70",
-    "note": "chat() с qwen3:4b и think=True через /api/chat; keep_alive 0s"
-  },
-  {
-    "id": "thought-trace",
-    "title": "Реальная трасса размышления в «ДУМАЛА»",
-    "priority": "P1",
-    "area": "reasoning",
-    "spec": "Заменить шаблонные шаги mindstream.reasoning_steps в build_response на реальную трассу: разбор вопроса (тип, тема) → выбор источника (стратегия) → что проверено (источник, ReAct-шаги) → вывод. Шаги идут в thinking → reasoning_content/reasoning → блок «ДУМАЛА».",
-    "accept": [
-      "«ДУМАЛА» показывает шаги, специфичные для вопроса (тип, тема, стратегия)",
-      "для react-ответов в трассу попадают шаги мысль→действие→наблюдение",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "9810c5d"
-  },
-  {
-    "id": "web-dialog-context",
-    "title": "Контекст диалога в веб-чате",
-    "priority": "P1",
-    "area": "ui",
-    "spec": "web/index.html sendChat отправляет в /v1/chat/completions только последнюю реплику — история диалога не уходит, поэтому follow-up («а из чего она состоит?») в браузере не работают. Передавать в messages последние реплики из history/localStorage; проверить, что после «что такое вода?» вопрос «а из чего она состоит?» отвечает про воду.",
-    "accept": [
-      "sendChat передаёт историю сообщений",
-      "follow-up в браузере отвечает с учётом контекста",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "35dabe0"
-  },
-  {
-    "id": "checkup-single-return",
-    "title": "Нарушения правила «один return» из LINTER.md",
-    "priority": "P2",
-    "area": "quality",
-    "status": "done",
-    "source": "checkup",
-    "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nСканировано функций: 2727\nНарушений: 435",
-    "accept": [
-      "python tools/check_single_return.py завершается кодом 0",
-      "pytest tests -q зелёный"
-    ],
-    "note": "13.12: -347 из 459, осталось 112 (только knowledge_graph.py 111 и concepts.build 1)",
-    "done_commit": "00fca1f"
-  },
-  {
-    "id": "confidence-calibration",
-    "title": "Калибровка уверенности",
-    "priority": "P2",
-    "area": "quality",
-    "spec": "Сопоставить confidence_from_score с фактической точностью на эталонах, поправить пороги.",
-    "accept": [
-      "уверенность ниже 40% реально реже верна",
-      "нет ложных 90%+"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "note": "агент работает 12.12"
-  },
-  {
-    "id": "critic-verify",
-    "title": "Критик ответа перед выдачей",
-    "priority": "P2",
-    "area": "quality",
-    "spec": "В core/mirro_core.py добавить _verify_answer(query, answer, prev='') -> bool: не пусто, не повторяет prev дословно, проходит answer_looks_bad. В build_response при провале один раз повторить прямой обработчик, иначе честное «Не нашла ответа». Тесты tests/test_critic.py.",
-    "accept": [
-      "tests/test_critic.py проходит",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "9cd62ef"
-  },
-  {
-    "id": "db-dedup",
-    "title": "Чистка и дедупликация базы примеров",
-    "priority": "P2",
-    "area": "quality",
-    "spec": "Найти дубликаты и шаблонный шум в processed/*.jsonl, подготовить отчёт без удаления данных.",
-    "accept": [
-      "отчёт с числом дублей",
-      "ничего не удалено без подтверждения"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "note": "выполняет фоновый агент 11-12.12",
-    "done_commit": "8dfd9a0"
-  },
-  {
-    "id": "dialog-bench",
-    "title": "Набор диалоговых сценариев",
-    "priority": "P2",
-    "area": "quality",
-    "spec": "Создать tools/dialog_eval.py и tests/test_dialog_eval.py: 10 сценариев по 5 реплик (повторный вопрос, «а что ещё?», «переформулируй», незнакомое понятие); проверки — нет дословного повтора ответа, на незнакомое — не выдумка. Печатать сводку passed/total.",
-    "accept": [
-      "python tools/dialog_eval.py печатает сводку",
-      "tests/test_dialog_eval.py проходит",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "e9392c0"
-  },
-  {
-    "id": "gap-queue-descriptions",
-    "title": "Пробелы gap_queue: русские описания и алиасы + почему память важна",
-    "priority": "P2",
-    "area": "knowledge",
-    "spec": "RU_TEXT и RU_KEYS для angler/flesh/peck/snare/fissure; убрана пара Викиданных fissure→фиссурелла; факт «почему память важна для обучения» в corpus_facts; try_why_curated раньше concept_special.",
-    "accept": [
-      "что такое расщелина и what is fissure отвечают про трещину",
-      "dialog_eval 10/10",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "2e2d81f"
-  },
-  {
-    "id": "graph-variant-dedupe",
-    "title": "Чистка дублей узлов графа: ё/е, дефис/пробел",
-    "priority": "P2",
-    "area": "knowledge",
-    "spec": "algos/knowledge_cleanup.py: слияние узлов-вариантов в канонический (ё/дефис), перенос рёбер, один _rebuild_adj; вызывается в seeding после normalize_nodes и до сохранения.",
-    "accept": [
-      "дублей-вариантов в графе 0",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "night",
-    "done_commit": "e585458"
-  },
-  {
-    "id": "knowledge-quality",
-    "title": "Качество знаний: проверенные факты, чистка дублей и шума",
-    "priority": "P2",
-    "area": "data",
-    "spec": "Пополнять граф и базу проверенными фактами, чистить дубли и шум (учитывать baseline дублей/single-return и лог диалогов), следить за качеством записей: регулярный отчёт о качестве знаний.",
-    "accept": [
-      "есть регулярная проверка/отчёт о качестве знаний",
-      "граф и база пополняются проверенными фактами",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "fda7068"
-  },
-  {
-    "id": "multi-hop-graph",
-    "title": "Двухшаговый вывод по графу",
-    "priority": "P2",
-    "area": "reasoning",
-    "spec": "В algos/graph_infer.py добавить infer_two_hop(topic, graph=None, limit=3): цепочки topic → Y → Z по рёбрам с весами, ответ «topic связано с Z через Y». Не подменять прямые факты. Тесты tests/test_two_hop.py.",
-    "accept": [
-      "tests/test_two_hop.py проходит",
-      "прямые факты не меняются",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "e03254c"
-  },
-  {
-    "id": "night-quality-report",
-    "title": "Блок «Качество знаний» в утренней сводке",
-    "priority": "P2",
-    "area": "data",
-    "spec": "tools/night_status.py рефакторен в main/_ns_build_report; в NIGHT-RUN-REPORT.md добавляется вывод tools/knowledge_quality.py --no-debt-scan.",
-    "accept": [
-      "tests/test_night_status.py зелёный",
-      "сводка содержит блок Качество знаний"
-    ],
-    "status": "done",
-    "source": "night",
-    "done_commit": "a3dba02"
-  },
-  {
-    "id": "quality-eval",
-    "title": "Набор эталонных вопросов и метрика качества",
-    "priority": "P2",
-    "area": "quality",
-    "spec": "tools/ru_eval.py расширить до набора вопрос-эталон и считать точность/покрытие; добавить в регресс порог.",
-    "accept": [
-      "метрика печатается",
-      "падение метрики ломает тест"
-    ],
-    "status": "done",
-    "source": "analysis",
-    "note": "выполняет фоновый агент 11-12.12",
-    "done_commit": "8502d83"
-  },
-  {
-    "id": "react-expand",
-    "title": "Рассуждающий контур: ReAct-инструменты и критик для сложных вопросов",
-    "priority": "P2",
-    "area": "reasoning",
-    "spec": "Расширить algos/react.py и его применение: новые инструменты (единицы, infer_two_hop, сравнение), запускать ReAct для вопросов без прямого ответа и показывать шаги в «ДУМАЛА»; ответ проверять _verify_answer/answer_looks_bad и guard'ом на выдуманные числа.",
-    "accept": [
-      "ReAct покрывает больше типов вопросов",
-      "шаги ReAct видны в трассе размышления",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "d7c2e49"
-  },
-  {
-    "id": "reasoning-ui",
-    "title": "Реальное «ДУМАЛА» из reasoning_content",
-    "priority": "P2",
-    "area": "ui",
-    "spec": "В core/mirro_core.py пробрасывать reasoning_content ответа модели в поле reasoning ответа API; в web/index.html показывать его в блоке «ДУМАЛА». Если reasoning пуст — прежнее поведение.",
-    "accept": [
-      "reasoning попадает в payload чата",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "428eed8"
-  },
-  {
-    "id": "regen-alternatives",
-    "title": "Несколько вариантов при перегенерации",
-    "priority": "P2",
-    "area": "ui",
-    "spec": "В web/index.html кнопка «↻ Перегенерировать» при повторных нажатиях циклически показывает 2–3 альтернативных ответа (сохранять их в data-alt на элементе), при новом вопросе список сбрасывается. Ошибка сервера → toast.",
-    "accept": [
-      "повторное нажатие даёт другой вариант",
-      "новый вопрос сбрасывает варианты",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "4532b3d"
-  },
-  {
-    "id": "skills-calculator-date",
-    "title": "Навыки: калькулятор и дата/время",
-    "priority": "P2",
-    "area": "features",
-    "status": "done",
-    "source": "session",
-    "spec": "Добавить в algos/skills калькулятор выражений и вопрос про текущую дату/день недели; каждому навыку — тест.",
-    "accept": [
-      "навыки отвечают без сети",
-      "pytest зелёный"
-    ],
-    "note": "агент работает 12.12"
-  },
-  {
-    "id": "think-mode",
-    "title": "Режим размышления на локальной reasoning-модели (qwen3:4b)",
-    "priority": "P2",
-    "area": "generation",
-    "spec": "qwen3:4b с think=True умеет рассуждать, но на CPU отвечает 50–150 с. Сделать отдельный «режим размышления» по кнопке/флагу: запрос идёт в qwen3 с thinking, reasoning показывается в «ДУМАЛА»; обычные вопросы остаются быстрыми. Рассмотреть более быструю reasoning-модель.",
-    "accept": [
-      "режим включается по кнопке/флагу",
-      "в ответе есть reasoning от модели (или честный откат)",
-      "обычный чат не тормозит",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "9ed7ae3"
-  },
-  {
-    "id": "checkup-duplicates",
-    "title": "Одноимённые функции в разных файлах — кандидаты на вынос",
-    "priority": "P3",
-    "area": "quality",
-    "status": "done",
-    "source": "checkup",
-    "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nНайденные повторения функций (кандидаты на общий код):\n  try_english  (19):\n      algos\\english_kb.py\n      core\\mirro_core.py\n      reports\\2026-11-14\\03-english-kb\\work\\305-dupes.py\n      reports\\2026-11-14\\03-english-kb\\work\\306-encoding.py\n      reports\\2026-11-14\\03-english-kb\\work\\307-all.py\n      reports\\2026-11-14\\03-english-kb\\work\\allfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\archive-d0-dupfix.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_base.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_head.py\n      reports\\2026-11-14\\03-english-kb\\work\\dupfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\encfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\topicfix\\english_kb.py\n      reports\\2026-11-14\\05-core-api\\work\\mirro_core.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-0734.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-1619.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-2159.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.001.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.002.py\n      reports\\2026-11-14\\06-tests",
-    "accept": [
-      "python tools/check_duplicates.py завершается кодом 0",
-      "pytest tests -q зелёный"
-    ],
-    "done_commit": "00fca1f"
-  },
-  {
-    "id": "checkup-helper-dups",
-    "title": "Уникальные имена тестовых хелперов — check_duplicates без новых дублей",
-    "priority": "P3",
-    "area": "quality",
-    "spec": "Переименованы _patch/_restore в test_provider_context.py (_pc_*) и fake_urlopen в test_think_mode.py (_tm_*).",
-    "accept": [
-      "check_duplicates новые дубли 0",
-      "pytest tests -q зелёный"
-    ],
-    "status": "done",
-    "source": "night",
-    "done_commit": "a7f7ccd"
-  },
-  {
-    "id": "ru-eval-json",
-    "title": "Отчёт ru_eval в JSON",
-    "priority": "P3",
-    "area": "quality",
-    "spec": "В tools/ru_eval.py добавь флаг --json PATH: после прогона сохранять машинно-читаемый отчёт (список вопросов с полями question, ok, expected, got) в указанный файл. Без флага поведение не меняется.",
-    "accept": [
-      "тесты проходят",
-      "флаг --json пишет файл"
-    ],
-    "status": "done",
-    "source": "user",
-    "note": "сделано вручную 13.12: --json в обоих режимах"
-  },
-  {
-    "id": "ru-coverage-batch",
-    "title": "Русское покрытие: +258 описаний (51.1% → 55.7%)",
-    "priority": "P1",
-    "area": "knowledge",
-    "spec": "RU_TEXT: 80 качеств/наукa + 178 понятий (язык, математика, поэтика, инструменты, природа); RU_KEYS-алиасы для первой партии; исправлен общий алиас «себя» (self-reliance → metacognition).",
-    "accept": [
-      "русский текст ≥55%",
-      "pytest tests -q зелёный",
-      "qa_cases 14/14"
-    ],
-    "status": "done",
-    "source": "user",
-    "done_commit": "edcde71"
-  }
+ {
+  "id": "dialog-calc-question-mark",
+  "title": "Калькулятор: знак вопроса в конце выражения",
+  "priority": "P0",
+  "area": "dialogue",
+  "spec": "algos/skills/calculator.py _to_expr игнорирует ? и !, иначе «сколько будет 2 + 2?» не считался.",
+  "accept": [
+   "сколько будет 2 + 2? -> 2+2 = 4",
+   "тесты calc зелёные"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "PENDING"
+ },
+ {
+  "id": "dialog-capitals",
+  "title": "Столицы стран: «столица России» -> Москва",
+  "priority": "P0",
+  "area": "dialogue",
+  "spec": "Обработчик try_capital: «столица России», «какая столица у Японии» -> «Столица России — Москва». Ответ не режется гейтом answer_looks_bad (strategy=capital).",
+  "accept": [
+   "столица России -> Москва",
+   "что такое столица -> определение"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "PENDING"
+ },
+ {
+  "id": "dialog-followup-pronoun",
+  "title": "Диалог: местоимения в коротких репликах",
+  "priority": "P0",
+  "area": "dialogue",
+  "spec": "Алиас a из чего она состоит после вопроса о воде отвечает про воду. _enrich_followup заменяет местоимения темой предыдущего вопроса; build_response пробует прямые обработчики на обогащённом промпте.",
+  "accept": [
+   "короткая реплика с местоимением разрешается в тему",
+   "регресс зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "PENDING"
+ },
+ {
+  "id": "exact-word-priority",
+  "title": "Точная словоформа важнее стема в поиске",
+  "priority": "P0",
+  "area": "retrieval",
+  "spec": "При ранжировании кандидатов отдавать приоритет точному совпадению слова, затем лемме, затем стему. Убирает коллизии кабан/кабачок, комар/команда, плов/пловец, берет/берег, стол/столица.",
+  "accept": [
+   "запросы по этим словам не отвечают чужим понятием",
+   "регресс зелёный"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "done_commit": "967f147"
+ },
+ {
+  "id": "regen-endpoint",
+  "title": "Перегенерация: POST /v1/regenerate",
+  "priority": "P0",
+  "area": "generation",
+  "spec": "В core/mirro_core.py добавить маршрут POST /v1/regenerate: body {query, response}; повторить поиск (search_tfidf top_n=8) и вернуть JSON {content} с альтернативным ответом, отличным от response; если альтернативы нет — пересказать прошлый ответ коротко. Пустой query → 400. Зарегистрировать в do_POST.",
+  "accept": [
+   "POST /v1/regenerate отвечает 200 и полем content",
+   "content не пуст и отличается от response",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "cba525b",
+  "note": "POST /v1/regenerate: qwen3 chat + fallback; пустое тело -> 400 (19973b8)"
+ },
+ {
+  "id": "regen-ui",
+  "title": "Кнопка «Перегенерировать» в чате",
+  "priority": "P0",
+  "area": "ui",
+  "spec": "В web/index.html у сообщений бота в .acts добавить кнопку «↻ Перегенерировать» рядом с «Улучшить» и функцию regen(btn): берёт lastQuery и текст пузыря, шлёт POST /v1/regenerate {query, response}, заменяет bubble.innerHTML на d.content; ошибка → toast.",
+  "accept": [
+   "кнопка regen присутствует в addMsg",
+   "вызывается /v1/regenerate",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "30f1aee"
+ },
+ {
+  "id": "semantic-retrieval",
+  "title": "Гибридный поиск: BM25 + cosine по CBOW-эмбеддингам",
+  "priority": "P0",
+  "area": "retrieval",
+  "spec": "В _search_best/search_tfidf добавить семантический скор из готовых CBOW-эмбеддингов (scripts/algorithms.py) и смешать его с лексическим (например 0.7 лексика + 0.3 cosine). Без новых зависимостей.",
+  "accept": [
+   "pytest tests -q проходит",
+   "на 10 эталонных вопросах ответ не хуже текущего"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "done_commit": "15cbda5"
+ },
+ {
+  "id": "think-provider",
+  "title": "Генерация локальной instruct-моделью",
+  "priority": "P0",
+  "area": "generation",
+  "spec": "В scripts/providers.py добавить generate(prompt, system=None, temperature=0.7, max_tokens=300): вызывает local(...) и возвращает текст или None. В core/mirro_core.py добавить try_generate(query, context='') и использовать его в _fallback_chain перед try_provider.",
+  "accept": [
+   "generate возвращает строку или None",
+   "без локальной модели поведение не меняется",
+   "pytest tests/test_providers.py -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "28abf69"
+ },
+ {
+  "id": "dialog-authors",
+  "title": "Кто написал / автор произведения",
+  "priority": "P1",
+  "area": "dialogue",
+  "spec": "Обработчик try_work_author: «кто написал войну и мир?», «кто автор романа ...» -> «Война и мир» написал Лев Толстой. Мини-словарь классики; вопросах о слове («что такое война») не перехватывает.",
+  "accept": [
+   "ответcalled work_author",
+   "что такое война по-прежнему определение"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "PENDING"
+ },
+ {
+  "id": "dialog-daemon",
+  "title": "Java-демон диалогов: периодический прогон зонда",
+  "priority": "P1",
+  "area": "dialogue",
+  "spec": "daemon/DialogDaemon.java периодически (intervalMinutes) запускает tools/dialog_probe.py, логирует итог и id багов в logs/dialog_daemon.log. Конфиг daemon/dialog.properties. Один экземпляр (daemon/dialog.lock), стоп по daemon/dialog.stop.flag.",
+  "accept": [
+   "javac daemon/DialogDaemon.java компилируется",
+   "лог содержит итог и id багов"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "PENDING"
+ },
+ {
+  "id": "dialog-logs",
+  "title": "Лог диалогов для будущего обучения",
+  "priority": "P1",
+  "area": "data",
+  "spec": "В core/mirro_core.py _handle_chat писать каждую реплику в data/dialogue_log.jsonl: {ts, query, response, strategy, confidence, context_len}. Файл локальный, ротация при >20 МБ (переименовать в .1). Тесты tests/test_dialog_logs.py.",
+  "accept": [
+   "после ответа появляется запись в data/dialogue_log.jsonl",
+   "ротация работает",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "e064f13"
+ },
+ {
+  "id": "dialog-nds",
+  "title": "НДС в базе знаний",
+  "priority": "P1",
+  "area": "dialogue",
+  "spec": "algos/module_knowledge.py: запись _ндс (налог на добавленную стоимость); «что такое НДС» отвечает определением.",
+  "accept": [
+   "что такое НДС -> НДС ... добавочную стоимость"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "PENDING"
+ },
+ {
+  "id": "dialog-probe",
+  "title": "Диалоговый зонд: вопросы, контекст, проверка ожиданий",
+  "priority": "P1",
+  "area": "dialogue",
+  "spec": "tools/dialog_probe.py гоняет набор вопросов и диалогов через /v1/chat/completions: самоидентификация, болтовня, факты, арифметика, сравнения, составные, follow-up с местоимениями, опечатки. Пишет отчёт tools/dialog_report.json (total/ok/failed, причины).",
+  "accept": [
+   "python tools/dialog_probe.py пишет отчёт",
+   "баги видны в failures с причинами"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "PENDING"
+ },
+ {
+  "id": "dialogue-state",
+  "title": "Состояние диалога и follow-up",
+  "priority": "P1",
+  "area": "dialogue",
+  "spec": "Создать algos/dialogue_state.py: класс DialogueState (update, topic, entities) и resolve_followup(text) для «а что ещё?», «переформулируй», «объясни» → (intent, topic). Тесты tests/test_dialogue_state.py. В core/mirro_core.py _handle_chat использовать resolve_followup перед build_response.",
+  "accept": [
+   "tests/test_dialogue_state.py проходит",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "3210cb9"
+ },
+ {
+  "id": "embedding-coverage",
+  "title": "Расширить словарь CBOW-эмбеддингов (50k стемов мало)",
+  "priority": "P1",
+  "area": "retrieval",
+  "status": "done",
+  "source": "session",
+  "spec": "sentence_similarity часто возвращает 0.0 из-за разреженного словаря; расширить обучение CBOW на частые бытовые слова или добавить фолбэк на символьные n-граммы.",
+  "accept": [
+   "доля ненулевых sim на 20 бытовых вопросах выше 50%",
+   "pytest зелёный"
+  ],
+  "note": "выполняет фоновый агент 11-12.12",
+  "done_commit": "e125c4c"
+ },
+ {
+  "id": "embeddings-ollama",
+  "title": "Эмбеддинги bge-m3 через Ollama",
+  "priority": "P1",
+  "area": "retrieval",
+  "spec": "В scripts/providers.py добавить embed(texts, model='bge-m3'): POST http://127.0.0.1:11434/api/embed, возвращает список векторов или None. В core/mirro_core.py _semantic_rerank_results использовать embed для sentence similarity (косинус) с откатом на старый способ, если Ollama недоступна. Тесты tests/test_embeddings_ollama.py.",
+  "accept": [
+   "embed возвращает векторы или None",
+   "rerank не ломается без Ollama",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "75e9a70",
+  "note": "embed() bge-m3 в providers.py; косинус bge-m3 в _semantic_rerank_results"
+ },
+ {
+  "id": "followup-quick-replies",
+  "title": "Быстрые ответы на follow-up «а что ещё?» и «переформулируй»",
+  "priority": "P1",
+  "area": "dialogue",
+  "spec": "Тема из 3 букв (НДС); детерминированные ответы в _handle_chat: rephrase пересказывает прошлый ответ короче, more даёт факт из nlg.try_more или честный отказ; без ухода в чужую тему.",
+  "accept": [
+   "dialog_eval.py 10/10 passed",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "a650c99"
+ },
+ {
+  "id": "index-limits",
+  "title": "Расширить покрытие индекса (100k/1.5M при базе 2.79M)",
+  "priority": "P1",
+  "area": "retrieval",
+  "spec": "Разобраться, включён ли MIRRO_LITE; поднять MAX_INMEMORY_EXAMPLES / перейти на сегментный поиск вне памяти, чтобы искались все примеры базы.",
+  "accept": [
+   "индекс отдаёт >1.5M примеров или честно логирует cap",
+   "RAM в пределах"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "note": "агент работает 12.12"
+ },
+ {
+  "id": "llm-executor",
+  "title": "LLM-исполнитель задач в демоне (патчи + тесты + откат)",
+  "priority": "P1",
+  "area": "infra",
+  "status": "done",
+  "source": "session",
+  "spec": "tools/dev_executor.py: берёт задачу из бэклога, просит unified diff у провайдера, проверяет пути, применяет git apply, гоняет тесты, коммитит при успехе или откатывает. Активируется после добавления ключа в core/providers_secret.json.",
+  "accept": [
+   "без ключа не меняет репозиторий",
+   "патч вне allowlist отклоняется",
+   "при падении тестов откат"
+  ]
+ },
+ {
+  "id": "mindstream-tidy",
+  "title": "Чистка mindstream от тестового мусора и дублей, дедуп при записи",
+  "priority": "P1",
+  "area": "quality",
+  "spec": "tools/knowledge_quality.py --tidy [--apply] с бэкапом; MindStream.learn_new_pair дедуплицирует и фильтрует заглушки; под pytest самообучение в боевые данные отключено.",
+  "accept": [
+   "mindstream 54.9 МБ → 1.16 МБ",
+   "битых строк и коротких ответов 0",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "4b34f77"
+ },
+ {
+  "id": "nlg-from-triples",
+  "title": "Шаблонная генерация ответа из фактов графа",
+  "priority": "P1",
+  "area": "generation",
+  "spec": "Собирать ответ из триплетов (объект-признак-значение) вместо сырых кусков, с шаблонами по типу вопроса.",
+  "accept": [
+   "ответы на why/как собраны из фактов",
+   "нет заглушек при наличии фактов"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "done_commit": "4fe127f"
+ },
+ {
+  "id": "pair-generator",
+  "title": "Генератор пар из графа существующих сравнений",
+  "priority": "P1",
+  "area": "data",
+  "status": "done",
+  "source": "session",
+  "spec": "tools/pair_generator.py: соседи по графу сравнений + текст из what; пул пополняется автоматически.",
+  "accept": [
+   "пул > 0 после запуска",
+   "воркер потребляет пул"
+  ]
+ },
+ {
+  "id": "provider-context",
+  "title": "Передавать историю диалога провайдеру",
+  "priority": "P1",
+  "area": "generation",
+  "spec": "В core/mirro_core.py пробросить context (историю диалога) из build_response через _answer_by_search_stages и _search_answer в _fallback_chain и try_provider: try_provider(prompt, context=context). Диалог должен учитывать предыдущие реплики. Тесты tests/test_provider_context.py.",
+  "accept": [
+   "context доходит до try_provider",
+   "без context поведение прежнее",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "2d5045c"
+ },
+ {
+  "id": "provider-generation",
+  "title": "Генерация через провайдера поверх найденного контекста",
+  "priority": "P1",
+  "area": "generation",
+  "spec": "Если в базе нет прямого ответа — отдать найденный контекст провайдеру (scripts/providers) и вернуть сгенерированный ответ с честной уверенностью.",
+  "accept": [
+   "без ключей поведение не меняется",
+   "с ключом ответ лучше заглушки"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "done_commit": "2d5045c"
+ },
+ {
+  "id": "react-core",
+  "title": "ReAct-цикл: мысль → инструмент → наблюдение",
+  "priority": "P1",
+  "area": "reasoning",
+  "spec": "Создать algos/react.py: run(prompt, tools=None, max_steps=5) — цикл мысль→действие→наблюдение над инструментами search_base, graph_lookup, compare, calculator; возвращает {steps, answer, sources}. Тесты tests/test_react.py. Подключить в core/mirro_core.py в _fallback_chain как стратегию react, если база не ответила.",
+  "accept": [
+   "tests/test_react.py проходит",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "885791e"
+ },
+ {
+  "id": "ru-coverage-batch",
+  "title": "Русское покрытие: +258 описаний (51.1% → 55.7%)",
+  "priority": "P1",
+  "area": "knowledge",
+  "spec": "RU_TEXT: 80 качеств/наукa + 178 понятий (язык, математика, поэтика, инструменты, природа); RU_KEYS-алиасы для первой партии; исправлен общий алиас «себя» (self-reliance → metacognition).",
+  "accept": [
+   "русский текст ≥55%",
+   "pytest tests -q зелёный",
+   "qa_cases 14/14"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "edcde71"
+ },
+ {
+  "id": "ru-coverage-batch-3",
+  "title": "Русское покрытие: партия 3 (+143 описания, 55.7% → 58.2%)",
+  "priority": "P1",
+  "area": "knowledge",
+  "spec": "RU_TEXT: 143 понятия (качества, интеллект, эмоции, общество, речь, службы); алиасы в RU_KEYS; firmness → «жёсткость», openness → «гласность» (иначе перехватывал ru_core); одиночные кортежи исправлены.",
+  "accept": [
+   "русский текст ≥58%",
+   "test_gap_descriptions и test_ru_bridge зелёные",
+   "ru_eval 155/155"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "191b77b"
+ },
+ {
+  "id": "skills-registry",
+  "title": "Реестр навыков Mirro (algos/skills)",
+  "priority": "P1",
+  "area": "features",
+  "status": "done",
+  "done_commit": "946a2f2",
+  "source": "session",
+  "spec": "Подключаемые умения: SKILLS + try_skill раньше базовых стратегий; первый навык — перевод единиц.",
+  "accept": [
+   "try_skill отвечает на перевод единиц",
+   "pytest tests/test_skills.py зелёный"
+  ]
+ },
+ {
+  "id": "think-model-switch",
+  "title": "qwen3:4b как локальная чат-модель с thinking",
+  "priority": "P1",
+  "area": "generation",
+  "spec": "В scripts/providers.py добавить CHAT_MODEL = MIRRO_CHAT_MODEL или 'qwen3:4b', функцию chat(prompt, system=None, think=True): вызов /api/chat Ollama, возвращает (content, reasoning) или None; в core/mirro_core.py try_generate использовать chat() и сохранять reasoning в результат. Тесты tests/test_chat_model.py.",
+  "accept": [
+   "chat возвращает content и reasoning",
+   "без qwen3:4b откат на local",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "75e9a70",
+  "note": "chat() с qwen3:4b и think=True через /api/chat; keep_alive 0s"
+ },
+ {
+  "id": "thought-trace",
+  "title": "Реальная трасса размышления в «ДУМАЛА»",
+  "priority": "P1",
+  "area": "reasoning",
+  "spec": "Заменить шаблонные шаги mindstream.reasoning_steps в build_response на реальную трассу: разбор вопроса (тип, тема) → выбор источника (стратегия) → что проверено (источник, ReAct-шаги) → вывод. Шаги идут в thinking → reasoning_content/reasoning → блок «ДУМАЛА».",
+  "accept": [
+   "«ДУМАЛА» показывает шаги, специфичные для вопроса (тип, тема, стратегия)",
+   "для react-ответов в трассу попадают шаги мысль→действие→наблюдение",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "9810c5d"
+ },
+ {
+  "id": "web-dialog-context",
+  "title": "Контекст диалога в веб-чате",
+  "priority": "P1",
+  "area": "ui",
+  "spec": "web/index.html sendChat отправляет в /v1/chat/completions только последнюю реплику — история диалога не уходит, поэтому follow-up («а из чего она состоит?») в браузере не работают. Передавать в messages последние реплики из history/localStorage; проверить, что после «что такое вода?» вопрос «а из чего она состоит?» отвечает про воду.",
+  "accept": [
+   "sendChat передаёт историю сообщений",
+   "follow-up в браузере отвечает с учётом контекста",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "35dabe0"
+ },
+ {
+  "id": "checkup-single-return",
+  "title": "Нарушения правила «один return» из LINTER.md",
+  "priority": "P2",
+  "area": "quality",
+  "status": "done",
+  "source": "checkup",
+  "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nСканировано функций: 2727\nНарушений: 435",
+  "accept": [
+   "python tools/check_single_return.py завершается кодом 0",
+   "pytest tests -q зелёный"
+  ],
+  "note": "13.12: -347 из 459, осталось 112 (только knowledge_graph.py 111 и concepts.build 1)",
+  "done_commit": "00fca1f"
+ },
+ {
+  "id": "confidence-calibration",
+  "title": "Калибровка уверенности",
+  "priority": "P2",
+  "area": "quality",
+  "spec": "Сопоставить confidence_from_score с фактической точностью на эталонах, поправить пороги.",
+  "accept": [
+   "уверенность ниже 40% реально реже верна",
+   "нет ложных 90%+"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "note": "агент работает 12.12"
+ },
+ {
+  "id": "critic-verify",
+  "title": "Критик ответа перед выдачей",
+  "priority": "P2",
+  "area": "quality",
+  "spec": "В core/mirro_core.py добавить _verify_answer(query, answer, prev='') -> bool: не пусто, не повторяет prev дословно, проходит answer_looks_bad. В build_response при провале один раз повторить прямой обработчик, иначе честное «Не нашла ответа». Тесты tests/test_critic.py.",
+  "accept": [
+   "tests/test_critic.py проходит",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "9cd62ef"
+ },
+ {
+  "id": "db-dedup",
+  "title": "Чистка и дедупликация базы примеров",
+  "priority": "P2",
+  "area": "quality",
+  "spec": "Найти дубликаты и шаблонный шум в processed/*.jsonl, подготовить отчёт без удаления данных.",
+  "accept": [
+   "отчёт с числом дублей",
+   "ничего не удалено без подтверждения"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "note": "выполняет фоновый агент 11-12.12",
+  "done_commit": "8dfd9a0"
+ },
+ {
+  "id": "dialog-bench",
+  "title": "Набор диалоговых сценариев",
+  "priority": "P2",
+  "area": "quality",
+  "spec": "Создать tools/dialog_eval.py и tests/test_dialog_eval.py: 10 сценариев по 5 реплик (повторный вопрос, «а что ещё?», «переформулируй», незнакомое понятие); проверки — нет дословного повтора ответа, на незнакомое — не выдумка. Печатать сводку passed/total.",
+  "accept": [
+   "python tools/dialog_eval.py печатает сводку",
+   "tests/test_dialog_eval.py проходит",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "e9392c0"
+ },
+ {
+  "id": "gap-queue-descriptions",
+  "title": "Пробелы gap_queue: русские описания и алиасы + почему память важна",
+  "priority": "P2",
+  "area": "knowledge",
+  "spec": "RU_TEXT и RU_KEYS для angler/flesh/peck/snare/fissure; убрана пара Викиданных fissure→фиссурелла; факт «почему память важна для обучения» в corpus_facts; try_why_curated раньше concept_special.",
+  "accept": [
+   "что такое расщелина и what is fissure отвечают про трещину",
+   "dialog_eval 10/10",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "2e2d81f"
+ },
+ {
+  "id": "graph-junk-cleanup",
+  "title": "Чистка графа: самопетли, короткие/числовые узлы, слабые «связано_с»",
+  "priority": "P2",
+  "area": "knowledge",
+  "spec": "algos/knowledge_cleanup.py: junk_node_names и clean_graph_junk (самопетли, узлы короче 3 букв и числовые, рёбра «связано_с» < 0.3); применено к models/knowledge_graph.pkl после остановки сервера, бэкап в backups/.",
+  "accept": [
+   "self_loops, short_nodes, numeric_nodes, weak_edges = 0",
+   "тесты test_knowledge_cleanup зелёные"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "355300e"
+ },
+ {
+  "id": "graph-variant-dedupe",
+  "title": "Чистка дублей узлов графа: ё/е, дефис/пробел",
+  "priority": "P2",
+  "area": "knowledge",
+  "spec": "algos/knowledge_cleanup.py: слияние узлов-вариантов в канонический (ё/дефис), перенос рёбер, один _rebuild_adj; вызывается в seeding после normalize_nodes и до сохранения.",
+  "accept": [
+   "дублей-вариантов в графе 0",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "e585458"
+ },
+ {
+  "id": "knowledge-quality",
+  "title": "Качество знаний: проверенные факты, чистка дублей и шума",
+  "priority": "P2",
+  "area": "data",
+  "spec": "Пополнять граф и базу проверенными фактами, чистить дубли и шум (учитывать baseline дублей/single-return и лог диалогов), следить за качеством записей: регулярный отчёт о качестве знаний.",
+  "accept": [
+   "есть регулярная проверка/отчёт о качестве знаний",
+   "граф и база пополняются проверенными фактами",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "fda7068"
+ },
+ {
+  "id": "multi-hop-graph",
+  "title": "Двухшаговый вывод по графу",
+  "priority": "P2",
+  "area": "reasoning",
+  "spec": "В algos/graph_infer.py добавить infer_two_hop(topic, graph=None, limit=3): цепочки topic → Y → Z по рёбрам с весами, ответ «topic связано с Z через Y». Не подменять прямые факты. Тесты tests/test_two_hop.py.",
+  "accept": [
+   "tests/test_two_hop.py проходит",
+   "прямые факты не меняются",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "e03254c"
+ },
+ {
+  "id": "night-quality-report",
+  "title": "Блок «Качество знаний» в утренней сводке",
+  "priority": "P2",
+  "area": "data",
+  "spec": "tools/night_status.py рефакторен в main/_ns_build_report; в NIGHT-RUN-REPORT.md добавляется вывод tools/knowledge_quality.py --no-debt-scan.",
+  "accept": [
+   "tests/test_night_status.py зелёный",
+   "сводка содержит блок Качество знаний"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "a3dba02"
+ },
+ {
+  "id": "night-status-kq-snapshot",
+  "title": "night_status: снимок качества знаний в каждом отчёте",
+  "priority": "P2",
+  "area": "quality",
+  "spec": "tools/night_status.py вызывает knowledge_quality.py с --save: каждый регулярный отчёт дописывает снимок в logs/knowledge_quality.jsonl.",
+  "accept": [
+   "test_night_status проверяет --save",
+   "снимок появляется в logs/knowledge_quality.jsonl"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "686fb59"
+ },
+ {
+  "id": "quality-eval",
+  "title": "Набор эталонных вопросов и метрика качества",
+  "priority": "P2",
+  "area": "quality",
+  "spec": "tools/ru_eval.py расширить до набора вопрос-эталон и считать точность/покрытие; добавить в регресс порог.",
+  "accept": [
+   "метрика печатается",
+   "падение метрики ломает тест"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "note": "выполняет фоновый агент 11-12.12",
+  "done_commit": "8502d83"
+ },
+ {
+  "id": "react-expand",
+  "title": "Рассуждающий контур: ReAct-инструменты и критик для сложных вопросов",
+  "priority": "P2",
+  "area": "reasoning",
+  "spec": "Расширить algos/react.py и его применение: новые инструменты (единицы, infer_two_hop, сравнение), запускать ReAct для вопросов без прямого ответа и показывать шаги в «ДУМАЛА»; ответ проверять _verify_answer/answer_looks_bad и guard'ом на выдуманные числа.",
+  "accept": [
+   "ReAct покрывает больше типов вопросов",
+   "шаги ReAct видны в трассе размышления",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "d7c2e49"
+ },
+ {
+  "id": "reasoning-ui",
+  "title": "Реальное «ДУМАЛА» из reasoning_content",
+  "priority": "P2",
+  "area": "ui",
+  "spec": "В core/mirro_core.py пробрасывать reasoning_content ответа модели в поле reasoning ответа API; в web/index.html показывать его в блоке «ДУМАЛА». Если reasoning пуст — прежнее поведение.",
+  "accept": [
+   "reasoning попадает в payload чата",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "428eed8"
+ },
+ {
+  "id": "regen-alternatives",
+  "title": "Несколько вариантов при перегенерации",
+  "priority": "P2",
+  "area": "ui",
+  "spec": "В web/index.html кнопка «↻ Перегенерировать» при повторных нажатиях циклически показывает 2–3 альтернативных ответа (сохранять их в data-alt на элементе), при новом вопросе список сбрасывается. Ошибка сервера → toast.",
+  "accept": [
+   "повторное нажатие даёт другой вариант",
+   "новый вопрос сбрасывает варианты",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "4532b3d"
+ },
+ {
+  "id": "skills-calculator-date",
+  "title": "Навыки: калькулятор и дата/время",
+  "priority": "P2",
+  "area": "features",
+  "status": "done",
+  "source": "session",
+  "spec": "Добавить в algos/skills калькулятор выражений и вопрос про текущую дату/день недели; каждому навыку — тест.",
+  "accept": [
+   "навыки отвечают без сети",
+   "pytest зелёный"
+  ],
+  "note": "агент работает 12.12"
+ },
+ {
+  "id": "think-mode",
+  "title": "Режим размышления на локальной reasoning-модели (qwen3:4b)",
+  "priority": "P2",
+  "area": "generation",
+  "spec": "qwen3:4b с think=True умеет рассуждать, но на CPU отвечает 50–150 с. Сделать отдельный «режим размышления» по кнопке/флагу: запрос идёт в qwen3 с thinking, reasoning показывается в «ДУМАЛА»; обычные вопросы остаются быстрыми. Рассмотреть более быструю reasoning-модель.",
+  "accept": [
+   "режим включается по кнопке/флагу",
+   "в ответе есть reasoning от модели (или честный откат)",
+   "обычный чат не тормозит",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "9ed7ae3"
+ },
+ {
+  "id": "checkup-duplicates",
+  "title": "Одноимённые функции в разных файлах — кандидаты на вынос",
+  "priority": "P3",
+  "area": "quality",
+  "status": "done",
+  "source": "checkup",
+  "spec": "tools/code_checkup.py находит нарушения. Первые строки:\nНайденные повторения функций (кандидаты на общий код):\n  try_english  (19):\n      algos\\english_kb.py\n      core\\mirro_core.py\n      reports\\2026-11-14\\03-english-kb\\work\\305-dupes.py\n      reports\\2026-11-14\\03-english-kb\\work\\306-encoding.py\n      reports\\2026-11-14\\03-english-kb\\work\\307-all.py\n      reports\\2026-11-14\\03-english-kb\\work\\allfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\archive-d0-dupfix.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_base.py\n      reports\\2026-11-14\\03-english-kb\\work\\base\\english_kb_head.py\n      reports\\2026-11-14\\03-english-kb\\work\\dupfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\encfix\\english_kb.py\n      reports\\2026-11-14\\03-english-kb\\work\\topicfix\\english_kb.py\n      reports\\2026-11-14\\05-core-api\\work\\mirro_core.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-0734.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-1619.py\n      reports\\2026-11-14\\06-kb-shards\\backup\\english_kb-2026-11-15-2159.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.001.py\n      reports\\2026-11-14\\06-tests-lint\\work\\mirro_core.002.py\n      reports\\2026-11-14\\06-tests",
+  "accept": [
+   "python tools/check_duplicates.py завершается кодом 0",
+   "pytest tests -q зелёный"
+  ],
+  "done_commit": "00fca1f"
+ },
+ {
+  "id": "checkup-helper-dups",
+  "title": "Уникальные имена тестовых хелперов — check_duplicates без новых дублей",
+  "priority": "P3",
+  "area": "quality",
+  "spec": "Переименованы _patch/_restore в test_provider_context.py (_pc_*) и fake_urlopen в test_think_mode.py (_tm_*).",
+  "accept": [
+   "check_duplicates новые дубли 0",
+   "pytest tests -q зелёный"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "a7f7ccd"
+ },
+ {
+  "id": "ru-eval-json",
+  "title": "Отчёт ru_eval в JSON",
+  "priority": "P3",
+  "area": "quality",
+  "spec": "В tools/ru_eval.py добавь флаг --json PATH: после прогона сохранять машинно-читаемый отчёт (список вопросов с полями question, ok, expected, got) в указанный файл. Без флага поведение не меняется.",
+  "accept": [
+   "тесты проходят",
+   "флаг --json пишет файл"
+  ],
+  "status": "done",
+  "source": "user",
+  "note": "сделано вручную 13.12: --json в обоих режимах"
+ }
 ]
