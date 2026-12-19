@@ -1,0 +1,69 @@
+# -*- coding: utf-8 -*-
+"""Пробелы из gap_queue: русские описания, алиасы и факт о памяти."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+for _p in (str(ROOT), str(ROOT / "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from algos import concepts, ru_bridge  # noqa: E402
+from algos.ru_descriptions import RU_TEXT  # noqa: E402
+from algos.ru_bridge import RU_KEYS  # noqa: E402
+
+
+class TestGapDescriptions(unittest.TestCase):
+    def test_russian_texts_present(self):
+        for key in ("angler", "flesh", "peck", "snare", "fissure"):
+            text = RU_TEXT.get(key, "")
+            self.assertGreater(len(text), 40, key)
+            self.assertTrue(text[0].isupper(), key)
+
+    def test_registry_has_russian_text(self):
+        registry = concepts.build()
+        for key in ("angler", "flesh", "peck", "snare", "fissure"):
+            self.assertTrue((registry.get(key) or {}).get("ru"), key)
+
+    def test_fissure_bad_alias_removed(self):
+        registry = concepts.build()
+        aliases = (registry.get("fissure") or {}).get("aliases") or ()
+        self.assertNotIn("фиссурелла", aliases)
+        self.assertIn(("fissure", "фиссурелла"), concepts._BAD_WIKI_PAIRS)
+
+    def test_russian_questions_find_gap_concepts(self):
+        pairs = (("что такое расщелина", "fissure"),
+                 ("что такое рыболов", "angler"),
+                 ("что такое плоть", "flesh"),
+                 ("что такое силок", "snare"))
+        for query, expected in pairs:
+            found = concepts.find(query)
+            self.assertIsNotNone(found, query)
+            self.assertEqual(found["concept"]["id"], expected, query)
+
+    def test_bridge_answers_in_russian(self):
+        res = ru_bridge.bridge("что такое расщелина")
+        self.assertIsNotNone(res)
+        self.assertEqual(res["topic"], "fissure")
+        self.assertIn("щель", res["content"])
+        self.assertNotIn("Фиссурелла", res["content"])
+
+    def test_bridge_keys_point_to_existing_topics(self):
+        self.assertEqual(RU_KEYS.get("fissure"), ("расщелина",))
+        self.assertIn("удильщик", RU_KEYS.get("angler", ()))
+
+
+class TestMemoryLearningFact(unittest.TestCase):
+    def test_curated_fact_added(self):
+        import corpus_facts
+        questions = {q: a for q, a in corpus_facts.FACTS}
+        answer = questions.get("почему память важна для обучения", "")
+        self.assertIn("Память важна для обучения", answer)
+        self.assertIn("опыт", answer)
+        keys = [corpus_facts._norm_question(q) for q, _a in corpus_facts.FACTS]
+        self.assertEqual(len(keys), len(set(keys)))
+
+
+if __name__ == "__main__":
+    unittest.main()
