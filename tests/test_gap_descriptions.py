@@ -54,6 +54,34 @@ class TestGapDescriptions(unittest.TestCase):
         self.assertIn("удильщик", RU_KEYS.get("angler", ()))
 
 
+class TestRussianBatchDescriptions(unittest.TestCase):
+    SAMPLE = ("thoroughness", "bluntness", "self reliance", "deduction", "oratory",
+              "polish", "temerity", "metaphor", "fraction", "barometer", "theodolite",
+              "benchmark", "narrative art", "horizon line", "sextant")
+
+    def test_sample_entries_in_registry(self):
+        registry = concepts.build()
+        for key in self.SAMPLE:
+            text = (registry.get(key) or {}).get("ru") or ""
+            self.assertGreater(len(text), 25, key)
+            self.assertTrue(text[0].isupper(), key)
+
+    def test_bridge_answers_known_terms(self):
+        pairs = (("что такое метафора", "metaphor"),
+                 ("что такое дробь", "fraction"),
+                 ("что такое барометр", "barometer"))
+        for query, topic in pairs:
+            res = ru_bridge.bridge(query)
+            self.assertIsNotNone(res, query)
+            self.assertEqual(res["topic"], topic, query)
+            self.assertIn("—", res["content"])
+
+    def test_russian_text_coverage_milestone(self):
+        stats = concepts.stats()
+        self.assertGreaterEqual(stats["with_ru"], 3050)
+        self.assertGreaterEqual(len(RU_TEXT), 1500)
+
+
 class TestMemoryLearningFact(unittest.TestCase):
     def test_why_memory_answers_from_curated_reasons(self):
         from core import mirro_core as mc

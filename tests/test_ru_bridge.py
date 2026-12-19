@@ -124,7 +124,7 @@ class TestRelations(unittest.TestCase):
         self.assertIn("память", found["content"])
 
     def test_single_concept_without_edges_is_silent(self):
-        self.assertIsNone(related("с чем связано доверие"))
+        self.assertIsNone(related("с чем связано барометр"))
 
 
 class TestRegistryLink(unittest.TestCase):
