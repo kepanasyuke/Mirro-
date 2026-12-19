@@ -4246,6 +4246,17 @@ def _seed_knowledge_graph():
                 print(f"  Проверенных фактов в граф добавлено: {vf_added}")
         except Exception:
             pass
+        # Финальная чистка графа: достройка связей из корпуса снова может
+        # добавить самопетли, узлы-мусор и слабые рёбра «связано_с»
+        try:
+            from algos.knowledge_cleanup import clean_graph_junk
+            junk = clean_graph_junk(kg)
+            if junk.get("self_loops") or junk.get("junk_nodes") or junk.get("weak_edges"):
+                print("  Чистка графа: самопетель %s, мусорных узлов %s, слабых рёбер %s"
+                      % (junk.get("self_loops", 0), junk.get("junk_nodes", 0),
+                         junk.get("weak_edges", 0)))
+        except Exception:
+            pass
         # Сохраняем граф на диск, чтобы знания не терялись при перезапуске
         try:
             kg.save(gpath)
