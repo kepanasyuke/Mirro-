@@ -90,6 +90,13 @@ _DIALOGUE_LOG = DATA / "dialogue_log.jsonl"
 _DIALOGUE_LOG_MAX = 20 * 1024 * 1024  # ротация при >20 МБ
 
 
+def _learning_allowed():
+    """Можно ли менять обучаемые данные в этом процессе: под pytest — нет,
+    иначе тесты записывают свои заглушки в боевые self_learned и граф.
+    Один return: bool."""
+    return not bool(os.environ.get("PYTEST_CURRENT_TEST"))
+
+
 def _append_dialogue_log(query, response, context):
     """Одна реплика диалога в data/dialogue_log.jsonl для будущего обучения.
 
@@ -3696,7 +3703,8 @@ class MirroAPI(BaseHTTPRequestHandler):
             if response is None:
                 response = follow if follow is not None else build_response(prompt, cluster, context)
             try:
-                if response.get("strategy") in ("base",) and response.get("content"):
+                if (_learning_allowed() and response.get("strategy") in ("base",)
+                        and response.get("content")):
                     algo = _grab_algo()
                     if algo.should_auto_learn(prompt, response["content"]):
                         algo.autonomous_learn(cycles=15)
@@ -3705,7 +3713,8 @@ class MirroAPI(BaseHTTPRequestHandler):
             # самообучение на новых темах: новое/свежее в диалоге Mirro запоминает
             # себе в корпус (вопрос → ответ) и фиксирует тему во внутренней речи.
             try:
-                if response and response.get("content") and response.get("strategy") != "error":
+                if (_learning_allowed() and response and response.get("content")
+                        and response.get("strategy") != "error"):
                     from algos.mindstream import mind as _m2, MindStream as _MS2
                     topic = _MS2.extract_topic(prompt)
                     _m2.observe(prompt)

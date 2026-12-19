@@ -21,7 +21,9 @@
 """
 import argparse
 import json
+import os
 import re
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -42,6 +44,94 @@ _QUESTION_STOP = {
     "почему", "зачем", "это", "про", "для", "или", "и", "в", "на", "с",
     "из", "по", "а", "же", "ли", "бы", "расскажи", "объясни", "значит",
 }
+
+
+_JUNK_OUTPUT_MARKERS = (
+    "ответ бота", "обычный ответ", "быстрый обычный ответ",
+    "первая строка\nвторая строка", "нормальный длинный ответ",
+    "не нашла ответа", "не удалось связаться", "traceback", "[mirro]",
+)
+_JUNK_INSTRUCTIONS = {"привет", "здравствуй", "здравствуйте",
+                      "длинный вопрос номер два"}
+
+
+def _tidy_record_ok(inst, out):
+    """Запись пригодна для базы: непустая, не короткая и не заглушка.
+    Один return: bool."""
+    low = out.lower()
+    ok = bool(inst) and len(out) >= 20
+    if ok:
+        ok = not any(marker in low for marker in _JUNK_OUTPUT_MARKERS)
+    if ok:
+        ok = inst.lower() not in _JUNK_INSTRUCTIONS
+    return ok
+
+
+def tidy_base(self_dir, apply=False, backup_dir=None):
+    """Чистит jsonl-файлы базы знаний: битые строки, пустые/короткие записи,
+    служебные заглушки и точные дубли (question+answer). Без apply только
+    считает; apply=True перезаписывает файлы атомарно с бэкапом.
+    Один return: dict."""
+    base = Path(self_dir) if self_dir else ROOT / "data" / "self_learned"
+    result = {"available": False, "applied": bool(apply)}
+    if base.exists():
+        stats = {"files": 0, "kept": 0, "dropped_bad": 0, "dropped_empty": 0,
+                 "dropped_junk": 0, "dropped_dup": 0, "before_bytes": 0,
+                 "after_bytes": 0}
+        for path in sorted(base.glob("*.jsonl")):
+            stats["files"] += 1
+            try:
+                raw_bytes = path.stat().st_size
+            except OSError:
+                raw_bytes = 0
+            stats["before_bytes"] += raw_bytes
+            try:
+                lines = path.read_text("utf-8", errors="replace").splitlines()
+            except OSError:
+                lines = []
+            kept = []
+            seen = set()
+            nonempty = 0
+            for raw in lines:
+                line = raw.strip()
+                if line:
+                    nonempty += 1
+                    try:
+                        rec = json.loads(line)
+                    except Exception:
+                        rec = None
+                    if not isinstance(rec, dict):
+                        stats["dropped_bad"] += 1
+                    else:
+                        inst = str(rec.get("instruction") or "").strip()
+                        out = str(rec.get("output") or "").strip()
+                        if not inst or not out:
+                            stats["dropped_empty"] += 1
+                        elif not _tidy_record_ok(inst, out):
+                            stats["dropped_junk"] += 1
+                        else:
+                            pair = (inst.lower(), out.lower())
+                            if pair in seen:
+                                stats["dropped_dup"] += 1
+                            else:
+                                seen.add(pair)
+                                kept.append(line)
+            stats["kept"] += len(kept)
+            stats["after_bytes"] += sum(len(x.encode("utf-8")) + 1 for x in kept)
+            if apply and len(kept) != nonempty:
+                if backup_dir:
+                    try:
+                        bdir = Path(backup_dir)
+                        bdir.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(path, bdir / (path.name + ".bak"))
+                    except Exception:
+                        pass
+                tmp_path = path.with_name(path.name + ".tmp")
+                tmp_path.write_text("\n".join(kept) + ("\n" if kept else ""),
+                                    encoding="utf-8", newline="\n")
+                os.replace(tmp_path, path)
+        result = dict(stats, available=True, applied=bool(apply))
+    return result
 
 
 def _kq_fact_key(text):
@@ -454,6 +544,14 @@ def format_report(report):
             lines.append("  проблемные вопросы: " + " | ".join(dialogue["problem_queries"]))
         if dialogue.get("repeated"):
             lines.append("  частые повторы: " + " | ".join(dialogue["repeated"]))
+    tidy = report.get("tidy") or {}
+    if tidy.get("available"):
+        mode = "применено" if tidy.get("applied") else "сухой прогон"
+        lines.append("")
+        lines.append(f"Чистка базы ({mode}): файлов {tidy.get('files')}, "
+                     f"оставлено {tidy.get('kept')}; удалено: битых {tidy.get('dropped_bad')}, "
+                     f"пустых {tidy.get('dropped_empty')}, мусорных {tidy.get('dropped_junk')}, "
+                     f"дублей {tidy.get('dropped_dup')}")
     debt = report.get("code_debt") or {}
     lines.append("")
     dup_info = f"дубли: baseline {debt.get('dup_baseline')}"
@@ -514,17 +612,28 @@ def main():
     parser.add_argument("--json", action="store_true", help="вывести JSON")
     parser.add_argument("--save", action="store_true", help="дописать снимок в logs/knowledge_quality.jsonl")
     parser.add_argument("--feed", action="store_true", help="пополнить базу и граф проверенными фактами")
+    parser.add_argument("--tidy", action="store_true",
+                        help="найти в self_learned битые строки, заглушки и дубли (с --apply — удалить)")
+    parser.add_argument("--apply", action="store_true",
+                        help="применить --tidy (с бэкапом в logs/)")
     parser.add_argument("--root", default=str(ROOT), help="корень проекта")
     parser.add_argument("--no-debt-scan", action="store_true",
                         help="не пересчитывать дубли/single-return (только baseline)")
     args = parser.parse_args()
     root = Path(args.root)
     fed = None
+    tidied = None
     if args.feed:
         fed = feed_verified(root=root)
+    if args.tidy:
+        base_dir = root / "data" / "self_learned"
+        backup = (root / "logs") if args.apply else None
+        tidied = tidy_base(base_dir, apply=args.apply, backup_dir=backup)
     report = collect_report(root=root, compute_debt=not args.no_debt_scan)
     if fed is not None:
         report["fed"] = fed
+    if tidied is not None:
+        report["tidy"] = tidied
     if args.save:
         try:
             SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)

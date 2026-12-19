@@ -30,6 +30,27 @@ _STOP = set(("и","или","что","как","это","то","для","про","
              "сделай","помоги","можешь","скажи","объясни","покажи","напиши","хочешь","давай","есть","можно",
              "пользователь","спросил","спросила","оно","себя","своё","вообще","просто","ведь","разве","даже"))
 
+def _ms_seen_keys(target):
+    """Уже сохранённые пары (instruction, output) в нижнем регистре.
+    Один return: set."""
+    seen = set()
+    try:
+        if target.exists():
+            with open(target, "r", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line:
+                        try:
+                            rec = json.loads(line)
+                            seen.add((str(rec.get("instruction") or "").strip().lower(),
+                                      str(rec.get("output") or "").strip().lower()))
+                        except Exception:
+                            pass
+    except Exception:
+        seen = set()
+    return seen
+
+
 # темы, на которые Мirro размышляет сама, если инициатива включена
 _SEED_TOPICS = [
     "нейросеть", "искусственный интеллект", "память", "граф знаний",
@@ -217,23 +238,41 @@ class MindStream:
 
     # ---------- накопление в self_learned ----------
     def learn_new_pair(self, instruction, output):
-        """Дописывает пару (вопрос → ответ) в self_learned корпус и связывает
-        ключевые слова с графом знаний. Один return: bool."""
+        """Дописывает новую пару (вопрос → ответ) в self_learned корпус и
+        связывает ключевые слова с графом знаний. Дубли по паре и короткие/
+        служебные заглушки не пишутся. Один return: bool."""
         ok = False
         try:
-            SELF_LEARNED.mkdir(parents=True, exist_ok=True)
-            target = SELF_LEARNED / "mindstream.jsonl"
-            rec = {"instruction": instruction, "input": "",
-                   "output": output, "source": "mindstream"}
-            with open(target, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            ok = True
+            inst = (instruction or "").strip()
+            out = (output or "").strip()
+            low = out.lower()
+            junk = (len(inst) < 3 or len(out) < 20 or any(
+                marker in low for marker in (
+                    "traceback", "[mirro]", "не нашла ответа", "не удалось связаться",
+                    "ответ бота", "обычный ответ", "первая строка",
+                    "нормальный длинный ответ")))
+            if not junk:
+                SELF_LEARNED.mkdir(parents=True, exist_ok=True)
+                target = SELF_LEARNED / "mindstream.jsonl"
+                keys = getattr(self, "_learned_keys", None)
+                if keys is None:
+                    keys = _ms_seen_keys(target)
+                    self._learned_keys = keys
+                pair = (inst.lower(), low)
+                if pair not in keys:
+                    rec = {"instruction": inst, "input": "",
+                           "output": out, "source": "mindstream"}
+                    with open(target, "a", encoding="utf-8") as fh:
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    keys.add(pair)
+                    ok = True
         except Exception:
             ok = False
-        try:
-            self._anchor_in_graph(instruction + " " + output)
-        except Exception:
-            pass
+        if ok:
+            try:
+                self._anchor_in_graph(instruction + " " + output)
+            except Exception:
+                pass
         return ok
 
     def learn_liked_pair(self, instruction, output):

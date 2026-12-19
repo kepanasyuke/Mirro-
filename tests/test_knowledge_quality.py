@@ -172,6 +172,60 @@ class TestVerifiedFacts(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TestTidyBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="mirro_kq_tidy_"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_dry_run_and_apply(self):
+        valid = {"instruction": "что такое атом",
+                 "output": "Атом — мельчайшая частица вещества, состоящая из ядра и электронов."}
+        rows = [
+            json.dumps(valid, ensure_ascii=False),
+            json.dumps(valid, ensure_ascii=False),
+            json.dumps({"instruction": "что такое сон", "output": "коротко"}, ensure_ascii=False),
+            json.dumps({"instruction": "привет",
+                        "output": "Очень длинный ответ на приветствие, который не является знанием."},
+                       ensure_ascii=False),
+            json.dumps({"instruction": "", "output": "пустой вопрос без текста"}, ensure_ascii=False),
+            "{битая строка",
+        ]
+        path = self.tmp / "mindstream.jsonl"
+        original = "\n".join(rows) + "\n"
+        path.write_text(original, encoding="utf-8")
+        dry = kq.tidy_base(self.tmp)
+        self.assertTrue(dry["available"])
+        self.assertFalse(dry["applied"])
+        self.assertEqual(dry["kept"], 1)
+        self.assertEqual(dry["dropped_bad"], 1)
+        self.assertEqual(dry["dropped_empty"], 1)
+        self.assertEqual(dry["dropped_junk"], 2)
+        self.assertEqual(dry["dropped_dup"], 1)
+        self.assertEqual(path.read_text("utf-8"), original)
+        backup = self.tmp / "logs"
+        res = kq.tidy_base(self.tmp, apply=True, backup_dir=backup)
+        self.assertTrue(res["applied"])
+        self.assertEqual(res["kept"], 1)
+        lines = path.read_text("utf-8").splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(json.loads(lines[0])["instruction"], "что такое атом")
+        self.assertTrue((backup / "mindstream.jsonl.bak").exists())
+        again = kq.tidy_base(self.tmp, apply=True)
+        self.assertEqual(again["dropped_bad"] + again["dropped_junk"]
+                         + again["dropped_dup"] + again["dropped_empty"], 0)
+
+    def test_tidy_record_ok(self):
+        self.assertTrue(kq._tidy_record_ok(
+            "что такое атом",
+            "Атом — мельчайшая частица вещества, состоящая из ядра и электронов."))
+        self.assertFalse(kq._tidy_record_ok(
+            "привет", "Очень длинный ответ на приветствие, который не является знанием."))
+        self.assertFalse(kq._tidy_record_ok("вопрос", "Очень длинный ответ бота, но это заглушка."))
+        self.assertFalse(kq._tidy_record_ok("вопрос", "коротко"))
+
+
 class TestReport(unittest.TestCase):
     def test_collect_and_format(self):
         tmp = Path(tempfile.mkdtemp(prefix="mirro_kq_rep_"))
