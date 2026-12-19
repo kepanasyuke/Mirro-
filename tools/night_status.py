@@ -87,7 +87,8 @@ def main():
     _code_origin, out_origin = run(["git", "rev-parse", "--short", "origin/main"])
     _code_log, out_log = run(["git", "log", "--oneline", "-8"])
     _code_cov, out_cov = run([PY, "tools/ru_coverage.py"])
-    _code_kq, out_kq = run([PY, "tools/knowledge_quality.py", "--no-debt-scan"], timeout=600)
+    _code_kq, out_kq = run([PY, "tools/knowledge_quality.py", "--no-debt-scan",
+                            "--save"], timeout=600)
     res = {"code_eval": code_eval, "out_eval": out_eval,
            "code_tests": code_tests, "out_tests": out_tests,
            "out_head": out_head, "out_origin": out_origin, "out_log": out_log,

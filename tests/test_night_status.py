@@ -46,6 +46,10 @@ class TestNightStatusReport(unittest.TestCase):
         self.assertIn("tools/knowledge_quality.py", src)
         self.assertIn("--no-debt-scan", src)
 
+    def test_report_saves_quality_snapshot(self):
+        src = Path(night_status.__file__).read_text("utf-8")
+        self.assertIn("--save", src)
+
 
 if __name__ == "__main__":
     unittest.main()
