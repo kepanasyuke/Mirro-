@@ -186,6 +186,21 @@
   "done_commit": "PENDING"
  },
  {
+  "id": "dialog-unknown-honest",
+  "title": "Диалог: честный отказ на незнакомое «что такое X» (dialog_eval 10/10)",
+  "priority": "P1",
+  "area": "dialogue",
+  "spec": "core/mirro_core.py: _definition_term/_unknown_definition_term — для термина вне RU_CORE и моста пропускаем веб, граф, ReAct и локальную LLM; _web_answer тоже молчит. Убраны 180-секундные выдумки на «фывапролдж».",
+  "accept": [
+   "dialog_eval 10/10",
+   "test_hallucination_guard зелёный",
+   "qa_cases + live API 19/19"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "3554ecc"
+ },
+ {
   "id": "dialogue-state",
   "title": "Состояние диалога и follow-up",
   "priority": "P1",
@@ -388,6 +403,21 @@
   "done_commit": "191b77b"
  },
  {
+  "id": "ru-coverage-batch-4",
+  "title": "Русское покрытие: партия 4 (+150 описаний, 58.2% → 60.9%)",
+  "priority": "P1",
+  "area": "knowledge",
+  "spec": "RU_TEXT: 150 понятий (характер, эмоции, общество, речь, имущество); алиасы в RU_KEYS; sagacity переведён на «рассудительность»; wanderlust → «бродяжничество», memento → «памятка» (иначе перехватывал ru_core).",
+  "accept": [
+   "русский текст ≥60%",
+   "ru_eval 155/155",
+   "test_gap_descriptions зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "21f5f42"
+ },
+ {
   "id": "skills-registry",
   "title": "Реестр навыков Mirro (algos/skills)",
   "priority": "P1",
@@ -461,6 +491,20 @@
   ],
   "note": "13.12: -347 из 459, осталось 112 (только knowledge_graph.py 111 и concepts.build 1)",
   "done_commit": "00fca1f"
+ },
+ {
+  "id": "concepts-stem-cache",
+  "title": "concepts: кэш _lite/_bare_stem — сборка реестра быстрее",
+  "priority": "P2",
+  "area": "performance",
+  "spec": "functools.lru_cache на чистых _lite и _bare_stem в algos/concepts.py; сборка реестра 22.7 с, concepts.find 0.06 с (было 52 млн вызовов _bare_stem на запрос).",
+  "accept": [
+   "test_concepts зелёный",
+   "полный оффлайн-регресс зелёный"
+  ],
+  "status": "done",
+  "source": "analysis",
+  "done_commit": "a211f13"
  },
  {
   "id": "confidence-calibration",
@@ -753,47 +797,17 @@
   "note": "сделано вручную 13.12: --json в обоих режимах"
  },
  {
-  "id": "dialog-unknown-honest",
-  "title": "Диалог: честный отказ на незнакомое «что такое X» (dialog_eval 10/10)",
-  "priority": "P1",
-  "area": "dialogue",
-  "spec": "core/mirro_core.py: _definition_term/_unknown_definition_term — для термина вне RU_CORE и моста пропускаем веб, граф, ReAct и локальную LLM; _web_answer тоже молчит. Убраны 180-секундные выдумки на «фывапролдж».",
-  "accept": [
-   "dialog_eval 10/10",
-   "test_hallucination_guard зелёный",
-   "qa_cases + live API 19/19"
-  ],
-  "status": "done",
-  "source": "user",
-  "done_commit": "3554ecc"
- },
- {
-  "id": "concepts-stem-cache",
-  "title": "concepts: кэш _lite/_bare_stem — сборка реестра быстрее",
+  "id": "concepts-build-own-stems",
+  "title": "concepts: own_stems предвычислен на сборку — build 17.1 с → 0.34 с",
   "priority": "P2",
   "area": "performance",
-  "spec": "functools.lru_cache на чистых _lite и _bare_stem в algos/concepts.py; сборка реестра 22.7 с, concepts.find 0.06 с (было 52 млн вызовов _bare_stem на запрос).",
+  "spec": "algos/concepts.py: _own_stem_set один раз на _build_registry и передача own_stems в _add_aliases; раньше 9 790 вызовов заново считали основы по 5 576 ключам (54 млн итераций). Живой незнакомый вопрос: ~72–122 с → 47–59 с.",
   "accept": [
-   "test_concepts зелёный",
-   "полный оффлайн-регресс зелёный"
-  ],
-  "status": "done",
-  "source": "analysis",
-  "done_commit": "a211f13"
- },
- {
-  "id": "ru-coverage-batch-4",
-  "title": "Русское покрытие: партия 4 (+150 описаний, 58.2% → 60.9%)",
-  "priority": "P1",
-  "area": "knowledge",
-  "spec": "RU_TEXT: 150 понятий (характер, эмоции, общество, речь, имущество); алиасы в RU_KEYS; sagacity переведён на «рассудительность»; wanderlust → «бродяжничество», memento → «памятка» (иначе перехватывал ru_core).",
-  "accept": [
-   "русский текст ≥60%",
-   "ru_eval 155/155",
-   "test_gap_descriptions зелёный"
+   "test_concepts / test_lookup зелёные",
+   "build ≤ 1 с, полный оффлайн-регресс зелёный"
   ],
   "status": "done",
   "source": "user",
-  "done_commit": "21f5f42"
+  "done_commit": "bda2552"
  }
 ]
