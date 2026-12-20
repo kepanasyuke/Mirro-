@@ -68,6 +68,65 @@ class TestFallbackHallucinationGuard(unittest.TestCase):
         self.assertEqual(res["strategy"], "provider")
         self.assertEqual(res["content"], "8 планет")
 
+    def test_definition_term_extraction(self):
+        self.assertEqual(mc._definition_term("Что такое фывапролдж?"), "фывапролдж")
+        self.assertEqual(mc._definition_term("сколько планет?"), "")
+        self.assertTrue(mc._unknown_definition_term("что такое фывапролдж?"))
+        self.assertFalse(mc._unknown_definition_term("что такое вода?"))
+
+    def test_unknown_definition_term_skips_local_generation(self):
+        calls = []
+        saved = self._patch(
+            _web_answer=lambda prompt: None,
+            _graph_infer_unknown=lambda prompt: None,
+            try_react=lambda prompt: None,
+            try_generate=lambda prompt, context="": (
+                calls.append("gen"), "Фывапролдж — это металл.")[1],
+            try_provider_over_context=lambda prompt, context="": None,
+            try_provider=lambda prompt, context="": None,
+            _provider_keyed=lambda: False)
+        try:
+            res = mc._fallback_chain("что такое фывапролдж?")
+        finally:
+            self._restore(saved)
+        self.assertEqual(res["strategy"], "unknown")
+        self.assertEqual(calls, [])
+        self.assertIn("Не нашла", res["content"])
+
+    def test_unknown_definition_term_skips_web(self):
+        calls = []
+
+        def fake_web(prompt):
+            calls.append("web")
+            return None
+
+        saved = self._patch(
+            _web_answer=fake_web,
+            _graph_infer_unknown=lambda prompt: (calls.append("graph"), None)[1],
+            try_react=lambda prompt: (calls.append("react"), None)[1],
+            try_generate=lambda prompt, context="": (calls.append("gen"), "выдумка")[1],
+            try_provider_over_context=lambda prompt, context="": None,
+            try_provider=lambda prompt, context="": None,
+            _provider_keyed=lambda: False)
+        try:
+            res = mc._fallback_chain("что такое ксфдшфыва?")
+        finally:
+            self._restore(saved)
+        self.assertEqual(res["strategy"], "unknown")
+        self.assertEqual(calls, [])
+        self.assertIn("Не нашла", res["content"])
+
+    def test_web_skips_unknown_definition_term(self):
+        calls = []
+        saved = self._patch(
+            try_web=lambda query: (calls.append(query), "Неизвестное слово — металл.")[1])
+        try:
+            res = mc._web_answer("что такое ксфдшфыва?")
+        finally:
+            self._restore(saved)
+        self.assertIsNone(res)
+        self.assertEqual(calls, [])
+
     def test_grounded_local_generation_is_accepted(self):
         saved = self._patch(
             _web_answer=lambda prompt: None,

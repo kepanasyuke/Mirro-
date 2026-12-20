@@ -1029,7 +1029,7 @@ def _web_answer(query):
     приходил ответ про НДС). Такой ответ хуже честного молчания: без него
     цепочка идёт к базе и фолбэку.
     """
-    answer = try_web(query)
+    answer = None if _unknown_definition_term(query) else try_web(query)
     return answer if answer and _mentions_query(query, answer) else None
 
 
@@ -2608,30 +2608,66 @@ def _numbers_grounded(query, answer, context=""):
     return ok
 
 
+_DEFINITION_QUERY_RE = _re.compile(
+    r"^\s*(?:что\s+такое|что\s+значит|кто\s+(?:такой|такая|такое|такие)|что\s+за)\s+(.+?)\s*$",
+    _re.I)
+
+
+def _definition_term(prompt):
+    """Термин из вопроса «что такое X?» без знаков препинания, иначе пустая строка.
+    Один return: str."""
+    term = ""
+    match = _DEFINITION_QUERY_RE.match(str(prompt or "").strip())
+    if match:
+        term = match.group(1).strip(" ?!.,;:«»\"'").lower()
+    return term
+
+
+def _unknown_definition_term(prompt):
+    """Вопрос «что такое X?» о термине, которого нет ни в словарях, ни в мосте.
+    Для такого термина локальная генерация почти всегда выдумывает: честнее
+    ответить «не нашла». Один return: bool."""
+    unknown = False
+    term = _definition_term(prompt)
+    if term:
+        try:
+            from algos.ru_core_words import RU_CORE
+            from algos.ru_bridge import find_topic
+            known = term in RU_CORE or bool(find_topic(term))
+            unknown = not known
+        except Exception:
+            unknown = False
+    return unknown
+
+
 def _fallback_chain(prompt, context=""):
     """Финальная цепочка: веб → граф-вывод → реакт → генерация → провайдер → подсказка.
     context — история диалога; доходит до try_generate и try_provider.
+    Для незнакомого определения внешние шаги пропускаются: веб и локальная
+    модель на бессмысленном слово только тянут время и выдумывают.
     Единственный return: dict."""
-    web_answer = _web_answer(prompt)
+    unknown_def = _unknown_definition_term(prompt)
+    web_answer = None if unknown_def else _web_answer(prompt)
     if web_answer:
         result = {"content": _voice(web_answer, prompt, "web"), "strategy": "web",
                   "confidence": 0.45}
     else:
         # веб пуст — пробуем вывести знания из графа по связям до сдачи
-        ginf = _graph_infer_unknown(prompt)
+        ginf = None if unknown_def else _graph_infer_unknown(prompt)
         if ginf is not None:
             result = ginf
             result["workspace"] = "сознание: веб пуст → вывод знаний из графа (рассуждение по связям)"
         else:
-            react_answer = try_react(prompt)
+            react_answer = None if unknown_def else try_react(prompt)
             if react_answer:
                 result = {"content": react_answer[:2500], "strategy": "react",
                           "confidence": 0.5}
             else:
-                generated = try_generate(prompt, context=context)
+                generated = None if unknown_def else try_generate(
+                    prompt, context=context)
                 provider_answer = (generated
-                                   or try_provider_over_context(prompt, context)
-                                   or try_provider(prompt, context=context))
+                                   or (None if unknown_def else try_provider_over_context(prompt, context))
+                                   or (None if unknown_def else try_provider(prompt, context=context)))
                 # без внешнего ключа генерация локальная: неподтверждённые числа
                 # в ответе — повод не доверять ему (честный отказ лучше выдумки)
                 if (provider_answer and not _provider_keyed()
