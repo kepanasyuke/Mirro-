@@ -493,6 +493,20 @@
   "done_commit": "00fca1f"
  },
  {
+  "id": "concepts-build-own-stems",
+  "title": "concepts: own_stems предвычислен на сборку — build 17.1 с → 0.34 с",
+  "priority": "P2",
+  "area": "performance",
+  "spec": "algos/concepts.py: _own_stem_set один раз на _build_registry и передача own_stems в _add_aliases; раньше 9 790 вызовов заново считали основы по 5 576 ключам (54 млн итераций). Живой незнакомый вопрос: ~72–122 с → 47–59 с.",
+  "accept": [
+   "test_concepts / test_lookup зелёные",
+   "build ≤ 1 с, полный оффлайн-регресс зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "bda2552"
+ },
+ {
   "id": "concepts-stem-cache",
   "title": "concepts: кэш _lite/_bare_stem — сборка реестра быстрее",
   "priority": "P2",
@@ -797,17 +811,18 @@
   "note": "сделано вручную 13.12: --json в обоих режимах"
  },
  {
-  "id": "concepts-build-own-stems",
-  "title": "concepts: own_stems предвычислен на сборку — build 17.1 с → 0.34 с",
+  "id": "unknown-question-speed",
+  "title": "Скорость незнакомого вопроса: индекс алиасов concepts, OOV-guard эмбеддингов, быстрый graph_infer",
   "priority": "P2",
   "area": "performance",
-  "spec": "algos/concepts.py: _own_stem_set один раз на _build_registry и передача own_stems в _add_aliases; раньше 9 790 вызовов заново считали основы по 5 576 ключам (54 млн итераций). Живой незнакомый вопрос: ~72–122 с → 47–59 с.",
+  "spec": "algos/concepts.py: индекс алиасов (_build_alias_index: by_lower/by_lite/phrases) вместо перебора всех алиасов в find; core/mirro_core.py: embed не зовётся для запроса вне словаря algo (guard по значимым словам); algos/graph_infer.py: _is_word_in_q с быстрой отсечкой по подстроке и кэшем regex (было 45 с на 74 тыс. узлов). Живой незнакомый вопрос 36–59 с → 6 с.",
   "accept": [
-   "test_concepts / test_lookup зелёные",
-   "build ≤ 1 с, полный оффлайн-регресс зелёный"
+   "dialog_eval 10/10",
+   "test_graph_infer_words + test_semantic_retrieval зелёные",
+   "полный регресс зелёный"
   ],
   "status": "done",
   "source": "user",
-  "done_commit": "bda2552"
+  "done_commit": "27b995b"
  }
 ]
