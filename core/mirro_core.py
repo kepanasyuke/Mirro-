@@ -889,6 +889,22 @@ def _dot(a, b):
     return sum(x * y for x, y in zip(a, b)) if a and b and len(a) == len(b) else 0.0
 
 
+_QUERY_SKELETON = {"что", "такое", "такой", "такая", "какие", "какой", "какая",
+                   "кто", "где", "когда", "почему", "зачем", "как", "это",
+                   "значит", "расскажи", "объясни", "про", "чем", "таков"}
+
+
+def _query_in_algo_vocab(algo, tokens):
+    """Есть ли значимые слова запроса в словаре модели (OOV-запрос эмбеддингом
+    не спасти). Если у algo нет словаря (заглушка/не загружен) — считаем, что есть.
+    Один return: bool."""
+    vocab = getattr(algo, "word2idx", None) or getattr(algo, "vocab", None)
+    known = True
+    if isinstance(vocab, dict) and vocab:
+        known = any(token in vocab for token in tokens)
+    return known
+
+
 def _semantic_rerank_results(query, results):
     """Перезачоняет кандидатов по покрытию темы вопроса (когда доступен algo).
     results: list ((inst, out, cl), score). Возвращает тот же формат, отсортированный.
@@ -903,7 +919,11 @@ def _semantic_rerank_results(query, results):
             scored = []
             # эмбеддинги bge-m3 (если доступны): запрос и все ответы одним вызовом
             qv = ev = None
-            if results:
+            content_words = [w for w in _re.findall(r"[а-яёa-z]+", (query or "").lower())
+                             if w not in _QUERY_SKELETON]
+            content_tokens = (set(algo.tokenize(" ".join(content_words)))
+                              if content_words else q_tokens)
+            if results and _query_in_algo_vocab(algo, content_tokens):
                 try:
                     from scripts.providers import embed
                     embs = embed([query] + [ans for (_i, ans, _cl), _sc in results if ans])
@@ -2947,6 +2967,7 @@ def build_response(prompt, cluster, context=""):
         elif not multi_used:
             prompt, searched = _answer_by_search_stages(prompt, cluster, context, result)
             result = searched
+
         # метка источника ответа для ответа-выбора лучшего пути: граф/функции/история ИИ/база/веб
         try:
             s = result.get("strategy", "")

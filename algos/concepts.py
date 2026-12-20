@@ -294,7 +294,39 @@ def _build_registry():
             taken.setdefault(_normal(phrase), concept["id"])
     for concept in registry.values():
         concept["aliases"] = tuple(sorted(concept["aliases"]))
+    _build_alias_index(registry)
     return registry
+
+
+def _alias_index():
+    """Индекс алиасов для поиска: точные слова, основы и фразы по первому слову.
+    Один return: dict."""
+    index = _CACHE.get("alias_index")
+    if index is None:
+        _build_registry()
+        index = _CACHE.get("alias_index") or {"by_lower": {}, "by_lite": {}, "phrases": {}}
+    return index
+
+
+def _build_alias_index(registry):
+    """Строит индекс алиасов один раз на реестр: точные слова, основы и фразы.
+    Один return: dict (укладывает в _CACHE["alias_index"])."""
+    by_lower = {}
+    by_lite = {}
+    phrases = {}
+    for concept in registry.values():
+        for alias in concept["aliases"]:
+            if alias:
+                key = alias.lower()
+                by_lower.setdefault(key, concept)
+                words = _words(alias)
+                if len(words) > 1:
+                    phrases.setdefault(words[0], []).append((alias, concept))
+                elif words:
+                    by_lite.setdefault(_lite(key), []).append((alias, concept))
+    index = {"by_lower": by_lower, "by_lite": by_lite, "phrases": phrases}
+    _CACHE["alias_index"] = index
+    return index
 
 
 def _alias_pattern(alias):
@@ -311,30 +343,47 @@ def find(query):
     """Лучшее понятие под запрос: {concept, alias, score} или None.
 
     Сравниваются и точные вхождения алиаса, и грубые основы русских слов,
-    поэтому «очереди» находит понятие с алиасом «очередь».
+    поэтому «очереди» находит понятие с алиасом «очередь». Кандидаты берутся
+    из индекса алиасов (точное слово, основа, фраза по первому слову), а не
+    перебором всех алиасов реестра.
     """
-    registry = build()
+    index = _alias_index()
+    by_lower = index.get("by_lower") or {}
+    by_lite = index.get("by_lite") or {}
+    phrases = index.get("phrases") or {}
     low = (query or "").lower()
-    words = [_lite(word) for word in _words(low)]
+    raw_words = _words(low)
+    words = [_lite(word) for word in raw_words]
+    candidates = {}
+    for word in raw_words:
+        concept = by_lower.get(word)
+        if concept is not None:
+            candidates.setdefault((word, len(word)), (word, concept))
+    for word in set(words):
+        for alias, concept in by_lite.get(word, ()):
+            candidates.setdefault((alias, len(alias)), (alias, concept))
+    for word in set(raw_words):
+        for alias, concept in phrases.get(word, ()):
+            candidates.setdefault((alias, len(alias)), (alias, concept))
     best, best_alias = None, ""
-    for concept in registry.values():
-        for alias in concept["aliases"]:
-            hit = False
-            if alias and alias in low:
-                for match in _alias_pattern(alias).finditer(low):
-                    before = low[max(0, match.start() - 2):match.start()].strip()
-                    # алиас должен быть целым словом: иначе «dock» цепляется за
-                    # «docker», а «дар» — за «удар» и «подарок»
-                    left_ok = match.start() == 0 or not low[match.start() - 1].isalnum()
-                    right_ok = (match.end() >= len(low)
-                                or not low[match.end()].isalnum())
-                    if left_ok and right_ok and before != "не":
-                        hit = True
-                        break
-            if not hit and alias and " " not in alias:
-                hit = _lite(alias) in words
-            if hit and len(alias) > len(best_alias):
-                best, best_alias = concept, alias
+    for alias, concept in sorted(candidates.values(), key=lambda x: -len(x[0])):
+        hit = False
+        if alias in low:
+            for match in _alias_pattern(alias).finditer(low):
+                before = low[max(0, match.start() - 2):match.start()].strip()
+                # алиас должен быть целым словом: иначе «dock» цепляется за
+                # «docker», а «дар» — за «удар» и «подарок»
+                left_ok = match.start() == 0 or not low[match.start() - 1].isalnum()
+                right_ok = (match.end() >= len(low)
+                            or not low[match.end()].isalnum())
+                if left_ok and right_ok and before != "не":
+                    hit = True
+                    break
+        if not hit and alias and " " not in alias:
+            hit = _lite(alias) in words
+        if hit and len(alias) > len(best_alias):
+            best, best_alias = concept, alias
+            break
     if best is None:
         found = None
     else:

@@ -171,12 +171,27 @@ def _is_junk_topic(n):
     return is_junk
 
 
+_WQ_PATTERNS = {}
+
+
 def _is_word_in_q(core, q):
     """Есть ли основа понятия в запросе ЦЕЛЫМ СЛОВОМ (по границе слова),
     а не как подстрока: «столица» не должна матчиться через внутренние «стол»/«лица».
+    Быстрая отсечка по подстроке: если основы нет в запросе вовсе, regex не
+    нужен вовсе (равенство на 60 тыс. узлов было 45 с против 1.5 с).
     Один return: bool."""
     import re as _re
-    return bool(_re.search(r"(?<![а-яёa-z])" + _re.escape(core) + r"(?![а-яёa-z])", q))
+    found = False
+    core = (core or "").lower()
+    q = (q or "").lower()
+    if core and q and core in q:
+        pat = _WQ_PATTERNS.get(core)
+        if pat is None:
+            pat = _re.compile(r"(?<![а-яёa-z])" + _re.escape(core) + r"(?![а-яёa-z])")
+            if len(_WQ_PATTERNS) < 200000:
+                _WQ_PATTERNS[core] = pat
+        found = bool(pat.search(q))
+    return found
 
 
 def _graph_topics(graph, query, limit=12):

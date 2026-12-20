@@ -78,6 +78,22 @@ class TestSemanticRerank(unittest.TestCase):
         out = self._rerank(_FakeAlgo(sim_map), query, [lexical_trap, semantic_right])
         self.assertEqual(out[0][0][1], "соловей заливается трелью")
 
+    def test_oov_query_skips_embed(self):
+        """Слово запроса не из словаря модели — embed не нужен (мусору не помочь)."""
+        class _VocabAlgo(_FakeAlgo):
+            word2idx = {"птица": 1, "поёт": 2}
+
+        called = []
+        query = "фывапролдж"
+        results = [(("i", "случайный ответ", "ru"), 1.0)]
+        with mock.patch("scripts.providers.embed",
+                        side_effect=lambda texts: (called.append(texts), None)[1]), \
+                mock.patch("core.mirro_core._algo_available", return_value=True), \
+                mock.patch("scripts.algorithms.algo", _VocabAlgo({})):
+            out = _semantic_rerank_results(query, results)
+        self.assertEqual(called, [])
+        self.assertEqual(len(out), 1)
+
     def test_empty_results(self):
         """Пустой ввод — пустой вывод."""
         self.assertEqual(self._rerank(_FakeAlgo({}), "q", []), [])
