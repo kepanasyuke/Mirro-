@@ -58,7 +58,8 @@ class TestRussianBatchDescriptions(unittest.TestCase):
     SAMPLE = ("thoroughness", "bluntness", "self reliance", "deduction", "oratory",
               "polish", "temerity", "metaphor", "fraction", "barometer", "theodolite",
               "benchmark", "narrative art", "horizon line", "sextant",
-              "neighborliness", "finesse", "altruism", "openness", "tilling")
+              "neighborliness", "finesse", "altruism", "openness", "tilling",
+              "sagacity", "quest", "abyss", "triumph", "painstaking")
 
     def test_sample_entries_in_registry(self):
         registry = concepts.build()
@@ -73,7 +74,11 @@ class TestRussianBatchDescriptions(unittest.TestCase):
                  ("что такое барометр", "barometer"),
                  ("что такое добрососедство", "neighborliness"),
                  ("что такое альтруизм", "altruism"),
-                 ("что такое вспашка", "tilling"))
+                 ("что такое вспашка", "tilling"),
+                 ("что такое поиск", "quest"),
+                 ("что такое бездна", "abyss"),
+                 ("что такое памятка", "memento"),
+                 ("что такое кропотливость", "painstaking"))
         for query, topic in pairs:
             res = ru_bridge.bridge(query)
             self.assertIsNotNone(res, query)
@@ -82,8 +87,8 @@ class TestRussianBatchDescriptions(unittest.TestCase):
 
     def test_russian_text_coverage_milestone(self):
         stats = concepts.stats()
-        self.assertGreaterEqual(stats["with_ru"], 3240)
-        self.assertGreaterEqual(len(RU_TEXT), 1650)
+        self.assertGreaterEqual(stats["with_ru"], 3390)
+        self.assertGreaterEqual(len(RU_TEXT), 1800)
 
 
 class TestMemoryLearningFact(unittest.TestCase):
