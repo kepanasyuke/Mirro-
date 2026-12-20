@@ -187,15 +187,23 @@ def _bare_stem(word):
     return base if len(base) >= 3 else (word or "").lower()
 
 
-def _add_aliases(concept, values, taken=None, own_keys=None):
+def _own_stem_set(own_keys):
+    """Основы будущих ключей реестра — для отсева чужих слов из многословных подписей.
+    Один return: frozenset."""
+    return frozenset(_bare_stem(key) for key in (own_keys or ()) if len(key) >= 4)
+
+
+def _add_aliases(concept, values, taken=None, own_keys=None, own_stems=None):
     """Дописывает алиасы: короткие и уже занятые другими понятиями не берём.
 
     Слово, вынутое из многословной подписи («сорная трава» → «трава»), не
     получает прав на чужое понятие: «трава» — это отдельное понятие, а не
     алиас сорняка. Одиночные подписи не трогаем: «граф» из ручного моста
-    остаётся алиасом темы graph.
+    остаётся алиасом темы graph. own_stems передаётся, если его уже посчитали
+    на всю сборку реестра (иначе считается здесь по own_keys).
     """
-    own_stems = {_bare_stem(key) for key in (own_keys or ()) if len(key) >= 4}
+    if own_stems is None and own_keys is not None:
+        own_stems = _own_stem_set(own_keys)
     for value in values:
         words = _words(value)
         derived = len(words) > 1
@@ -226,6 +234,7 @@ def _build_registry():
     # будущие ключи реестра: по ним отсекаем чужие слова из многословных подписей
     own_keys = {_normal(name) for name in texts}
     own_keys |= {_normal(name) for name in _russian()}
+    own_stems = _own_stem_set(own_keys)
     registry = {}
     for name, text in texts.items():
         concept = _new(name)
@@ -235,7 +244,7 @@ def _build_registry():
     for topic, keys in tests:
         concept = registry.get(_normal(topic))
         if concept is not None:
-            _add_aliases(concept, [topic] + list(keys or ()), None, own_keys)
+            _add_aliases(concept, [topic] + list(keys or ()), None, own_keys, own_stems)
     taken = {}
     for concept in registry.values():
         for alias in concept["aliases"]:
@@ -243,15 +252,15 @@ def _build_registry():
     for topic, keys in _bridged_aliases():
         concept = registry.get(_normal(topic))
         if concept is not None:
-            _add_aliases(concept, list(keys), taken, own_keys)
+            _add_aliases(concept, list(keys), taken, own_keys, own_stems)
     for topic, keys in _wikidata_pairs().items():
         concept = registry.get(_normal(topic))
         if concept is not None:
-            _add_aliases(concept, list(keys), taken, own_keys)
+            _add_aliases(concept, list(keys), taken, own_keys, own_stems)
     for topic, names in _description_names().items():
         concept = registry.get(_normal(topic))
         if concept is not None:
-            _add_aliases(concept, list(names), taken, own_keys)
+            _add_aliases(concept, list(names), taken, own_keys, own_stems)
     for topic, text in _russian_descriptions().items():
         concept = registry.get(_normal(topic))
         if concept is not None and not concept["ru"]:
@@ -266,7 +275,7 @@ def _build_registry():
             registry[key] = concept
         concept["ru"] = _russian_text(entry)
         concept["module"] = str((entry or {}).get("module") or "")
-        _add_aliases(concept, [name, (entry or {}).get("topic") or ""], None, own_keys)
+        _add_aliases(concept, [name, (entry or {}).get("topic") or ""], None, own_keys, own_stems)
         for word in _words((entry or {}).get("topic") or ""):
             stem = _stem(word)
             if len(stem) >= 4:
