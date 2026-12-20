@@ -274,24 +274,66 @@ def _grab_algo():
     return algo
 
 
+_COMB_PAIR_CACHE = {"at": 0.0, "pair": None, "chaos": 999.0}
+_COMB_PAIR_TTL = 300.0  # пара концептов пересчитывается раз в 5 минут (проход по ~23k рёбер)
+
+
 def _combinatoric_pair():
     """Самая стабильная комбинаторная пара концептов из живого графа.
-    Один return: tuple (pair|None, chaos|999.0)."""
+    Один return: tuple (pair|None, chaos|999.0).
+
+    Реальная комбинаторная функция evaluate_best_logical_tree живёт в
+    algos/10_combinatorics.py (модуль с цифрой в начале — грузим importlib, как
+    это делает algos/think). Но на 63k узлов и 362k рёбер «первые 40 по
+    алфавиту» связей не имеют и полный перебор занимал 234 с. Поэтому пару
+    ищем самим проходом по рёбрам с фильтром служебных слов: ребро, чей вес²
+    ближе всего к chaos_target. Результат кэшируется на _COMB_PAIR_TTL."""
     pair = None
     chaos = 999.0
     try:
-        from algos.knowledge_graph import kg as _kg
-        from algos.combinatorics import evaluate_best_logical_tree
-        if _kg.nodes:
-            avail = sorted(_kg.nodes)[:40]
-            pair, chaos = evaluate_best_logical_tree(_kg, avail, chaos_target=0.5)
+        now = time.time()
+        cached = _COMB_PAIR_CACHE
+        if now - cached["at"] < _COMB_PAIR_TTL:
+            pair, chaos = cached["pair"], cached["chaos"]
+        else:
+            from algos.knowledge_graph import kg as _kg
+            from algos.graph_infer import _is_junk_topic, _TOPIC_STOP
+            if _kg.nodes:
+                flags = {n: (not isinstance(n, str) or len(n) < 4 or n in _TOPIC_STOP
+                             or _is_junk_topic(n)) for n in _kg.nodes}
+                target = 0.5
+                best_chaos = 999.0
+                for idx, (key, w) in enumerate(_kg.edges.items()):
+                    is_edge = (not idx % 4) and isinstance(key, (tuple, list)) and len(key) == 3
+                    if is_edge:
+                        s, _p, d = key
+                        if not (flags.get(s, True) or flags.get(d, True) or s == d):
+                            try:
+                                wf = float(w)
+                            except (TypeError, ValueError):
+                                wf = None
+                            if wf is not None:
+                                c = abs(wf * wf - target)
+                                if c < best_chaos:
+                                    best_chaos = c
+                                    pair = (s, d)
+                chaos = best_chaos if pair else 999.0
+                if pair:
+                    try:
+                        import importlib
+                        comb = importlib.import_module("algos.10_combinatorics")
+                        pair, chaos = comb.evaluate_best_logical_tree(_kg, [pair[0], pair[1]],
+                                                                      chaos_target=0.5)
+                    except Exception:
+                        pass
+                cached["at"], cached["pair"], cached["chaos"] = time.time(), pair, chaos
     except Exception:
         pair, chaos = None, 999.0
     return pair, chaos
 
 
 _QUANT_NOTE_CACHE = {"at": 0.0, "note": ""}
-_QUANT_NOTE_TTL = 60.0  # сноска дорогая (считает по всему графу) — обновляем раз в минуту
+_QUANT_NOTE_TTL = 300.0  # сноска дорогая (считает по всему графу) — обновляем раз в 5 минут
 
 
 def _quantum_context_note():
@@ -992,13 +1034,12 @@ def try_rag(query, cluster):
         try:
             sys.path.insert(0, str(MIRRO_HOME))
             from scripts.rag import rag
-            # сквозной квантово-комбинаторный контур влияет на выбор дисковых сегментов:
-            # если комбинаторное ядро нашло стабильную пару концептов — направляем поиск.
-            pair, _chaos = _combinatoric_pair()
-            if pair:
-                rr = rag.run_quantum_guided_rag(query, pair, top_k=3)
-            else:
-                rr = rag.search(query, top_segments=3, top_k=3)
+            # Глобальную комбинаторную пару в запрос НЕ подмешиваем: она одна на
+            # все вопросы, и проверка показала порчу выдачи — «что такое вода?» с
+            # парой «память↔данные» возвращало «Данные обучающей выборки…»,
+            # «фотосинтез» — ответ про код. run_quantum_guided_rag остаётся для
+            # явных тематических пар (см. tests/test_rag.py).
+            rr = rag.search(query, top_segments=3, top_k=3)
             if rr:
                 ans = [(("", rr[i][2], "rag"), rr[i][0]) for i in range(min(3, len(rr)))]
         except Exception:
@@ -4445,6 +4486,15 @@ def _seed_in_background():
             import time as _t
             _t.sleep(120)
             _seed_knowledge_graph()
+            # граф после посева изменился: пересчитываем пару и сноску сразу,
+            # чтобы первый вопрос после готовности не платил за них (~2.4 с)
+            try:
+                _COMB_PAIR_CACHE["at"] = 0.0
+                _combinatoric_pair()
+                _QUANT_NOTE_CACHE["at"] = 0.0
+                _quantum_context_note()
+            except Exception:
+                pass
         except Exception:
             pass
     try:
@@ -4469,6 +4519,10 @@ def _warm_imports():
             answer_router.candidates("прогрев")
             ru_bridge.bridge("что такое память")
             try_english("what is memory?")
+            # квантовая сноска (1.8 с по графу) и комбинаторная пара (0.6 с):
+            # первый вопрос не должен их ждать — прогреваем до его прихода
+            _quantum_context_note()
+            _combinatoric_pair()
         except Exception:
             pass
     try:

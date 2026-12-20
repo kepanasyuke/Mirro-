@@ -167,7 +167,6 @@ def evaluate_best_logical_tree(graph, available_nodes, chaos_target=0.5):
     min_chaos = 999.0
     avail = list(available_nodes or [])
     pairs = combinations_list(avail, 2)
-    edges = graph.edges if graph is not None else {}
     for pair in pairs:
         a, b = pair[0], pair[1]
         # ищем прямую связь в реальном графе (в любом направлении)
@@ -182,15 +181,27 @@ def evaluate_best_logical_tree(graph, available_nodes, chaos_target=0.5):
 
 def _edge_weight_between(graph, a, b):
     """Активный вес прямой связи между a и b (в любом направлении), или None.
-    Один return: float|None."""
+    Идёт по индексу соседей graph._adj: O(deg(a)), а не по всем рёбрам (на 362k
+    рёбер и 780 пар полный перебор занимал 234 с). Без индекса — старая проходка
+    по edges как запасной путь. Один return: float|None."""
     best = None
     if graph is not None:
         a, b = (a or "").strip().lower(), (b or "").strip().lower()
-        for (s, _p, d), w in getattr(graph, "edges", {}).items():
-            ss, dd = s.strip().lower(), d.strip().lower()
-            if (ss == a and dd == b) or (ss == b and dd == a):
-                if best is None or abs(w) < abs(best):
-                    best = w
+        adj = getattr(graph, "_adj", None)
+        if isinstance(adj, dict):
+            for row in adj.get(a, []):
+                if isinstance(row, (tuple, list)) and len(row) >= 3:
+                    other = str(row[1] or "").strip().lower()
+                    if other == b:
+                        w = row[2]
+                        if best is None or abs(w) < abs(best):
+                            best = w
+        else:
+            for (s, _p, d), w in getattr(graph, "edges", {}).items():
+                ss, dd = s.strip().lower(), d.strip().lower()
+                if (ss == a and dd == b) or (ss == b and dd == a):
+                    if best is None or abs(w) < abs(best):
+                        best = w
     return best
 
 

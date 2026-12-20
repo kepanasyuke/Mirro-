@@ -198,8 +198,11 @@ class MirroRAG:
             if not _is_index_payload(data, "words") or not isinstance(data.get("words"), dict):
                 self.build_segment_index(i)
                 data = _open_pickle(pfile) or {"version": INDEX_VERSION, "words": {}, "n_docs": 0}
-            if len(self._seg_data) >= 4:
-                self._seg_data.clear()
+            # LRU: держим не больше 4 разобранных сегментов (суммарно до 348 МБ).
+            # Раньше при переполнении clear() сбрасывал все — и тот, что нужен
+            # сейчас, читался с диска заново. Воскрешаем его в конце порядка.
+            while len(self._seg_data) >= 4:
+                self._seg_data.pop(next(iter(self._seg_data)), None)
             self._seg_data[i] = data
         return data
 
