@@ -57,6 +57,32 @@ def tokenize(text):
     return toks
 
 
+# Служебные слова вопроса: в TF-IDF они есть почти в каждом документе, поэтому
+# вес запроса уходил на «что» и «такое», а не на смысл. Индекс не меняем —
+# фильтруем только слова запроса в search().
+_QUERY_STOP = frozenset((
+    "что", "такое", "такой", "такая", "такое", "какие", "какой", "какая",
+    "какое", "кто", "где", "когда", "почему", "зачем", "как", "это", "значит",
+    "расскажи", "объясни", "про", "чем", "таков", "таково", "таковы",
+    "пожалуйста", "скажи", "подскажи", "покажи", "найди", "давай",
+    "и", "а", "но", "или", "в", "во", "на", "с", "со", "по", "для", "из",
+    "от", "до", "о", "об", "у", "к", "ко", "за", "при", "над", "под", "без",
+    "через", "между", "не", "ни", "то", "этот", "эта", "эти", "тот", "та",
+    "те", "его", "её", "их", "свой", "своя", "свои", "был", "была", "было",
+    "были", "будет", "можно", "нужно", "надо", "мне", "тебя", "вас", "нас",
+    "они", "она", "он", "оно", "мы", "вы", "я", "ты", "также", "только",
+    "уже", "ещё", "даже", "вот", "так", "там", "тут", "здесь", "сейчас",
+    "если", "чтобы", "потому", "поэтому", "пока", "после", "перед", "очень",
+    "более", "самый", "все", "всё", "всех", "весь", "вся", "который",
+    "которая", "которые", "которого", "которой", "которых", "ли", "бы", "же",
+))
+
+
+def _query_terms(text):
+    """Значимые слова запроса для TF-IDF (без служебных слов). Один return: list."""
+    return [w for w in tokenize(text) if w not in _QUERY_STOP]
+
+
 class MirroRAG:
     @property
     def segments(self):
@@ -197,7 +223,7 @@ class MirroRAG:
         Возвращает [(score, instruction, output)].
         """
         t0 = time.time()
-        q_words = Counter(tokenize(query))
+        q_words = Counter(_query_terms(query))
         results = []
         if q_words:
             # --- Уровень 1: ранжирование сегментов ---
@@ -218,22 +244,20 @@ class MirroRAG:
         data = self._load_segment(seg_idx)
         local = data.get("words") or {}
         ndocs = data.get("n_docs") or 1
-        candidate_docs = set()
-        for w in q_words:
-            candidate_docs.update(local.get(w, {}).keys())
+        # IDF считается один раз на слово запроса, а не на каждого кандидата:
+        # раньше цикл «кандидат × слово» звал math.log сотни тысяч раз (4.8 с).
+        scores = defaultdict(float)
+        for w, qt in q_words.items():
+            postings = local.get(w)
+            if postings:
+                weight = qt * self._local_idf(local, ndocs, w)
+                for doc_id, tf in postings.items():
+                    scores[doc_id] += weight * (tf * 1.5) / (tf + 1.5)
 
         # Сначала считаем веса, читаем текст только у лучших: _read_doc листает
         # файл сегмента с начала, и чтение каждого кандидата превращало ответ
         # в минуты на сегментах по 200–300 МБ.
-        rated = []
-        for doc_id in candidate_docs:
-            score = 0.0
-            for w, qt in q_words.items():
-                tf = local.get(w, {}).get(doc_id, 0)
-                if tf:
-                    score += qt * self._local_idf(local, ndocs, w) * (tf * 1.5) / (tf + 1.5)
-            if score > 0:
-                rated.append((score, doc_id))
+        rated = [(score, doc_id) for doc_id, score in scores.items() if score > 0]
         rated.sort(key=lambda pair: -pair[0])
         found = []
         for score, doc_id in rated[:3]:
