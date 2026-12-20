@@ -161,13 +161,21 @@ _JUNK_TOPIC_MARKERS = ("можно сказать", "попробовать", "�
                        "обида", "дай тебе", "смотри намека")
 
 
+_JUNK_CACHE = {}  # узел -> bool: понятия графа одни и те же, а их 63k, и на
+# каждый неизвестный вопрос мы проверяли их заново (125k оборотов строки)
+
+
 def _is_junk_topic(n):
     """Мусорное ли понятие-фраза (личные обращения, «вода» из корпуса).
-    Не-строка → True. Один return: bool."""
-    is_junk = True
-    if isinstance(n, str):
-        nlow = n.lower()
-        is_junk = any(m in nlow for m in _JUNK_TOPIC_MARKERS) or nlow in _TOPIC_STOP
+    Не-строка → True. Результат мемоизируется по узлу: статус узла не меняется
+    между запросами. Один return: bool."""
+    is_junk = _JUNK_CACHE.get(n)
+    if is_junk is None:
+        is_junk = True
+        if isinstance(n, str):
+            nlow = n.lower()
+            is_junk = any(m in nlow for m in _JUNK_TOPIC_MARKERS) or nlow in _TOPIC_STOP
+        _JUNK_CACHE[n] = is_junk
     return is_junk
 
 
