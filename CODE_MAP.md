@@ -1,7 +1,27 @@
 # Карта кода Mirro (Code Map)
 
 Структурный просмотр: какие функции есть, где, и что повторяется.
-Сверено с кодом на 14.11.2026 (база `abd9981`).
+Сверено с кодом на 20.12.2026 (база `c144e2b`).
+
+## Обновления 20.12.2026 (скорость и квантовая сноска)
+
+- `_quantum_context_note` кэшируется на `_QUANT_NOTE_TTL = 300 с` (пересчёт по 63k
+  узлам — 1.8 с); прогревается в `_warm_imports` и после посева графа.
+- `_combinatoric_pair` (см. ниже) пересчитывается раз в 300 с, пара реально
+  находится (например, «память↔данные»).
+- `try_rag` всегда идёт обычным `rag.search`; `run_quantum_guided_rag` остаётся
+  для явных тематических пар (глобальная пара в запросе портила выдачу).
+- `scripts/rag.py`: `search` отбрасывает служебные слова (`_QUERY_STOP`),
+  `_search_segment` считает IDF один раз на слово и копит оценки по постингам;
+  `_load_segment` — LRU на 4 сегмента.
+- `algos/concepts.py`: индекс алиасов `_alias_index`/`_build_alias_index`, кэш
+  `_lite`/`_bare_stem`, `_own_stem_set` один раз на `_build_registry`.
+- `algos/graph_infer.py`: `_is_word_in_q` — быстрая отсечка по подстроке + кэш
+  regex `_WQ_PATTERNS`; `_is_junk_topic` мемоизируется (`_JUNK_CACHE`).
+- Незнакомое определение: `_unknown_definition_term` / `_query_in_algo_vocab`
+  в `core/mirro_core.py` (честный отказ, embed-реранк не зовётся для OOV).
+- `core/mirro_core.py`: Хебб-усиление + `kg.save` в диалоге троттлятся раз в 30 с
+  (`_KG_HEBB_LAST`/`_KG_HEBB_INTERVAL`).
 
 ## Точка входа (ядро)
 
@@ -13,11 +33,15 @@
 - `MirroAPI._handle_chat` — обработка POST /v1/chat/completions (SSE и JSON)
 - `core/mirro_pinn_bridge.py` — `try_balance_quantum_pinn_state` (резонанс → прунинг → энергия → стабильность с dopamine-порогом)
 
-⚠️ `_combinatoric_pair()` импортирует `algos.combinatorics`, которого в репозитории
-нет (реальная функция `evaluate_best_logical_tree` лежит в `algos/10_combinatorics.py`).
-Импорт обёрнут в `try/except`, поэтому сервер не падает, но пара концептов всегда
-пустая: в `_quantum_context_note` печатается «нет устойчивой пары», а `try_rag`
-всегда идёт обычным `rag.search`, без `run_quantum_guided_rag`.
+`_combinatoric_pair()` берёт реальную функцию `evaluate_best_logical_tree` из
+`algos/10_combinatorics.py` (модуль с цифрой в начале — importlib). Пару ищет
+проходом по рёбрам графа (каждое 4-е ребро, фильтр служебных слов, вес² ближе
+всего к 0.5), затем уточняет через `evaluate_best_logical_tree`; результат
+кэшируется на 300 с. `_edge_weight_between` использует индекс соседей `_adj`
+(O(deg) вместо прохода по 362k рёбер; было 234 с на 780 пар → 0.004 с).
+В `_quantum_context_note` печатается «комбинаторный путь: <a>↔<b> (хаос …)».
+`try_rag` идёт обычным `rag.search` — глобальная пара в запросе портила
+выдачу (проверено: «что такое вода?» → «Данные обучающей выборки…»).
 
 Цепочка ответа (`build_response` → `_try_direct_handlers`):
 ```
@@ -30,12 +54,15 @@ try_greetings → try_learn → try_algos_think → try_humor → try_creative
 → try_zero_dim → try_growth → try_neuromod → try_neural_elec
 → try_user_profile → try_english → try_empathy (только наблюдает, ответа не даёт)
 ```
-Порядок задан списком `handlers` в `_try_direct_handlers` (core/mirro_core.py:1064).
-Каждая `try_*` возвращает либо строку-ответ (остановка), либо None (переход дальше).
-Если ни одна не сработала, `build_response` идёт дальше сам:
-`_split_multipart` (многочастный вопрос) → `_try_web_first` → `_search_best`
-(TF-IDF → RAG → семантический реранк) → при мусоре/пустом результате
-`try_web` / `_graph_infer_unknown` / `_fallback_chain` (веб → граф → провайдер → подсказка).
+Порядок задан списком `handlers` в `_try_direct_handlers` (core/mirro_core.py:1815,
+список — ~2151). Каждая `try_*` возвращает либо строку-ответ (остановка), либо None
+(переход дальше). Если ни одна не сработала, `build_response` идёт дальше сам:
+`_guarded_first_stage` / `_unknown_definition_term` (незнакомое определение —
+честный отказ) → `_split_multipart` / `_multipart_from_parts` (многочастный вопрос)
+→ `_enrich_followup` → `_answer_by_search_stages` → `_search_best` (TF-IDF → RAG →
+семантический реранк; `_semantic_rerank_results` пропускает embed для OOV-запроса
+по `_query_in_algo_vocab`, ~964) → при мусоре/пустом результате `try_web` /
+`_graph_infer_unknown` / `_fallback_chain` (веб → граф → провайдер → подсказка).
 После генерации: модерация исходящего, обращение по имени (`user_profile.greet_name`),
 подстройка стиля (`adapt_style`) и эмпатическая заставка (`empathy.apply_empathy`).
 
@@ -82,6 +109,10 @@ try_greetings → try_learn → try_algos_think → try_humor → try_creative
 | `mirror_cognition.py` | Зеркальное моделирование сознания | init_mirror_profile, update_mirror_profile, apply_mirror_modulation_to_graph |
 | `wave_resonance.py` | Квантовый макро-резонанс фаз | calculate_complex_phase, try_align_quantum_phases |
 | `module_knowledge.py` | База знаний по функциям | FunctionKnowledge, try_function_knowledge, try_definition |
+| `concepts.py` | Реестр понятий и алиасов | ConceptRegistry, build, find (индекс `_alias_index`, кэш `_lite`/`_bare_stem`) |
+| `lookup.py` | Поиск понятия по запросу | find, latin_terms, `_best_by_words` |
+| `ru_bridge.py` | Мост русских слов к темам | bridge, find_topic, ru_definition, core_word |
+| `answer_router.py` | Маршрутизатор ответов | candidates, choose |
 | `neuromodulators.py` | Дофамин/серотонин/норадреналин/ацетилхолин | Neuromodulators, style_prefix, answer_with_style, try_neuromod |
 | `neural_electric.py` | Электрический контур графа + PINN | fire, activate_chain, hebbian_update_path, try_neural_electric, try_route_pipeline |
 | `mindstream.py` | Внутренняя речь, метапознание | MindStream (mind), reasoning_steps, meta_thought, try_metacognition |
@@ -124,8 +155,9 @@ try_greetings → try_learn → try_algos_think → try_humor → try_creative
 | `scripts/evolution.py` | `_evaluate_fitness` | PINN-loss на выборке рёбер (быстро для CLI) |
 | `scripts/evolve_weights.py` | `run` / `evolve_iteration` | Эволюция собственно весов рёбер графа по fitness |
 | `scripts/clean_corpus.py` | `clean_jsonl` / `clean_directory` | Токенизация, дедуп, фильтр мусора в маленьких JSONL-корпусах |
-| `scripts/rag.py` | `MirroRAG.search` | Двухуровневый дисковый RAG: глобальный индекс → сегменты → локальный TF-IDF |
-| `scripts/rag.py` | `MirroRAG.run_quantum_guided_rag` / `_guided_segments` | Направленный поиск: контекст из комбинаторной пары расширяет запрос перед `search` |
+| `scripts/rag.py` | `MirroRAG.search` | Двухуровневый дисковый RAG: глобальный индекс → сегменты → локальный TF-IDF; служебные слова запроса отбрасываются (`_QUERY_STOP`), `_search_segment` — IDF раз на слово и накопление по постингам |
+| `scripts/rag.py` | `MirroRAG._load_segment` | LRU-кэш до 4 разобранных сегментов (при переполнении вытесняется самый старый, не все) |
+| `scripts/rag.py` | `MirroRAG.run_quantum_guided_rag` / `_guided_segments` | Направленный поиск для явных тематических пар (в `try_rag` не используется) |
 | `scripts/cipher.py` | `encode` / `decode` / `expand_key` / `parse_numbers` | Десятичный поточный шифр (ключ из документа); CLI encode/decode/test |
 | `scripts/cipher.py` | `try_generate_secure_key` / `try_load_secure_key` / `transform_bytes_to_cipher` | API шифра для авто-бэкапов (ключ `keys/secret.key`, байт-обёртка) |
 | `scripts/restore.py` | `try_find_latest_backup` / `try_restore_graph_from_backup` | Восстановление графа из свежего `backup_<ts>.mirro.enc` → расшифровка → `models/knowledge_graph.pkl` (полный dict {nodes,edges,experience}) |
