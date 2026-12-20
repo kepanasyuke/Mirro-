@@ -89,6 +89,11 @@ def _utc_now_iso():
 _DIALOGUE_LOG = DATA / "dialogue_log.jsonl"
 _DIALOGUE_LOG_MAX = 20 * 1024 * 1024  # ротация при >20 МБ
 
+# Хебб-усиление + сохранение графа в диалоге тяжёлые: hebbian_learn сканирует
+# 361k рёбер (~1.3 с), kg.save пиклит 63k узлов (~1.7 с) — не чаще раза в 30 с.
+_KG_HEBB_LAST = {"at": 0.0}
+_KG_HEBB_INTERVAL = 30.0
+
 
 def _learning_allowed():
     """Можно ли менять обучаемые данные в этом процессе: под pytest — нет,
@@ -285,31 +290,51 @@ def _combinatoric_pair():
     return pair, chaos
 
 
+_QUANT_NOTE_CACHE = {"at": 0.0, "note": ""}
+_QUANT_NOTE_TTL = 60.0  # сноска дорогая (считает по всему графу) — обновляем раз в минуту
+
+
 def _quantum_context_note():
     """Квантово-комбинаторная сноска для reasoning_content ответа.
 
     Собирает из реальных модулей: физический PINN-loss графа, число узлов в
     квантовой суперпозиции, среднюю размерность понимания и самую стабильную
     комбинаторную пару концептов. Тихий — на ошибке возвращает пустую строку.
-    Единственный return: str."""
+    Результат кэшируется на _QUANT_NOTE_TTL: на 63k узлов это ~1.8 с, а сноска
+    — украшение, её не надо пересчитывать на каждый ответ. Один return: str."""
     note = ""
+    fresh = False
     try:
-        from algos.knowledge_graph import kg as _kg
-        from algos.zero_dimensional import dimension_of_understanding as _dimen
-        from algos.quantum_graph import init_quantum_states
-        from algos.neural_electric import calculate_physics_loss
-        if _kg.nodes:
-            pinn = calculate_physics_loss(_kg, 0.55)
-            dim = _dimen(_kg)
-            sup = len(init_quantum_states(_kg).states)
-            pair, chaos = _combinatoric_pair()
-            pair_txt = (pair[0] + "↔" + pair[1]) if pair else "нет устойчивой пары"
-            note = (f"PINN Loss: {pinn:.4f}; суперпозиция: {sup} концептов; "
-                    f"размерность понимания: {dim}/3; комбинаторный путь: {pair_txt} "
-                    f"(хаос {chaos:.4f}).")
+        cached = _QUANT_NOTE_CACHE
+        if time.time() - cached["at"] < _QUANT_NOTE_TTL:
+            note = cached["note"]
+            fresh = True
     except Exception:
-        note = ""
+        fresh = False
+    if not fresh:
+        try:
+            from algos.knowledge_graph import kg as _kg
+            from algos.zero_dimensional import dimension_of_understanding as _dimen
+            from algos.quantum_graph import init_quantum_states
+            from algos.neural_electric import calculate_physics_loss
+            if _kg.nodes:
+                pinn = calculate_physics_loss(_kg, 0.55)
+                dim = _dimen(_kg)
+                sup = len(init_quantum_states(_kg).states)
+                pair, chaos = _combinatoric_pair()
+                pair_txt = (pair[0] + "↔" + pair[1]) if pair else "нет устойчивой пары"
+                note = (f"PINN Loss: {pinn:.4f}; суперпозиция: {sup} концептов; "
+                        f"размерность понимания: {dim}/3; комбинаторный путь: {pair_txt} "
+                        f"(хаос {chaos:.4f}).")
+        except Exception:
+            note = ""
+        try:
+            _QUANT_NOTE_CACHE["at"] = time.time()
+            _QUANT_NOTE_CACHE["note"] = note
+        except Exception:
+            pass
     return note
+
 
 def try_create_encrypted_backup(graph, backup_dir=None):
     """Сериализует граф, шифрует десятичным поточным шифром и сохраняет слепок.
@@ -3793,22 +3818,24 @@ class MirroAPI(BaseHTTPRequestHandler):
                         # Хебб-усиление: раз ответ удался и у вопроса есть тема,
                         # связываем её с ядром ответа, чтобы связь укреплялась с повтором
                         try:
-                            from algos.knowledge_graph import kg as _kg3
-                            from algos.mindstream import _STOP as _MS_STOP
-                            words = [w for w in _re.findall(r"[а-яёa-z]{3,}",
-                                     str(response.get("content", "")).lower()) if w not in _MS_STOP]
-                            if topic and words:
-                                # усиливаем связь не с первым случайным токеном, а с
-                                # узлом графа, реально присутствующим в ответе: тема
-                                # привязывается к осмысленному понятию, а не к мусору
-                                pick = next((w for w in words if _kg3.get_node(w)), None)
-                                _kg3.hebbian_learn(topic, pick or words[0], amount=0.08, depth=3)
-                                # персистентно сохраняем обученное ребро, чтобы оно
-                                # не терялось между запусками сервера
-                                try:
-                                    _kg3.save(MODELS / "knowledge_graph.pkl")
-                                except Exception:
-                                    pass
+                            if time.time() - _KG_HEBB_LAST["at"] >= _KG_HEBB_INTERVAL:
+                                from algos.knowledge_graph import kg as _kg3
+                                from algos.mindstream import _STOP as _MS_STOP
+                                words = [w for w in _re.findall(r"[а-яёa-z]{3,}",
+                                         str(response.get("content", "")).lower()) if w not in _MS_STOP]
+                                if topic and words:
+                                    # усиливаем связь не с первым случайным токеном, а с
+                                    # узлом графа, реально присутствующим в ответе: тема
+                                    # привязывается к осмысленному понятию, а не к мусору
+                                    pick = next((w for w in words if _kg3.get_node(w)), None)
+                                    _kg3.hebbian_learn(topic, pick or words[0], amount=0.08, depth=3)
+                                    # персистентно сохраняем обученное ребро, чтобы оно
+                                    # не терялось между запусками сервера
+                                    try:
+                                        _kg3.save(MODELS / "knowledge_graph.pkl")
+                                    except Exception:
+                                        pass
+                                    _KG_HEBB_LAST["at"] = time.time()
                         except Exception:
                             pass
             except Exception:
