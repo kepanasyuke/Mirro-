@@ -275,7 +275,7 @@ def _grab_algo():
 
 
 _COMB_PAIR_CACHE = {"at": 0.0, "pair": None, "chaos": 999.0}
-_COMB_PAIR_TTL = 300.0  # пара концептов пересчитывается раз в 5 минут (проход по ~23k рёбер)
+_COMB_PAIR_TTL = 1800.0  # пара концептов пересчитывается раз в 30 минут (проход по ~23k рёбер)
 
 
 def _combinatoric_pair():
@@ -333,7 +333,7 @@ def _combinatoric_pair():
 
 
 _QUANT_NOTE_CACHE = {"at": 0.0, "note": ""}
-_QUANT_NOTE_TTL = 300.0  # сноска дорогая (считает по всему графу) — обновляем раз в 5 минут
+_QUANT_NOTE_TTL = 1800.0  # сноска дорогая (считает по всему графу), декоративная — обновляем раз в 30 минут
 
 
 def _quantum_context_note():
@@ -4523,6 +4523,11 @@ def _warm_imports():
             # первый вопрос не должен их ждать — прогреваем до его прихода
             _quantum_context_note()
             _combinatoric_pair()
+            # первый вопрос не должен оплачивать ленивые импорты обработчиков
+            try:
+                build_response("что такое вода?", "ru", "")
+            except Exception:
+                pass
         except Exception:
             pass
     try:
