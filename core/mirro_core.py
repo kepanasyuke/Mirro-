@@ -3226,31 +3226,55 @@ def _sse_event(data):
     return line.encode("utf-8")
 
 
-_HEALTH_ALGO_TTL = 30.0
+_HEALTH_ALGO_TTL = 120.0
 _HEALTH_ALGO_CACHE = {"ts": 0.0, "data": None}
+_HEALTH_REFRESH = {"busy": False}
+
+
+def _compute_health_algorithm_status():
+    """Считает секцию algorithms (метрики графа — 2–3 с). Один return: dict."""
+    status = {}
+    try:
+        status = _grab_algo().status()
+        if not isinstance(status, dict):
+            status = {}
+    except Exception:
+        status = {}
+    try:
+        _health_attach_graph_metrics(status)
+    except Exception:
+        status = status if isinstance(status, dict) else {}
+    _HEALTH_ALGO_CACHE["ts"] = time.time()
+    _HEALTH_ALGO_CACHE["data"] = status
+    return status
 
 
 def _health_algorithm_status():
     """Секция algorithms для /health. Не падает, если индекс/граф не прогрет.
-    Метрики графа тяжело считать на каждый запрос, поэтому кэшируем их
-    на _HEALTH_ALGO_TTL секунд. Один return: dict."""
-    now = time.time()
-    if now - _HEALTH_ALGO_CACHE["ts"] < _HEALTH_ALGO_TTL:
-        status = _HEALTH_ALGO_CACHE["data"] or {}
+    Холодный расчёт метрик графа — 2–3 с, поэтому устаревший кэш обновляется
+    в фоновом потоке (stale-while-revalidate): /health всегда отвечает сразу
+    и не упирается в таймаут клиента (3 с у QA-тестов). Один return: dict."""
+    cached = _HEALTH_ALGO_CACHE
+    if cached["data"] is None:
+        status = _compute_health_algorithm_status()
     else:
-        status = {}
-        try:
-            status = _grab_algo().status()
-            if not isinstance(status, dict):
-                status = {}
-        except Exception:
-            status = {}
-        try:
-            _health_attach_graph_metrics(status)
-        except Exception:
-            status = status if isinstance(status, dict) else {}
-        _HEALTH_ALGO_CACHE["ts"] = now
-        _HEALTH_ALGO_CACHE["data"] = status
+        status = cached["data"]
+        if time.time() - cached["ts"] >= _HEALTH_ALGO_TTL and not _HEALTH_REFRESH["busy"]:
+            _HEALTH_REFRESH["busy"] = True
+
+            def _refresh():
+                try:
+                    _compute_health_algorithm_status()
+                except Exception:
+                    pass
+                finally:
+                    _HEALTH_REFRESH["busy"] = False
+
+            try:
+                import threading
+                threading.Thread(target=_refresh, daemon=True, name="mirro-health").start()
+            except Exception:
+                _HEALTH_REFRESH["busy"] = False
     return status
 
 
@@ -4498,13 +4522,16 @@ def _seed_in_background():
             import time as _t
             _t.sleep(120)
             _seed_knowledge_graph()
-            # граф после посева изменился: пересчитываем пару и сноску сразу,
-            # чтобы первый вопрос после готовности не платил за них (~2.4 с)
+            # граф после посева изменился: пересчитываем пару, сноску и метрики
+            # /health сразу, чтобы первый вопрос/health после готовности не платил
+            # за них (~2.4 с и ~3 с)
             try:
                 _COMB_PAIR_CACHE["at"] = 0.0
                 _combinatoric_pair()
                 _QUANT_NOTE_CACHE["at"] = 0.0
                 _quantum_context_note()
+                _HEALTH_ALGO_CACHE["ts"] = 0.0
+                _health_algorithm_status()
             except Exception:
                 pass
         except Exception:
@@ -4535,6 +4562,12 @@ def _warm_imports():
             # первый вопрос не должен их ждать — прогреваем до его прихода
             _quantum_context_note()
             _combinatoric_pair()
+            # /health не должен ждать холодного расчёта метрик графа
+            try:
+                _HEALTH_ALGO_CACHE["ts"] = 0.0
+                _health_algorithm_status()
+            except Exception:
+                pass
             # первый вопрос не должен оплачивать ленивые импорты обработчиков
             try:
                 build_response("что такое вода?", "ru", "")
