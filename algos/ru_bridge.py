@@ -13,6 +13,7 @@
 """
 import re
 import sys
+from functools import lru_cache
 
 from algos.english_kb import _EN_KB
 from algos.module_knowledge import _norm_q, _stem_ru, _KNOWLEDGE
@@ -1055,6 +1056,7 @@ def _topic_stems():
     return cached["rows"]
 
 
+@lru_cache(maxsize=512)
 def find_topic(query):
     """Тема английской базы по русскому запросу. Один return: str/None.
 
