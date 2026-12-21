@@ -1808,23 +1808,44 @@ _TOPIC_JUNK = {"можно", "смысл", "надеюсь", "понятно", "
 # выбрасывать насовсем, только уступать другому кандидату.
 _SOFT_STOP = {"понятие", "термин", "определение"}
 
+_NODE_ORDER_CACHE = {"key": None, "order": {}}
+
+
+def _node_order():
+    """Позиция узла в kg.nodes — для прежнего детерминированного выбора при
+    равной длине кандидатов. Кэш сбрасывается при росте/замене графа.
+    Один return: dict."""
+    key = (id(kg.nodes), len(kg.nodes))
+    cached = _NODE_ORDER_CACHE
+    if cached["key"] != key:
+        cached["order"] = {n: i for i, n in enumerate(kg.nodes)}
+        cached["key"] = key
+    return cached["order"]
+
+
 def _extract_topic(query):
     """Пытается вытащить главное понятие из запроса (узел графа, кроме служебных
-    и мусорных узлов-хабов). Один return: str или None."""
+    и мусорных узлов-хабов). Один return: str или None.
+
+    Кандидаты ищутся по словам запроса (O(слов запроса) вместо обхода 63k узлов:
+    на незнакомый вопрос _extract_topic звался 6 раз по ~0.12 с). При равной
+    длине побеждает узел, расположенный в kg.nodes раньше, — как и раньше."""
     q = _clean_q(query)
     stop = {"такое", "это", "связанное", "что", "как", "про", "расскажи",
             "объясни", "знаешь"}
     topic = None
     q_words = set(q.split())
-    # узлы графа, встреченные в запросе, исключая служебные и мусорные слова
-    candidates = [n for n in kg.nodes
-                  if n and len(n) > 3 and n not in stop
-                  and n.split()[0] not in _TOPIC_JUNK
-                  and n in q_words]
+    nodes = kg.nodes
+    candidates = [w for w in q_words
+                  if w and len(w) > 3 and w not in stop
+                  and w.split()[0] not in _TOPIC_JUNK
+                  and w in nodes]
     if candidates:
         # «понятие граф» → берём «граф»; если других кандидатов нет — само «понятие»
         primary = [n for n in candidates if n.split()[0] not in _SOFT_STOP]
-        topic = max(primary or candidates, key=len)
+        order = _node_order()
+        topic = max(primary or candidates,
+                    key=lambda n: (len(n), -order.get(n, 1 << 30)))
     return topic
 
 

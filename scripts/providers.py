@@ -17,6 +17,7 @@ Mirro сначала ищет ответ в своей базе (TF-IDF), кор
 import json
 import os
 import socket
+import time
 from pathlib import Path
 import urllib.request
 import urllib.error
@@ -316,14 +317,28 @@ def chat(prompt, system=None, timeout=CHAT_TIMEOUT, max_tokens=MAX_TOKENS,
     return out
 
 
+_STATUS_CACHE = {"at": 0.0, "data": None}
+_STATUS_TTL = 60.0  # local_available() — TCP-connect с таймаутом 0.7 с; status()
+# звали трижды на каждый вопрос без ответа (_provider_help_hint) — 2.1 с впустую
+
+
 def status():
-    """Статус подключённых провайдеров (без ключей)."""
-    out = {}
-    for name in PROVIDERS:
-        out[name] = bool(_resolve_key(name))
-    out["local"] = local_available()
-    out["embed"] = local_available()
-    out["chat"] = local_available() and _model_available(CHAT_MODEL)
+    """Статус подключённых провайдеров (без ключей). Результат кэшируется на
+    _STATUS_TTL (60 с); проверка локального сервера выполняется один раз, а не
+    три (local/embed/chat). Один return: dict."""
+    out = _STATUS_CACHE.get("data")
+    if out is None or time.time() - _STATUS_CACHE["at"] >= _STATUS_TTL:
+        out = {}
+        for name in PROVIDERS:
+            out[name] = bool(_resolve_key(name))
+        local_ok = local_available()
+        out["local"] = local_ok
+        out["embed"] = local_ok
+        out["chat"] = local_ok and _model_available(CHAT_MODEL)
+        _STATUS_CACHE["at"] = time.time()
+        _STATUS_CACHE["data"] = out
+    else:
+        out = dict(out)
     return out
 
 

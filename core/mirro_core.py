@@ -1650,6 +1650,9 @@ _CRITIC_SKIP_STRATEGIES = {
     "dialog", "greeting", "skill", "capital", "work_author", "user_profile",
     "metacognition", "moderated", "quality_gate", "english_only_hint",
     "empty_fallback", "error", "clarify", "empathy_observe",
+    # честный отказ уже прошёл все прямые обработчики раньше в этом же запросе:
+    # повторный _try_direct_handlers на том же промпте — лишние ~0.7 с
+    "unknown",
 }
 
 
