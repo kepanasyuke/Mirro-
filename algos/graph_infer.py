@@ -8,9 +8,31 @@
 
 Работает поверх knowledge_graph (21) и наполняется через ttl_extract (24).
 """
+import re as _re
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from knowledge_graph import KnowledgeGraph
+
+# Индекс «первое слово узла → узлы» (ленивый): _graph_topics и
+# _graph_topics_for_unknown раньше обходили все 63k узлов на каждый неизвестный
+# вопрос. С индексом проверяем только узлы, чьё первое слово есть в запросе.
+_FIRST_WORD_INDEX = {"key": None, "map": {}}
+
+
+def _first_word_index(graph):
+    """Словарь первое-слово-узла → список узлов (в порядке graph.nodes).
+    Пересобирается при смене графа. Один return: dict."""
+    nodes = graph.nodes if isinstance(getattr(graph, "nodes", None), dict) else {}
+    key = (id(nodes), len(nodes))
+    if _FIRST_WORD_INDEX["key"] != key:
+        mapping = {}
+        for n in nodes:
+            if isinstance(n, str) and len(n) >= 4:
+                first = n.split()[0] if " " in n else n
+                mapping.setdefault(first, []).append(n)
+        _FIRST_WORD_INDEX["map"] = mapping
+        _FIRST_WORD_INDEX["key"] = key
+    return _FIRST_WORD_INDEX["map"]
 
 
 def infer_from_graph(kg: KnowledgeGraph, query, topic="", max_depth=2):
@@ -203,9 +225,9 @@ def _is_word_in_q(core, q):
 
 
 def _graph_topics(graph, query, limit=12):
-    """Узлы графа, встреченные в запросе (также по словоформе: 4-буквенный
-    префикс узла входит в текст). graph — KnowledgeGraph. Один return: list."""
-    import re as _re
+    """Узлы графа, встреченные в запросе целым словом (фраза — целиком).
+    Кандидаты берутся по индексу первого слова узла (O(слов запроса) вместо
+    обхода 63k узлов). graph — KnowledgeGraph. Один return: list."""
     try:
         limit = max(0, min(50, int(limit)))
     except Exception:
@@ -214,19 +236,20 @@ def _graph_topics(graph, query, limit=12):
     q = (query if isinstance(query, str) else "").lower()
     found = []
     nodes = getattr(graph, "nodes", None) or {}
-    if not isinstance(nodes, dict):
-        nodes = {}
-    for n in nodes:
-        is_candidate = isinstance(n, str) and n and len(n) >= 4 and not _is_junk_topic(n)
-        if is_candidate:
-            core = n.split()[0] if " " in n else n
-            if " " in n:
-                # понятие-фраза: совпадение нужно по всей фразе
-                if n in q:
-                    found.append(n)
-            elif not (core in _TOPIC_STOP or len(core) < 4):
-                if _is_word_in_q(core, q):
-                    found.append(n)
+    if isinstance(nodes, dict):
+        index = _first_word_index(graph)
+        tokens = set(_re.findall(r"[а-яёa-z0-9]+", q))
+        tokens |= set(_re.findall(r"[а-яёa-z0-9]+(?:[-_][а-яёa-z0-9]+)*", q))
+        for word in tokens:
+            if len(word) >= 4:
+                for n in index.get(word, ()):
+                    if n in nodes and not _is_junk_topic(n):
+                        if " " in n:
+                            # понятие-фраза: совпадение нужно по всей фразе
+                            if n in q:
+                                found.append(n)
+                        elif word not in _TOPIC_STOP and _is_word_in_q(word, q):
+                            found.append(n)
     seen = set()
     uniq = []
     for n in sorted(found, key=len, reverse=True)[:limit]:
@@ -285,26 +308,29 @@ def try_infer_unknown(graph, query):
 
 
 def _graph_topics_for_unknown(graph, query):
-    """Когда в вопросе нет точных узлов графа, возвращает понятия, чья основа
-    (стем-подобный 4-префикс) близка словам запроса. graph — KnowledgeGraph.
+    """Когда в вопросе нет точных узлов графа, возвращает понятия, чьё первое
+    слово целиком встречается в запросе. Кандидаты — по индексу первого слова
+    (O(слов запроса) вместо обхода 63k узлов). graph — KnowledgeGraph.
     Не-граф/None → []. Один return: list."""
-    import re as _re
     topics = []
     is_graph = graph is not None and hasattr(graph, "nodes")
     if is_graph:
         graph = graph or kg
         q = (query if isinstance(query, str) else "").lower()
-        words = [w for w in _re.findall(r"[а-яёa-z]{4,}", q) if w not in _TOPIC_STOP]
+        words = set(_re.findall(r"[а-яёa-z]{4,}", q))
+        words |= set(_re.findall(r"[а-яёa-z0-9]+(?:-[а-яёa-z0-9]+)*", q))
+        words = [w for w in words if len(w) >= 4 and w not in _TOPIC_STOP]
         scores = []
         nodes = graph.nodes if isinstance(graph.nodes, dict) else {}
-        for n in nodes:
-            is_candidate = isinstance(n, str) and n and len(n) >= 4 and not _is_junk_topic(n)
-            if is_candidate:
-                core = n.split()[0] if " " in n else n
-                # цельнословное совпадение основы понятия в запросе: «франции» не должно
-                # «цепляться» за узел «французский король» через слабое совпадение 4-префикса
-                if _is_word_in_q(core, q):
-                    scores.append((len(core), n))
+        index = _first_word_index(graph)
+        for w in words:
+            for n in index.get(w, ()):
+                if n in nodes and not _is_junk_topic(n):
+                    core = n.split()[0] if " " in n else n
+                    # цельнословное совпадение основы понятия в запросе: «франции» не должно
+                    # «цепляться» за узел «французский король» через слабое совпадение 4-префикса
+                    if _is_word_in_q(core, q):
+                        scores.append((len(core), n))
         scores.sort(key=lambda kv: -kv[0])
         topics = [n for _, n in scores[:5]]
     return topics

@@ -1034,25 +1034,46 @@ def _text_keys():
 _TEXT_KEYS = _text_keys()
 
 
+_TOPIC_STEMS = {"key": None, "rows": []}
+
+
+def _topic_stems():
+    """Для каждого кандидата find_topic — (тема, ключи, нижние ключи, стеммы
+    ключей). Стемминг ключей (~5 тыс.) делается один раз, а не на каждый запрос."""
+    key = (len(RU_KEYS), len(_TEXT_KEYS), id(RU_KEYS), id(_TEXT_KEYS))
+    cached = _TOPIC_STEMS
+    if cached["key"] != key:
+        rows = []
+        for topic, keys in RU_KEYS.items():
+            if topic in _EN_KB:
+                rows.append((topic, keys, [k.lower().strip() for k in keys],
+                             [_stem_ru(k) for k in keys]))
+        for name, topic in _TEXT_KEYS.items():
+            rows.append((topic, (name,), [name.lower().strip()], [_stem_ru(name)]))
+        cached["rows"] = rows
+        cached["key"] = key
+    return cached["rows"]
+
+
 def find_topic(query):
-    """Тема английской базы по русскому запросу. Один return: str/None."""
+    """Тема английской базы по русскому запросу. Один return: str/None.
+
+    Стеммы ключей берутся из кэша _topic_stems(): раньше _stem_ru вызывался
+    заново на каждый ключ каждого запроса (незнакомый вопрос: ~1 с)."""
     stems = _stems(query)
     low = (query or "").lower()
-    words = [w for w in _norm_q(query).split()
-             if len(w) > 2 and w not in _QUESTION_STOP]
+    words = set(w for w in _norm_q(query).split()
+                if len(w) > 2 and w not in _QUESTION_STOP)
     best = None
     best_hits = 0
-    candidates = [(topic, keys) for topic, keys in RU_KEYS.items() if topic in _EN_KB]
-    candidates += [(topic, (name,)) for name, topic in _TEXT_KEYS.items()]
-    for topic, keys in candidates:
+    for topic, keys, lows, key_stems in _topic_stems():
         # составное имя («база данных») ищем целой фразой: по словам оно
         # разваливается на «база» + «данных» и проигрывает другим темам
-        phrase = any(" " in key and key.lower() in low for key in keys)
-        hits = _hits(stems, [_stem_ru(key) for key in keys])
+        phrase = any(" " in key and key_low in low for key, key_low in zip(keys, lows))
+        hits = _hits(stems, key_stems)
         # точное слово запроса весит больше родственной основы: иначе
         # «гранит» уходил в «границу», а «дар» — в «дарт»
-        exact = sum(1 for word in words
-                    if word in [key.lower().strip() for key in keys])
+        exact = sum(1 for word in words if word in lows) if phrase is False else 0
         score = 5 if phrase else exact * 3 + hits
         if score > best_hits:
             best = topic
