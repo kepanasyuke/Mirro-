@@ -71,7 +71,7 @@ def _group(unit):
 
 
 def _tokens(text):
-    return re.findall(r"[a-zа-яё0-9]+", text.lower())
+    return re.findall(r"[a-zа-яё0-9]+(?:[.,][0-9]+)?", text.lower())
 
 
 def _parse_pair(query):
