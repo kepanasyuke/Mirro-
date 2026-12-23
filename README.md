@@ -169,6 +169,29 @@ GET  /catalog.json         — каталог датасетов
 > они запускают боевую копию и в другом каталоге не работают. `start_mirro.py`
 > пути не фиксирует.
 
+## Локальный режим dev_executor (MIRRO_LOCAL_CODING)
+
+`tools/dev_executor.py` умеет выполнять задачи из `tools/dev_backlog.json` двумя
+путями: внешний провайдер (DeepSeek/OpenAI, unified diff) или локальная
+`qwen2.5-coder` через Ollama (блоки EDIT_RULES). Второй включается переменной
+окружения:
+
+```powershell
+$env:MIRRO_LOCAL_CODING = "1"
+python tools/dev_executor.py --dry-run --small   # проверить правку без применения
+python tools/dev_executor.py --task <ID>         # выполнить конкретную задачу
+```
+
+- `MIRRO_LOCAL_CODING=1` — взять локальную модель (`providers.local`, Ollama на
+  `127.0.0.1:11434`); нужна поднятая Ollama с `qwen2.5-coder:3b`.
+- `--small` — короткий контекст (3000 симв.) и лимит 1600 токенов: для малых
+  правок одного файла (3B на CPU отвечает ~40 с).
+- `--dry-run` — правки проверяются, но не применяются.
+- Лок-файл `tools/.executor.lock` не даёт двум исполнителям работать
+  одновременно; исполнение без ключа провайдера и без Ollama — пропуск.
+- После применения `finish()` гоняет `py_compile`, `pytest tests -q` и коммитит
+  только при зелёных тестах, иначе откат `git checkout`.
+
 ## Тесты
 
 Набор юнит- и интеграционных тестов на pytest/unittest (запускаются и без

@@ -22,6 +22,10 @@
   в `core/mirro_core.py` (честный отказ, embed-реранк не зовётся для OOV).
 - `core/mirro_core.py`: Хебб-усиление + `kg.save` в диалоге троттлятся раз в 30 с
   (`_KG_HEBB_LAST`/`_KG_HEBB_INTERVAL`).
+- `tools/dev_executor.py`: локальный режим `MIRRO_LOCAL_CODING=1` — правки блоков
+  SEARCH/REPLACE от Ollama `qwen2.5-coder` (см. README, раздел «Локальный режим
+  dev_executor»); `--small`, `--dry-run`, `--task ID`; лок-файл
+  `tools/.executor.lock`.
 
 ## Точка входа (ядро)
 
