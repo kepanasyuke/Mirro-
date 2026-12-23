@@ -30,6 +30,24 @@ def test_ignores_definition_and_other_asks():
     assert not cw.looks_like_code_request("напиши стихотворение про осень")
 
 
+def test_detects_english_code_request():
+    assert cw.looks_like_code_request("Write a Python function to check if a number is prime")
+    assert cw.looks_like_code_request("Create a script in Python that sorts a list")
+    assert cw.looks_like_code_request("implement a Python function for fibonacci")
+    assert not cw.looks_like_code_request("what is Python?")
+    assert not cw.looks_like_code_request("explain the Python language")
+
+
+def test_try_code_answers_in_english(monkeypatch):
+    from scripts import providers
+    monkeypatch.setattr(providers, "local",
+                        lambda prompt, **kw: "```python\ndef square(n):\n    return n * n\n\nassert square(3) == 9\n```")
+    ans = try_skill("Write a Python function that squares a number")
+    assert ans and "Here is the Python code" in ans
+    assert "def square" in ans
+    assert "Checked: syntax is valid" in ans
+
+
 def test_other_language_not_captured():
     assert not cw.looks_like_code_request("напиши код на JavaScript для приветствия")
     # если указан и Python, и другой язык — берёт Python

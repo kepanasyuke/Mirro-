@@ -116,6 +116,20 @@
   "done_commit": "28abf69"
  },
  {
+  "id": "code-skill-english",
+  "title": "Навык code понимает английские просьбы и дёргает coder-модель",
+  "priority": "P1",
+  "area": "features",
+  "spec": "В algos/skills/code_writer.py: looks_like_code_request должен узнавать английские просьбы (write a Python function, create a script in Python, implement ..., show me Python code). Генерацию вести системным промптом на английском и просить модель подписать/подсказку по-английски. Ответ для английского запроса — на английском («Here is the Python code»). Русские просьбы не менять.",
+  "accept": [
+   "тест: write a Python function ... → looks_like_code_request True",
+   "тест: «what is Python» → False",
+   "существующие тесты навыков зелёные"
+  ],
+  "status": "todo",
+  "source": "night"
+ },
+ {
   "id": "dialog-authors",
   "title": "Кто написал / автор произведения",
   "priority": "P1",
@@ -493,6 +507,19 @@
   "done_commit": "00fca1f"
  },
  {
+  "id": "code-skill-guard",
+  "title": "Защита запуска в code_writer: запрет сети/файлов в сгенерированном коде",
+  "priority": "P2",
+  "area": "features",
+  "spec": "В algos/skills/code_writer.py расширить _UNSAFE_CODE_RE: запретить sys.setrecursionlimit/ctypes/shelve/marshal/importlib/subprocess/pty/signal и пути к диску; добавить тест, что такой код не запускается (status unsafe).",
+  "accept": [
+   "тесты проходят",
+   "код с import ctypes/shelve не запускается"
+  ],
+  "status": "todo",
+  "source": "night"
+ },
+ {
   "id": "concepts-build-own-stems",
   "title": "concepts: own_stems предвычислен на сборку — build 17.1 с → 0.34 с",
   "priority": "P2",
@@ -562,6 +589,18 @@
   "source": "analysis",
   "note": "выполняет фоновый агент 11-12.12",
   "done_commit": "8dfd9a0"
+ },
+ {
+  "id": "dev-executor-local-doc",
+  "title": "Локальный режим dev_executor: инструкция запуска и безопасный лок-файл",
+  "priority": "P2",
+  "area": "tools",
+  "spec": "В README или CODE_MAP добавить раздел про MIRRO_LOCAL_CODING=1: как dev_executor работает с Ollama qwen2.5-coder (EDIT_RULES вместо unified diff, --small). Ничего в логике не менять.",
+  "accept": [
+   "документ обновлён"
+  ],
+  "status": "todo",
+  "source": "night"
  },
  {
   "id": "dialog-bench",
@@ -769,6 +808,21 @@
   "done_commit": "9ed7ae3"
  },
  {
+  "id": "unknown-question-speed",
+  "title": "Скорость незнакомого вопроса: индекс алиасов concepts, OOV-guard эмбеддингов, быстрый graph_infer",
+  "priority": "P2",
+  "area": "performance",
+  "spec": "algos/concepts.py: индекс алиасов (_build_alias_index: by_lower/by_lite/phrases) вместо перебора всех алиасов в find; core/mirro_core.py: embed не зовётся для запроса вне словаря algo (guard по значимым словам); algos/graph_infer.py: _is_word_in_q с быстрой отсечкой по подстроке и кэшем regex (было 45 с на 74 тыс. узлов). Живой незнакомый вопрос 36–59 с → 6 с.",
+  "accept": [
+   "dialog_eval 10/10",
+   "test_graph_infer_words + test_semantic_retrieval зелёные",
+   "полный регресс зелёный"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "27b995b"
+ },
+ {
   "id": "checkup-duplicates",
   "title": "Одноимённые функции в разных файлах — кандидаты на вынос",
   "priority": "P3",
@@ -809,20 +863,5 @@
   "status": "done",
   "source": "user",
   "note": "сделано вручную 13.12: --json в обоих режимах"
- },
- {
-  "id": "unknown-question-speed",
-  "title": "Скорость незнакомого вопроса: индекс алиасов concepts, OOV-guard эмбеддингов, быстрый graph_infer",
-  "priority": "P2",
-  "area": "performance",
-  "spec": "algos/concepts.py: индекс алиасов (_build_alias_index: by_lower/by_lite/phrases) вместо перебора всех алиасов в find; core/mirro_core.py: embed не зовётся для запроса вне словаря algo (guard по значимым словам); algos/graph_infer.py: _is_word_in_q с быстрой отсечкой по подстроке и кэшем regex (было 45 с на 74 тыс. узлов). Живой незнакомый вопрос 36–59 с → 6 с.",
-  "accept": [
-   "dialog_eval 10/10",
-   "test_graph_infer_words + test_semantic_retrieval зелёные",
-   "полный регресс зелёный"
-  ],
-  "status": "done",
-  "source": "user",
-  "done_commit": "27b995b"
  }
 ]
