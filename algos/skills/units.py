@@ -104,7 +104,7 @@ def try_units(query):
     if pair is not None:
         num_text, value, source, target = pair
         converted = value * _UNITS[source][0] / _UNITS[target][0]
-        pretty = ("%.4f" % converted).rstrip("0").rstrip(".")
+        pretty = ("%.10f" % converted).rstrip("0").rstrip(".")
         result = "%s %s — это %s %s." % (num_text, _source_form(source, value),
                                          pretty, _DISPLAY[target])
     return result
