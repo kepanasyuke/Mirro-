@@ -811,6 +811,21 @@
   "done_commit": "9ed7ae3"
  },
  {
+  "id": "units-number-near-unit",
+  "title": "Навык units: выбирать число рядом с единицей, а не первое",
+  "priority": "P2",
+  "area": "features",
+  "spec": "В algos/skills/units.py функция _parse_pair берёт первое число (numbers[0]), поэтому запрос «в 2024 году 5 км в метрах» не переводится: первое число не стоит рядом с единицей. Исправь выбор числа: сначала выбери число, у которого есть соседняя найденная единица (abs(индекс_числа - индекс_единицы) == 1); если таких чисел нет — первое число, как раньше. Пример замены строки «num_idx, num_text = numbers[0]»:\n        near_numbers = [item for item in numbers\n                        if any(abs(item[0] - f[0]) == 1 for f in found)]\n        num_idx, num_text = (near_numbers or numbers)[0]\nОстальную логику не меняй.",
+  "accept": [
+   "pytest tests -q проходит",
+   "«в 2024 году 5 км в метрах» переводится в 5000 м",
+   "5 км в метрах по-прежнему переводится"
+  ],
+  "status": "todo",
+  "source": "analysis",
+  "done_message": "fix(skills): units — число рядом с единицей в _parse_pair"
+ },
+ {
   "id": "unknown-question-speed",
   "title": "Скорость незнакомого вопроса: индекс алиасов concepts, OOV-guard эмбеддингов, быстрый graph_infer",
   "priority": "P2",
