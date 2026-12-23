@@ -40,6 +40,11 @@ def test_units_decimal_comma_and_dot():
     assert try_units("2.5 км в метрах") == "2.5 км — это 2500 м."
 
 
+def test_units_number_without_space():
+    assert try_units("5км в метрах") == "5 км — это 5000 м."
+    assert try_units("2,5км в метрах") == "2,5 км — это 2500 м."
+
+
 def test_registry_returns_answer():
     assert try_skill("сколько километров в 5 милях")
     assert try_skill("привет") is None
