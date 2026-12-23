@@ -946,3 +946,16 @@ u_eval **155/155**, qa_cases 14/14, полный регресс **1112 passed,
   DialogDaemon 23:07 — 26/26 + 3/3, night_watch ждёт 08:00.
   Проверки: полный регресс 1121 passed, 1 skipped; QA+live 19/19; dialog_eval 10/10;
   ru_eval 155/155; линтеры — новых 0.
+
+- 23.12.2026 — **Mirro пишет код: навык code на локальной qwen2.5-coder.**
+  (1) Поднята Ollama (до этого была остановлена, все провайдеры False): модели
+  qwen2.5-coder:3b / 1.5b, qwen3:1.7b, bge-m3. providers.status(): local/embed/chat=True.
+  (2) Новый навык algos/skills/code_writer.py (в SKILLS последним, после units):
+  срабатывает на явную просьбу написать/сгенерировать код на Python (раньше запрос
+  перехватывал try_definition и отвечал про словарь Python), просит локальную модель,
+  извлекает блок `python`, проверяет синтаксис через compile(), и запускает код
+  в temp-каталоге с таймаутом 8 с и запретом опасных вызовов (os/sys/файлы/сеть).
+  (3) Проверено вживую: «Напиши функцию на Python…» → код is_prime, синтаксис ок,
+  вывод True/False (HTTP 19.9 с; напрямую 37.5 с). tests/test_skill_code.py 8 тестов,
+  вместе с test_skills/test_skills_calc_date 33 passed; связанные 96 passed; линтеры 0.
+  (4) Сервер перезапущен (PID 21204, посев 21:32), демоны и night_watch работают.
