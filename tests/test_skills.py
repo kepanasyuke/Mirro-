@@ -45,6 +45,11 @@ def test_units_number_without_space():
     assert try_units("2,5км в метрах") == "2,5 км — это 2500 м."
 
 
+def test_units_accusative_plural_forms():
+    assert try_units("5 км в метры") == "5 км — это 5000 м."
+    assert try_units("3 кг в фунты") == "3 кг — это 6.6138678655 фунта."
+
+
 def test_registry_returns_answer():
     assert try_skill("сколько километров в 5 милях")
     assert try_skill("привет") is None
