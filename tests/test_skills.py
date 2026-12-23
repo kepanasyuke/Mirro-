@@ -35,6 +35,11 @@ def test_units_small_value_not_zero():
     assert try_units("1 мг в кг") == "1 мг — это 0.000001 кг."
 
 
+def test_units_decimal_comma_and_dot():
+    assert try_units("2,5 км в метрах") == "2,5 км — это 2500 м."
+    assert try_units("2.5 км в метрах") == "2.5 км — это 2500 м."
+
+
 def test_registry_returns_answer():
     assert try_skill("сколько километров в 5 милях")
     assert try_skill("привет") is None
