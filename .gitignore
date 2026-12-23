@@ -76,6 +76,7 @@ daemon/dialog.stop.flag
 tools/dialog_report.json
 logs/dialog_daemon.log
 tools/.executor.lock
+tools/.executor_last
 tools/.checkup_last
 data/dialogue_log.jsonl
 data/dialogue_log.jsonl.1

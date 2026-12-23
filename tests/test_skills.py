@@ -27,6 +27,10 @@ def test_without_units_skipped():
     assert try_units("сколько будет 2 плюс 2") is None
 
 
+def test_units_picks_number_next_to_unit():
+    assert try_units("в 2024 году 5 км в метрах") == "5 км — это 5000 м."
+
+
 def test_registry_returns_answer():
     assert try_skill("сколько километров в 5 милях")
     assert try_skill("привет") is None
