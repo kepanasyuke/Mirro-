@@ -517,8 +517,9 @@
    "тесты проходят",
    "код с import ctypes/shelve не запускается"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "87c5072"
  },
  {
   "id": "concepts-build-own-stems",
