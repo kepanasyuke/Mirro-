@@ -827,6 +827,21 @@
   "done_commit": "cdf7ce1"
  },
  {
+  "id": "units-no-space-number",
+  "title": "Навык units: число вплотную к единице («5км»)",
+  "priority": "P2",
+  "area": "features",
+  "spec": "В algos/skills/units.py функция _tokens склеивает «5км» в один токен, поэтому запрос «5км в метрах» не переводится. Замени в _tokens строку return re.findall(r\"[a-zа-яё0-9]+(?:[.,][0-9]+)?\", text.lower()) на return re.findall(r\"[0-9]+(?:[.,][0-9]+)?|[a-zа-яё]+\", text.lower()) — отступ 4 пробела, как в исходной строке, больше ничего не меняй.",
+  "accept": [
+   "pytest tests -q проходит",
+   "«5км в метрах» даёт 5000 м",
+   "«2,5 км в метрах» по-прежнему 2500 м"
+  ],
+  "status": "todo",
+  "source": "analysis",
+  "done_message": "fix(skills): units — число вплотную к единице одним токеном"
+ },
+ {
   "id": "units-number-near-unit",
   "title": "Навык units: выбирать число рядом с единицей, а не первое",
   "priority": "P2",
