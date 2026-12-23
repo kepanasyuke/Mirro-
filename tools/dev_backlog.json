@@ -837,9 +837,10 @@
    "«1 мг в кг» даёт 0.000001 кг, а не 0",
    "«5 км в метрах» по-прежнему 5000 м"
   ],
-  "status": "todo",
+  "status": "done",
   "source": "analysis",
-  "done_message": "fix(skills): units — малые величины не округляются до нуля"
+  "done_message": "fix(skills): units — малые величины не округляются до нуля",
+  "done_commit": "15162e8"
  },
  {
   "id": "unknown-question-speed",
