@@ -969,3 +969,14 @@ u_eval **155/155**, qa_cases 14/14, полный регресс **1112 passed,
   (3) dev-executor-local-doc (1540d0b): раздел в README про MIRRO_LOCAL_CODING=1, --small,
   --dry-run, лок-файл; ссылка в CODE_MAP.
   Проверки: tests skill+dev_executor 47 passed; линтеры — новых 0.
+
+- 24.12.2026 (ночь) — **Локальный режим dev_executor проверен вживую; MirroDaemon получает MIRRO_LOCAL_CODING.**
+  (1) Временная smoke-задача local-smoke-0112 (algos/skills/__init__.py, area features):
+  с MIRRO_LOCAL_CODING=1 и Ollama dev_executor --dry-run --small → qwen2.5-coder:3b
+  вернула блок SEARCH/REPLACE, verify_edits прошёл, «dry-run: правки применимы,
+  применение пропущено» (102 с). Временная задача убрана из бэклога (60, todo 0).
+  (2) MIRRO_LOCAL_CODING=1 задана в пользовательской среде и в окружении MirroDaemon:
+  старый демон остановлен через daemon/stop.flag, новый запущен 01:20:10
+  (PID 23844/27612, первый цикл через 900 с), сервер Mirro (PID 24588) на :3443 жив.
+  (3) README: примечание про окружение демона для локального режима.
+  Проверки: dry-run локального режима — ok; git status — только runtime-файлы.
