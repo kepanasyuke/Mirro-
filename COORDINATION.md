@@ -959,3 +959,13 @@ u_eval **155/155**, qa_cases 14/14, полный регресс **1112 passed,
   вывод True/False (HTTP 19.9 с; напрямую 37.5 с). tests/test_skill_code.py 8 тестов,
   вместе с test_skills/test_skills_calc_date 33 passed; связанные 96 passed; линтеры 0.
   (4) Сервер перезапущен (PID 21204, посев 21:32), демоны и night_watch работают.
+
+- 23.12.2026 (вечер) — **бэклог и задачи: навык code на английском, защита запуска, доки dev_executor.**
+  В dev_backlog добавлены 3 задачи и все выполнены (todo нет, 60 записей, все done).
+  (1) code-skill-english (bcbcf8d): looks_like_code_request понимает английские просьбы
+  (write a Python function …), системный промпт и ответ на английском, +2 теста.
+  (2) code-skill-guard (87c5072): _UNSAFE_CODE_RE расширен (ctypes/shelve/marshal/importlib/
+  pty/signal/http/сеть/пути к диску), +1 тест (5 кейсов).
+  (3) dev-executor-local-doc (1540d0b): раздел в README про MIRRO_LOCAL_CODING=1, --small,
+  --dry-run, лок-файл; ссылка в CODE_MAP.
+  Проверки: tests skill+dev_executor 47 passed; линтеры — новых 0.
