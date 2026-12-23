@@ -82,7 +82,9 @@ def _parse_pair(query):
              if t in _FORM_TO_UNIT]
     pair = None
     if len(found) >= 2 and numbers:
-        num_idx, num_text = numbers[0]
+        near_numbers = [item for item in numbers
+                        if any(abs(item[0] - f[0]) == 1 for f in found)]
+        num_idx, num_text = (near_numbers or numbers)[0]
         value = float(num_text.replace(",", "."))
         near = [item for item in found if abs(item[0] - num_idx) == 1]
         after = [item for item in found if item[0] == num_idx + 1]
