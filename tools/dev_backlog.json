@@ -815,7 +815,7 @@
   "title": "Навык units: формы «в метры / километры / фунты»",
   "priority": "P2",
   "area": "features",
-  "spec": "В algos/skills/units.py словарь _FORM_TO_UNIT не знает форм «метры», «километры», «сантиметры», «миллиметры», «килограммы», «граммы», «фунты», «футы», «дюймы», «ярды», поэтому запрос «5 км в метры» не переводится. Сразу после цикла, заполняющего _FORM_TO_UNIT (после строки «        _FORM_TO_UNIT[_form] = _name» и пустой строки, перед «_DISPLAY = {»), добавь одну строку без отступа:\n_FORM_TO_UNIT.update({\"метры\": \"м\", \"километры\": \"км\", \"сантиметры\": \"см\", \"миллиметры\": \"мм\", \"килограммы\": \"кг\", \"граммы\": \"г\", \"фунты\": \"фунт\", \"футы\": \"фут\", \"дюймы\": \"дюйм\", \"ярды\": \"ярд\"})\nБольше ничего не меняй.",
+  "spec": "В algos/skills/units.py в цикле заполнения _FORM_TO_UNIT замени строку «        _FORM_TO_UNIT[_form] = _name» на ДВЕ строки (первая — та же исходная строка с отступом 8 пробелов, вторая — новая строка без отступа):\n        _FORM_TO_UNIT[_form] = _name\n_FORM_TO_UNIT.update({\"метры\": \"м\", \"километры\": \"км\", \"сантиметры\": \"см\", \"миллиметры\": \"мм\", \"килограммы\": \"кг\", \"граммы\": \"г\", \"фунты\": \"фунт\", \"футы\": \"фут\", \"дюймы\": \"дюйм\", \"ярды\": \"ярд\"})\nИсходная строка цикла должна остаться на месте, строка update идёт после неё. Больше ничего не меняй.",
   "accept": [
    "pytest tests -q проходит",
    "«5 км в метры» даёт 5000 м",
@@ -823,7 +823,9 @@
   ],
   "status": "todo",
   "source": "analysis",
-  "done_message": "fix(skills): units — формы «метры/километры/фунты»"
+  "done_message": "fix(skills): units — формы «метры/километры/фунты»",
+  "attempts": 1,
+  "last_error": "o the \"fixture\" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\"\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
  },
  {
   "id": "units-decimal-comma",
