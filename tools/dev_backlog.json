@@ -821,9 +821,10 @@
    "«в 2024 году 5 км в метрах» переводится в 5000 м",
    "5 км в метрах по-прежнему переводится"
   ],
-  "status": "todo",
+  "status": "done",
   "source": "analysis",
-  "done_message": "fix(skills): units — число рядом с единицей в _parse_pair"
+  "done_message": "fix(skills): units — число рядом с единицей в _parse_pair",
+  "done_commit": "02591db"
  },
  {
   "id": "unknown-question-speed",
