@@ -601,8 +601,9 @@
   "accept": [
    "документ обновлён"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "1540d0b"
  },
  {
   "id": "dialog-bench",
