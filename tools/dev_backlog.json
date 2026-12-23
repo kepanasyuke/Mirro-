@@ -827,6 +827,21 @@
   "done_commit": "02591db"
  },
  {
+  "id": "units-small-values-format",
+  "title": "Навык units: малые величины не округлять до нуля",
+  "priority": "P2",
+  "area": "features",
+  "spec": "В algos/skills/units.py в функции try_units значение converted форматируется через «%.4f», поэтому малые величины округляются до 0: сейчас «1 мг в кг» даёт «1 мг — это 0 кг.». Исправь форматирование: если 0 < converted < 0.0001, используй «%.10f»; иначе оставь «%.4f». Замени строку «pretty = (\"%.4f\" % converted).rstrip(\"0\").rstrip(\".\")» на:\n        if 0 < converted < 0.0001:\n            pretty = (\"%.10f\" % converted).rstrip(\"0\").rstrip(\".\")\n        else:\n            pretty = (\"%.4f\" % converted).rstrip(\"0\").rstrip(\".\")\nОстальную логику не меняй.",
+  "accept": [
+   "pytest tests -q проходит",
+   "«1 мг в кг» даёт 0.000001 кг, а не 0",
+   "«5 км в метрах» по-прежнему 5000 м"
+  ],
+  "status": "todo",
+  "source": "analysis",
+  "done_message": "fix(skills): units — малые величины не округляются до нуля"
+ },
+ {
   "id": "unknown-question-speed",
   "title": "Скорость незнакомого вопроса: индекс алиасов concepts, OOV-guard эмбеддингов, быстрый graph_infer",
   "priority": "P2",
