@@ -821,9 +821,10 @@
    "«2,5 км в метрах» даёт 2500 м",
    "«5 км в метрах» по-прежнему 5000 м"
   ],
-  "status": "todo",
+  "status": "done",
   "source": "analysis",
-  "done_message": "fix(skills): units — десятичные числа одним токеном"
+  "done_message": "fix(skills): units — десятичные числа одним токеном",
+  "done_commit": "cdf7ce1"
  },
  {
   "id": "units-number-near-unit",
