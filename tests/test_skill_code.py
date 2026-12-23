@@ -38,6 +38,17 @@ def test_detects_english_code_request():
     assert not cw.looks_like_code_request("explain the Python language")
 
 
+def test_guard_blocks_extra_unsafe_modules_and_paths():
+    for code in ("import ctypes\nprint(1)", "import shelve\nx = shelve.open('a')",
+                 "import importlib\nprint(1)", "print(open('C:/Windows/win.ini').read())",
+                 "import signal\nprint(1)"):
+        status, _ = cw._safe_run(code)
+        assert status == "unsafe", code
+    # безопасный код по-прежнему запускается
+    status, out = cw._safe_run("print(3 * 3)")
+    assert status == "ok" and "9" in out
+
+
 def test_try_code_answers_in_english(monkeypatch):
     from scripts import providers
     monkeypatch.setattr(providers, "local",

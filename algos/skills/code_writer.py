@@ -36,11 +36,18 @@ _EN_NEED_RE = re.compile(
     r"(?:code|function|script|program|class|algorithm|method)\b", re.I)
 
 _FENCE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S | re.I)
+_UNSAFE_MODULES = (
+    "os", "sys", "subprocess", "shutil", "socket", "pathlib", "requests", "urllib",
+    "pickle", "ctypes", "shelve", "marshal", "importlib", "pty", "signal",
+    "ftplib", "smtplib", "http", "telnetlib", "paramiko", "multiprocessing",
+)
 _UNSAFE_CODE_RE = re.compile(
     r"__import__|\beval\s*\(|\bexec\s*\(|\bcompile\s*\(|\bopen\s*\(|\binput\s*\("
-    r"|\bimport\s+(os|sys|subprocess|shutil|socket|pathlib|requests|urllib|pickle|ctypes)\b"
-    r"|\bfrom\s+(os|sys|subprocess|shutil|socket|pathlib|requests|urllib|pickle|ctypes)\b"
-    r"|\bos\.|\bsys\.|\bsubprocess\.|\bshutil\.|\bsocket\.", re.I)
+    r"|\bimport\s+(" + "|".join(_UNSAFE_MODULES) + r")\b"
+    r"|\bfrom\s+(" + "|".join(_UNSAFE_MODULES) + r")\b"
+    r"|\bos\.|\bsys\.|\bsubprocess\.|\bshutil\.|\bsocket\.|\bctypes\.|\bshelve\.|\bimportlib\."
+    r"|\bsetrecursionlimit\b|\bpty\.|\bsignal\."
+    r"|[A-Za-z]:\\\\|/etc/|/proc/|C:/", re.I)
 
 _CODE_SYSTEM = (
     "Ты — Mirro, помощник-программист. Пиши короткий рабочий код на Python 3 "
