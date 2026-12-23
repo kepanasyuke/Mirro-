@@ -831,7 +831,7 @@
   "title": "Навык units: малые величины не округлять до нуля",
   "priority": "P2",
   "area": "features",
-  "spec": "В algos/skills/units.py в функции try_units значение converted форматируется через «%.4f», поэтому малые величины округляются до 0: сейчас «1 мг в кг» даёт «1 мг — это 0 кг.». Исправь форматирование: если 0 < converted < 0.0001, используй «%.10f»; иначе оставь «%.4f». Замени строку «pretty = (\"%.4f\" % converted).rstrip(\"0\").rstrip(\".\")» на:\n        if 0 < converted < 0.0001:\n            pretty = (\"%.10f\" % converted).rstrip(\"0\").rstrip(\".\")\n        else:\n            pretty = (\"%.4f\" % converted).rstrip(\"0\").rstrip(\".\")\nОстальную логику не меняй.",
+  "spec": "В algos/skills/units.py в функции try_units строка pretty = (\"%.4f\" % converted).rstrip(\"0\").rstrip(\".\") округляет малые величины до 0: сейчас «1 мг в кг» даёт «1 мг — это 0 кг.». Замени эту строку (отступ 8 пробелов) на одну строку:\n        pretty = ((\"%.10f\" if 0 < converted < 0.0001 else \"%.4f\") % converted).rstrip(\"0\").rstrip(\".\")\nОстальную логику не меняй.",
   "accept": [
    "pytest tests -q проходит",
    "«1 мг в кг» даёт 0.000001 кг, а не 0",
