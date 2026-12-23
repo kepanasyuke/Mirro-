@@ -126,8 +126,9 @@
    "тест: «what is Python» → False",
    "существующие тесты навыков зелёные"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "bcbcf8d"
  },
  {
   "id": "dialog-authors",
