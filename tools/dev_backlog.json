@@ -811,6 +811,21 @@
   "done_commit": "9ed7ae3"
  },
  {
+  "id": "units-decimal-comma",
+  "title": "Навык units: десятичные числа через запятую и точку",
+  "priority": "P2",
+  "area": "features",
+  "spec": "В algos/skills/units.py функция _tokens режет «2,5» на два токена («2» и «5»), поэтому запрос «2,5 км в метрах» сейчас даёт «5 км — это 5000 м.». В функции _tokens замени строку return re.findall(r\"[a-zа-яё0-9]+\", text.lower()) на return re.findall(r\"[a-zа-яё0-9]+(?:[.,][0-9]+)?\", text.lower()) — отступ 4 пробела, как в исходной строке, больше ничего не меняй.",
+  "accept": [
+   "pytest tests -q проходит",
+   "«2,5 км в метрах» даёт 2500 м",
+   "«5 км в метрах» по-прежнему 5000 м"
+  ],
+  "status": "todo",
+  "source": "analysis",
+  "done_message": "fix(skills): units — десятичные числа одним токеном"
+ },
+ {
   "id": "units-number-near-unit",
   "title": "Навык units: выбирать число рядом с единицей, а не первое",
   "priority": "P2",
