@@ -1088,8 +1088,9 @@
    "pytest tests/test_skills.py -q проходит",
    "сколько килограммов в тонне -> 1000 кг"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "461bcfd"
  },
  {
   "id": "units-locative-metric",
