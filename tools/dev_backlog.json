@@ -1046,8 +1046,9 @@
    "pytest tests/test_ru_bridge.py -q проходит",
    "что такое неподкупность -> тема incorruptibility"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "315e1d8"
  },
  {
   "id": "units-centner",
