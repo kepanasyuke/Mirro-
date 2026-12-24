@@ -62,6 +62,11 @@ def _ns_build_report(stamp, res):
         tail(str(res.get("out_kq") or ""), 14),
         "```",
         "",
+        "**Ротация логов:**",
+        "```",
+        tail(str(res.get("out_rot") or "(нет данных)"), 6),
+        "```",
+        "",
         "**Git:** локально `%s`, на сервере `%s`%s"
         % (head, origin, "" if head == origin else " — РАСХОЖДЕНИЕ"),
         "",
@@ -89,10 +94,11 @@ def main():
     _code_cov, out_cov = run([PY, "tools/ru_coverage.py"])
     _code_kq, out_kq = run([PY, "tools/knowledge_quality.py", "--no-debt-scan",
                             "--save"], timeout=600)
+    _code_rot, out_rot = run([PY, "tools/rotate_logs.py"], timeout=300)
     res = {"code_eval": code_eval, "out_eval": out_eval,
            "code_tests": code_tests, "out_tests": out_tests,
            "out_head": out_head, "out_origin": out_origin, "out_log": out_log,
-           "out_cov": out_cov, "out_kq": out_kq}
+           "out_cov": out_cov, "out_kq": out_kq, "out_rot": out_rot}
     with io.open(REPORT, "a", encoding="utf-8") as handle:
         handle.write(_ns_build_report(stamp, res))
     print("дописано в %s" % REPORT)
