@@ -1032,8 +1032,9 @@
    "pytest tests/test_ru_bridge.py -q проходит",
    "что такое кукла -> тема doll"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "914adf7"
  },
  {
   "id": "ru-bridge-incorrupt-key",
