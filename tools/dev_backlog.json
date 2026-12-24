@@ -1102,8 +1102,9 @@
    "pytest tests/test_skills.py -q проходит",
    "сколько сантиметров в метре -> 100 см"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "81bc27f"
  },
  {
   "id": "ru-keys-batch-1",
