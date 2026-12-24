@@ -1060,8 +1060,9 @@
    "pytest tests/test_skills.py -q проходит",
    "сколько килограммов в центнере -> 100 кг"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "6e586e8"
  },
  {
   "id": "units-locative-imperial",
