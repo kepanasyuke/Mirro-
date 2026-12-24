@@ -958,6 +958,7 @@ RU_KEYS = {
     "comeliness": ("миловидность", "пригожесть"),
     "handsomeness": ("статность", "красивость"),
     "painstaking": ("кропотливость",),
+    "doll": ("кукла",),
 }
 
 _QUESTION_STOP = {
