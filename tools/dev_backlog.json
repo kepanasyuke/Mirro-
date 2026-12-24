@@ -1154,8 +1154,9 @@
   "accept": [
    "pytest tests/test_ru_bridge.py -q проходит"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "10e6dc6"
  },
  {
   "id": "ru-keys-batch-5",
