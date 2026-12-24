@@ -1004,8 +1004,9 @@
    "pytest tests/test_skills.py -q проходит",
    "какая сегодняшняя дата -> ответ"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "429c292"
  },
  {
   "id": "ru-bridge-barb-key",
