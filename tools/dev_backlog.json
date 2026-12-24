@@ -1018,8 +1018,9 @@
    "pytest tests/test_ru_bridge.py -q проходит",
    "что такое зазубрина -> тема barb"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "a2d111f"
  },
  {
   "id": "ru-bridge-doll-key",
