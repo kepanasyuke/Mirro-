@@ -990,8 +990,9 @@
    "pytest tests/test_skills.py -q проходит",
    "какой день недели позавчера -> ответ"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "6ecffd1"
  },
  {
   "id": "datetime-today-forms",
