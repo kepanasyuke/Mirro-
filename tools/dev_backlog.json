@@ -1116,7 +1116,8 @@
    "pytest tests/test_ru_bridge.py -q проходит"
   ],
   "status": "todo",
-  "source": "night"
+  "source": "night",
+  "attempts": 1
  },
  {
   "id": "ru-keys-batch-2",
@@ -1128,7 +1129,8 @@
    "pytest tests/test_ru_bridge.py -q проходит"
   ],
   "status": "todo",
-  "source": "night"
+  "source": "night",
+  "attempts": 1
  },
  {
   "id": "ru-keys-batch-3",
@@ -1139,8 +1141,9 @@
   "accept": [
    "pytest tests/test_ru_bridge.py -q проходит"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "f3e7d97"
  },
  {
   "id": "ru-keys-batch-4",
@@ -1189,7 +1192,8 @@
    "что такое стол -> стол"
   ],
   "status": "todo",
-  "source": "night"
+  "source": "night",
+  "attempts": 1
  },
  {
   "id": "test-skills-extra-forms",
