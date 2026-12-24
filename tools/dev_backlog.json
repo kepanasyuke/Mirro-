@@ -1180,8 +1180,9 @@
   "accept": [
    "pytest tests/test_ru_bridge.py -q проходит"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "7bd02bf"
  },
  {
   "id": "ru-core-words-home",
