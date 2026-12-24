@@ -9,7 +9,7 @@ _UNITS = {
     "мм": (0.001, ("мм", "миллиметр", "миллиметра", "миллиметров", "миллиметрах")),
     "см": (0.01, ("см", "сантиметр", "сантиметра", "сантиметров", "сантиметрах")),
     "м": (1.0, ("м", "метр", "метра", "метров", "метрах")),
-    "км": (1000.0, ("км", "километр", "километра", "километров", "километрах")),
+    "км": (1000.0, ("км", "километр", "километра", "километров", "километрах", "километре")),
     "дюйм": (0.0254, ("дюйм", "дюйма", "дюймов", "дюймах")),
     "фут": (0.3048, ("фут", "фута", "футов", "футах")),
     "миля": (1609.344, ("миля", "мили", "миль", "милях", "милю")),
@@ -82,10 +82,10 @@ def _parse_pair(query):
     found = [(i, _FORM_TO_UNIT[t], t) for i, t in enumerate(tokens)
              if t in _FORM_TO_UNIT]
     pair = None
-    if len(found) >= 2 and numbers:
+    if len(found) >= 2:
         near_numbers = [item for item in numbers
                         if any(abs(item[0] - f[0]) == 1 for f in found)]
-        num_idx, num_text = (near_numbers or numbers)[0]
+        num_idx, num_text = (near_numbers or numbers or [(found[-1][0] - 1, "1")])[0]
         value = float(num_text.replace(",", "."))
         near = [item for item in found if abs(item[0] - num_idx) == 1]
         after = [item for item in found if item[0] == num_idx + 1]
