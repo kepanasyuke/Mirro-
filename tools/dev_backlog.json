@@ -1104,7 +1104,7 @@
   ],
   "status": "todo",
   "source": "night",
-  "attempts": 2
+  "attempts": 3
  },
  {
   "id": "ru-eval-json",
@@ -1129,9 +1129,10 @@
   "accept": [
    "pytest tests/test_ru_bridge.py -q проходит"
   ],
-  "status": "todo",
+  "status": "done",
   "source": "night",
-  "attempts": 2
+  "attempts": 2,
+  "done_commit": "15c334e"
  },
  {
   "id": "ru-keys-batch-2",
