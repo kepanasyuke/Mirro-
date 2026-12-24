@@ -50,6 +50,10 @@ def test_units_accusative_plural_forms():
     assert try_units("3 кг в фунты") == "3 кг — это 6.6138678655 фунта."
 
 
+def test_units_implied_one():
+    assert try_units("сколько метров в километре") == "1 км — это 1000 м."
+
+
 def test_registry_returns_answer():
     assert try_skill("сколько километров в 5 милях")
     assert try_skill("привет") is None

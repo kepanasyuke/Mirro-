@@ -1046,3 +1046,34 @@ u_eval **155/155**, qa_cases 14/14, полный регресс **1112 passed,
   «3 кг — это 6.6138678655 фунта.», «5 футов в дюймы» → «5 футов — это 60 дюйма.»;
   прежние переводы и отказы не изменились.
   tests/test_skills.py: +1 регресс-тест (`test_units_accusative_plural_forms`).
+
+- 24.12.2026 (вечер) — **Агенты: NEEDS.md, дубль try_english, ротация логов; анализ памяти.**
+  (1) NEEDS.md актуализирован на 24.12.2026 (P0–P3, риски; 65 done + 1 todo на тот момент).
+  (2) try_english: в core/mirro_core.py вложенная обёртка переименована в try_english_kb
+  (ленивый делегат канонической algos.english_kb.try_english), handlers — ("english",
+  try_english_kb); запись try_english удалена из tools/duplicates_baseline.json, CODE_MAP.md
+  обновлён. Проверки: test_english_kb* + test_dialog_bugs 44 passed; check_duplicates —
+  новых 0; check_single_return — 111 baseline, новых 0.
+  (3) Ротация логов: добавлен tools/rotate_logs.py (порог 10 МБ, keep 3, --dry-run,
+  --gzip-bak; занятые файлы пропускаются), tests/test_rotate_logs.py (13 тестов), вызов из
+  tools/night_status.py + блок в отчёте. Боевые логи не трогали (dry-run: calls.jsonl 10.5 МБ
+  → .1; mindstream.jsonl.bak 54.9 МБ → .gz).
+  (4) single-return: все 111 нарушений — в algos/knowledge_graph.py (его не трогаем),
+  в остальных файлах 0 — задача заблокирована.
+  (5) Анализ памяти (read-only): Working Set сервера ~0.6 ГБ, Private ~1.5 ГБ (пик 5.1 ГБ
+  после засевки графа); режим FULL (MIRRO_LITE не включён); вклады: index_cache.pkl 208 МБ
+  (100k примеров + doc_tf + term_docs 191k), граф 63k/367k, RAG LRU до 4 сегментов, словари.
+  Предложения: MIRRO_LITE=1; настраиваемый RAG-кэш; «тонкий» TF-IDF-индекс.
+
+- 24.12.2026 (вечер, продолжение) — **units: вопрос без числа («сколько метров в километре»).**
+  (1) Задача units-implied-one (205688e): локальная 3B дважды не уложилась в 600 с
+  (20:49–20:59 вручную и 20:59–21:09 цикл демона — «модель не вернула блоков правок»).
+  Правка сделана вручную: в algos/skills/units.py добавлена форма «километре» для «км»;
+  в _parse_pair убрано требование numbers — при пустом numbers подставляется «1» и
+  исходной считается последняя найденная единица.
+  (2) Проверено: «сколько метров в километре» → «1 км — это 1000 м.», «5 км в метрах» →
+  5000 м, «сколько километров в 5 милях» → 8.04672 км, «2,5 км в метрах» → 2500 м;
+  прежние переводы и отказы не изменились. tests/test_skills.py: +1 регресс-тест
+  (test_units_implied_one).
+  (3) Полный pytest tests -q: 1157 passed, 1 skipped; check_single_return 111 baseline,
+  новых 0; check_duplicates новых 0.
