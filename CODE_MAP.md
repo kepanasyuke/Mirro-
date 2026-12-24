@@ -56,7 +56,7 @@ try_greetings → try_learn → try_algos_think → try_humor → try_creative
 → try_enrich → try_what_links → try_similar → try_metacognition
 → try_function_knowledge → try_evo → try_quantum → try_dialogue_memory
 → try_zero_dim → try_growth → try_neuromod → try_neural_elec
-→ try_user_profile → try_english → try_empathy (только наблюдает, ответа не даёт)
+→ try_user_profile → try_english_kb → try_empathy (только наблюдает, ответа не даёт)
 ```
 Порядок задан списком `handlers` в `_try_direct_handlers` (core/mirro_core.py:1815,
 список — ~2151). Каждая `try_*` возвращает либо строку-ответ (остановка), либо None

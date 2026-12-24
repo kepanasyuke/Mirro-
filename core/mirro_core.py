@@ -2082,7 +2082,9 @@ def _try_direct_handlers(prompt):
         except Exception:
             ans = None
         return ans
-    def try_english(q):
+    def try_english_kb(q):
+        # ленивый делегат в каноническую algos.english_kb.try_english
+        # (словарь 3 МБ разбирается в фоне, а не на старте)
         ans = None
         try:
             from algos.english_kb import try_english as _f
@@ -2189,7 +2191,7 @@ def _try_direct_handlers(prompt):
         ("concept", try_concept),
         # английский ответ — запасной: если база знает тему, она отвечает
         # по-русски раньше, чем сработает «я обучен в основном по-русски»
-        ("english", try_english),
+        ("english", try_english_kb),
         ("relation", try_relation),
         ("why", try_why),
         ("steps", try_steps),

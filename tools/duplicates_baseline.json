@@ -159,7 +159,6 @@
  "try_concept|algos\\neuro_answer.py,core\\mirro_core.py",
  "try_definition|algos\\module_knowledge.py,core\\mirro_core.py",
  "try_dialogue_memory|algos\\dialogue_memory.py,backups\\model_20261108_010413\\algos\\dialogue_memory.py,core\\mirro_core.py",
- "try_english|algos\\english_kb.py,core\\mirro_core.py",
  "try_enrich|algos\\knowledge_graph.py,core\\mirro_core.py",
  "try_full_explanation|algos\\knowledge_graph.py,core\\mirro_core.py",
  "try_function_knowledge|algos\\module_knowledge.py,core\\mirro_core.py",
