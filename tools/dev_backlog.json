@@ -1074,8 +1074,9 @@
    "pytest tests/test_skills.py -q проходит",
    "сколько метров в миле -> 1609.344 м"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "d3ce9c8"
  },
  {
   "id": "units-locative-mass",
