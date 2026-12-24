@@ -38,9 +38,9 @@ def try_date(query):
             answer = "%s %s, %s." % (shift_word.capitalize(), _WEEKDAYS[day.weekday()], _full(day))
     else:
         # «какой день недели» без «сегодня» тоже про сейчас
-        present = any(w in ("сегодня", "сейчас") or w.startswith("текущ") for w in words) or (
+        present = any(w in ("сегодня", "сейчас") or w.startswith(("текущ", "сегодня")) for w in words) or (
             "недели" in words and "какой" in words)
-        if not present or any(w not in _ALLOWED and not w.startswith("текущ") for w in words):
+        if not present or any(w not in _ALLOWED and not w.startswith(("текущ", "сегодня")) for w in words):
             answer = None
         else:
             day = _today()
