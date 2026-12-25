@@ -35,7 +35,7 @@ def _to_expr(query):
     """Строка запроса -> выражение из цифр и операторов ('' если не похоже)."""
     text = query.lower().replace("ё", "е")
     text = text.replace("?", " ").replace("!", " ")
-    text = re.sub(r"(?<=\d)\s*,\s*(?=\d)", ".", text)
+    text = re.sub(r"(\d+(?:[.,]\d+)?)\s*(?:%|процент(?:ов|а)?)\s*(?:от|из)\s*(\d+(?:[.,]\d+)?)", r"\1*\2/100", text)
     text = text.replace(",", "").replace("×", "*").replace(":", "/").replace("^", "**")
     for word, sign in _WORDS:
         text = re.sub(r"\b%s\b" % re.escape(word), " %s " % sign, text)
