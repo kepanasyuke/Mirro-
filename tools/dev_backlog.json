@@ -1460,8 +1460,9 @@
    "pytest tests/test_skills.py -q проходит",
    "какой сейчас месяц -> Сейчас декабрь."
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "727461b"
  },
  {
   "id": "calc-percent-of",
