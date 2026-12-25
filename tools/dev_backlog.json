@@ -493,6 +493,20 @@
   "done_commit": "35dabe0"
  },
  {
+  "id": "calc-percent-of",
+  "title": "Калькулятор: «10% от 200»",
+  "priority": "P2",
+  "area": "calculator",
+  "spec": "В algos/skills/calculator.py в функции _to_expr после строки\n    text = re.sub(r\"(?<=\\d)\\s*,\\s*(?=\\d)\", \".\", text)\nдобавь строку (одним выражением, с переносом как удобно):\n    text = re.sub(r\"(\\d+(?:[.,]\\d+)?)\\s*(?:%|процент(?:ов|а)?)\\s*(?:от|из)\\s*(\\d+(?:[.,]\\d+)?)\", r\"\\1*\\2/100\", text)",
+  "accept": [
+   "pytest tests/test_skills.py -q проходит",
+   "сколько будет 10% от 200 -> 20"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "10761d3"
+ },
+ {
   "id": "calc-word-ops",
   "title": "Калькулятор: слова «вычесть», «отнять», «прибавить»",
   "priority": "P2",
@@ -590,6 +604,20 @@
   "status": "done",
   "source": "user",
   "done_commit": "9cd62ef"
+ },
+ {
+  "id": "datetime-month-nominative",
+  "title": "Дата: «какой сейчас месяц» — именительный падеж",
+  "priority": "P2",
+  "area": "datetime",
+  "spec": "В algos/skills/datetime_skill.py после строки `_MONTHS = (\"января\", \"февраля\", \"марта\", \"апреля\", \"мая\", \"июня\", \"июля\",`\nи следующей строки `           \"августа\", \"сентября\", \"октября\", \"ноября\", \"декабря\")` добавь строку:\n`_MONTHS_NOM = (\"январь\", \"февраль\", \"март\", \"апрель\", \"май\", \"июнь\", \"июль\", \"август\", \"сентябрь\", \"октябрь\", \"ноябрь\", \"декабрь\")`\nи замени строку `                answer = \"Сейчас %s.\" % _MONTHS[day.month - 1]` на\n`                answer = \"Сейчас %s.\" % _MONTHS_NOM[day.month - 1]`.",
+  "accept": [
+   "pytest tests/test_skills.py -q проходит",
+   "какой сейчас месяц -> Сейчас декабрь."
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "727461b"
  },
  {
   "id": "datetime-pozavchera",
@@ -1051,6 +1079,21 @@
   "done_commit": "15162e8"
  },
  {
+  "id": "units-volume",
+  "title": "Навык units: объём (литр, миллилитр, кубометр)",
+  "priority": "P2",
+  "area": "units",
+  "spec": "В algos/skills/units.py добавь объёмные единицы. Замены:\n1) После строки `    \"унция\": (0.028349523, (\"унция\", \"унции\", \"унций\", \"унциях\")),` добавь строки:\n    \"л\": (1.0, (\"л\", \"литр\", \"литра\", \"литров\", \"литрах\", \"литре\")),\n    \"мл\": (0.001, (\"мл\", \"миллилитр\", \"миллилитра\", \"миллилитров\", \"миллилитрах\", \"миллилитре\")),\n    \"м3\": (1000.0, (\"м3\", \"кубометр\", \"кубометра\", \"кубометров\", \"кубометрах\", \"кубометре\")),\n2) После строки `_LENGTH = {\"мм\", \"см\", \"м\", \"км\", \"дюйм\", \"фут\", \"миля\", \"ярд\"}` добавь строку `_VOLUME = {\"л\", \"мл\", \"м3\"}`.\n3) Замени функцию `_group`:\n```\ndef _group(unit):\n    return \"length\" if unit in _LENGTH else \"mass\"\n```\nна:\n```\ndef _group(unit):\n    if unit in _LENGTH:\n        group = \"length\"\n    elif unit in _VOLUME:\n        group = \"volume\"\n    else:\n        group = \"mass\"\n    return group\n```\n4) В _DISPLAY перед строкой `    \"унция\": \"унции\",` добавь строку `    \"л\": \"л\", \"мл\": \"мл\", \"м3\": \"м3\",`.\n5) В _GEN_PL перед строкой `    \"унция\": \"унций\",` добавь строку `    \"л\": \"литров\", \"мл\": \"миллилитров\", \"м3\": \"кубометров\",`.\n6) В _SING после строки `         \"центнер\": \"центнер\", \"фунт\": \"фунт\", \"унция\": \"унция\"}` добавь варианты л/мл/м3 (перепиши строку так: `_SING = {... \"л\": \"литр\", \"мл\": \"миллилитр\", \"м3\": \"кубометр\", \"фунт\": \"фунт\", \"унция\": \"унция\"}`).\n7) В _PAUCAL аналогично добавь `\"л\": \"литра\", \"мл\": \"миллилитра\", \"м3\": \"кубометра\"`.",
+  "accept": [
+   "pytest tests/test_skills.py -q проходит",
+   "сколько литров в кубометре -> 1000 л",
+   "сколько миллилитров в литре -> 1000 мл"
+  ],
+  "status": "needs_review",
+  "source": "night",
+  "attempts": 4
+ },
+ {
   "id": "unknown-question-speed",
   "title": "Скорость незнакомого вопроса: индекс алиасов concepts, OOV-guard эмбеддингов, быстрый graph_infer",
   "priority": "P2",
@@ -1064,6 +1107,19 @@
   "status": "done",
   "source": "user",
   "done_commit": "27b995b"
+ },
+ {
+  "id": "causality-markers-expand",
+  "title": "Причины: расширить русские и английские маркеры",
+  "priority": "P3",
+  "area": "causality",
+  "spec": "В algos/causality.py замени блок\nRU_MARKERS = (\"потому что\", \"из-за\", \"поэтому\", \"приводит к\", \"вследствие\",\n              \"в результате\", \"так как\", \"благодаря\")\nEN_MARKERS = (\"because\", \"so that\", \"therefore\", \"leads to\", \"results in\",\n              \"causes\", \"since\", \"as a result\")\nна:\nRU_MARKERS = (\"потому что\", \"потому как\", \"из-за\", \"из-за того что\", \"поэтому\",\n              \"оттого что\", \"приводит к\", \"вследствие\", \"вследствие того что\",\n              \"в результате\", \"так как\", \"благодаря\", \"ввиду того что\")\nEN_MARKERS = (\"because\", \"because of\", \"due to\", \"owing to\", \"so that\", \"therefore\",\n              \"leads to\", \"results in\", \"causes\", \"since\", \"as a result\")",
+  "accept": [
+   "pytest tests -q проходит"
+  ],
+  "status": "done",
+  "source": "user",
+  "done_commit": "e7e1ab5"
  },
  {
   "id": "checkup-duplicates",
@@ -1094,127 +1150,65 @@
   "done_commit": "a7f7ccd"
  },
  {
-  "id": "ru-core-words-home",
-  "title": "Простые слова: стол, стул, окно, дверь, дорога",
+  "id": "datetime-month-nominative-fix",
+  "title": "Дата: использовать именительный падеж месяца",
   "priority": "P3",
-  "area": "ru_core",
-  "spec": "В algos/ru_core_words.py в самом конце словаря RU_CORE замени блок\n    \"обида\": \"Обида — горькое чувство, когда считаешь, что с тобой поступили несправедливо.\",\n    \"разочарование\": \"Разочарование — горечь от того, что ожидание не сбылось и человек оказался не таким.\",\n}\nна тот же блок с добавленными перед `}` строками:\n    \"стол\": \"Стол — предмет мебели с плоской столешницей и ножками, за которым едят, пишут или работают.\",\n    \"стул\": \"Стул — предмет мебели для сидения одного человека: сиденье, спинка и обычно четыре ножки.\",\n    \"окно\": \"Окно — проём в стене с рамой и стеклом, через который в помещение входит свет и виден вид наружу.\",\n    \"дверь\": \"Дверь — подвижная створка в проёме стены, через которую входят в помещение и выходят из него.\",\n    \"дорога\": \"Дорога — полоса земли или покрытие, по которому ездят и ходят между местами.\",",
+  "area": "datetime",
+  "spec": "В algos/skills/datetime_skill.py замени строку\n                answer = \"Сейчас %s.\" % _MONTHS[day.month - 1]\nна\n                answer = \"Сейчас %s.\" % _MONTHS_NOM[day.month - 1]",
   "accept": [
-   "pytest tests/test_ru_bridge.py -q проходит",
-   "что такое стол -> стол"
+   "какой сейчас месяц -> Сейчас декабрь."
   ],
-  "status": "done",
-  "source": "night",
-  "attempts": 4,
-  "note": "исправлено вручную 25.12: добавлены стол, стул, окно, дверь, дорога; core_word: точное слово важнее стема (сто/стол)"
+  "status": "todo",
+  "source": "user"
  },
  {
-  "id": "ru-eval-json",
-  "title": "Отчёт ru_eval в JSON",
+  "id": "datetime-time-now",
+  "title": "Навык datetime: «который час» и «сколько времени»",
   "priority": "P3",
-  "area": "quality",
-  "spec": "В tools/ru_eval.py добавь флаг --json PATH: после прогона сохранять машинно-читаемый отчёт (список вопросов с полями question, ok, expected, got) в указанный файл. Без флага поведение не меняется.",
+  "area": "datetime",
+  "spec": "В algos/skills/datetime_skill.py сделай три замены:\n1) `from datetime import date, timedelta` -> `from datetime import date, datetime, timedelta`\n2) после строки `_SHIFTS = ...` добавь строку:\n_TIME_WORDS = {\"который\", \"час\", \"часа\", \"часов\", \"сейчас\", \"время\", \"времени\", \"сколько\", \"теперь\", \"на\", \"часах\"}\n3) строку `    if shift_word:` замени на:\n    asks_time = \"час\" in words or \"время\" in words or \"времени\" in words\n    if asks_time:\n        now = datetime.now()\n        answer = None\n        if all(w in _TIME_WORDS for w in words):\n            answer = \"Сейчас %02d:%02d.\" % (now.hour, now.minute)\n    elif shift_word:",
   "accept": [
-   "тесты проходят",
-   "флаг --json пишет файл"
+   "pytest tests/test_skills.py -q проходит",
+   "который час -> Сейчас HH:MM."
   ],
-  "status": "done",
-  "source": "user",
-  "note": "сделано вручную 13.12: --json в обоих режимах"
+  "status": "todo",
+  "source": "user"
  },
  {
-  "id": "ru-keys-batch-1",
-  "title": "ru_bridge: русские ключи партии 1",
+  "id": "dialogue-memory-triggers-extra",
+  "title": "Память диалога: больше формулировок вопроса о прошлом",
   "priority": "P3",
-  "area": "ru_bridge",
-  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"camaraderie\": (\"товарищеский дух\",),\nдобавь строки:\n    \"jack\": (\"бабка\", \"игральная бабка\"),\n    \"teasel\": (\"ворсянка\",),\n    \"lading\": (\"судовой груз\",),\n    \"shoddy\": (\"шодди\",),\n    \"cowrie\": (\"каури\",),",
+  "area": "dialogue_memory",
+  "spec": "В algos/dialogue_memory.py замени блок\n_SAY_TOPIC_TRIGGERS = [\"помнишь что я говорил\", \"помнишь про\", \"что мы обсуждали\",\n                        \"о чём мы говорили\", \"что я просил\", \"что я просила\",\n                        \"в прошлый раз\", \"недавно говорил\", \"недавно говорила\",\n                        \"помнишь о\", \"о чём шла речь\", \"что я спрашивал\"]\nна:\n_SAY_TOPIC_TRIGGERS = [\"помнишь что я говорил\", \"помнишь про\", \"что мы обсуждали\",\n                        \"о чём мы говорили\", \"что я просил\", \"что я просила\",\n                        \"в прошлый раз\", \"недавно говорил\", \"недавно говорила\",\n                        \"помнишь о\", \"о чём шла речь\", \"что я спрашивал\",\n                        \"что я говорил\", \"что я говорила\", \"о чем мы говорили\",\n                        \"что мы говорили\", \"напомни что я спрашивал\"]",
   "accept": [
-   "pytest tests/test_ru_bridge.py -q проходит"
+   "pytest tests -q проходит"
   ],
-  "status": "done",
-  "source": "night",
-  "attempts": 2,
-  "done_commit": "15c334e"
+  "status": "todo",
+  "source": "user"
  },
  {
-  "id": "ru-keys-batch-2",
-  "title": "ru_bridge: русские ключи партии 2",
+  "id": "knowledge-tidy-question-dups",
+  "title": "Чистка базы: убирать дубли вопросов при --tidy",
   "priority": "P3",
-  "area": "ru_bridge",
-  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"spite\": (\"мелочная злоба\",),\nдобавь строки:\n    \"hoop\": (\"обруч\",),\n    \"octavo\": (\"октаво\",),\n    \"pica\": (\"пика\",),\n    \"rag\": (\"ветошь\", \"тряпьё\"),\n    \"burgess\": (\"бюргер\",),",
+  "area": "knowledge_quality",
+  "spec": "В tools/knowledge_quality.py в функции tidy_base сделай две замены:\n1) блок:\n            kept = []\n            seen = set()\n            nonempty = 0\nзамени на:\n            kept = []\n            seen = set()\n            seen_q = set()\n            nonempty = 0\n2) блок:\n                            pair = (inst.lower(), out.lower())\n                            if pair in seen:\n                                stats[\"dropped_dup\"] += 1\n                            else:\n                                seen.add(pair)\n                                kept.append(line)\nзамени на:\n                            pair = (inst.lower(), out.lower())\n                            qkey = _kq_fact_key(inst)\n                            if pair in seen or (qkey and qkey in seen_q):\n                                stats[\"dropped_dup\"] += 1\n                            else:\n                                seen.add(pair)\n                                if qkey:\n                                    seen_q.add(qkey)\n                                kept.append(line)",
   "accept": [
-   "pytest tests/test_ru_bridge.py -q проходит"
+   "pytest tests -q проходит"
   ],
-  "status": "done",
-  "source": "night",
-  "attempts": 1,
-  "done_commit": "1c3897f"
+  "status": "todo",
+  "source": "user"
  },
  {
-  "id": "ru-keys-batch-3",
-  "title": "ru_bridge: русские ключи партии 3",
+  "id": "ru-bridge-typo-fixes",
+  "title": "Русский слой: частые опечатки в запросах",
   "priority": "P3",
-  "area": "ru_bridge",
-  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"malevolence\": (\"злонамеренность\", \"зложелательство\"),\nдобавь строки:\n    \"cockle\": (\"сердцевидка\",),\n    \"culet\": (\"калет\",),\n    \"curry\": (\"жировка\", \"жировка кожи\"),\n    \"gaff\": (\"багор\",),\n    \"goodman\": (\"домохозяин\",),",
+  "area": "module_knowledge",
+  "spec": "В algos/module_knowledge.py замени блок\ndef _norm_q(q):\n    \"\"\"Нормализует строку для поиска по теме. Не-строка → «». Один return: str.\"\"\"\n    result = \"\"\n    if isinstance(q, str):\n        result = _re.sub(r\"[^а-яёa-z0-9]+\", \" \", q.lower()).strip()\n    return result\nна:\n_TYPO_FIXES = {\n    \"скока\": \"сколько\", \"сколко\": \"сколько\", \"превет\": \"привет\",\n    \"пожалуста\": \"пожалуйста\", \"спосибо\": \"спасибо\",\n    \"можеш\": \"можешь\", \"хачу\": \"хочу\", \"зделать\": \"сделать\",\n}\n\n\ndef _norm_q(q):\n    \"\"\"Нормализует строку для поиска по теме. Не-строка → «». Один return: str.\"\"\"\n    result = \"\"\n    if isinstance(q, str):\n        text = q.lower()\n        for wrong, right in _TYPO_FIXES.items():\n            text = text.replace(wrong, right)\n        result = _re.sub(r\"[^а-яёa-z0-9]+\", \" \", text).strip()\n    return result",
   "accept": [
-   "pytest tests/test_ru_bridge.py -q проходит"
+   "pytest tests -q проходит"
   ],
-  "status": "done",
-  "source": "night",
-  "done_commit": "f3e7d97"
- },
- {
-  "id": "ru-keys-batch-4",
-  "title": "ru_bridge: русские ключи партии 4",
-  "priority": "P3",
-  "area": "ru_bridge",
-  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"bashfulness\": (\"стыдливость\", \"смущение\"),\nдобавь строки:\n    \"hump\": (\"горб\",),\n    \"pyx\": (\"пиксида\",),\n    \"sizing\": (\"проклейка\",),\n    \"must\": (\"муст\",),\n    \"paten\": (\"патена\",),",
-  "accept": [
-   "pytest tests/test_ru_bridge.py -q проходит"
-  ],
-  "status": "done",
-  "source": "night",
-  "done_commit": "10e6dc6"
- },
- {
-  "id": "ru-keys-batch-5",
-  "title": "ru_bridge: русские ключи партии 5",
-  "priority": "P3",
-  "area": "ru_bridge",
-  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"silliness\": (\"дурашливость\", \"несерьёзность\"),\nдобавь строки:\n    \"tan\": (\"дубление\",),\n    \"vintner\": (\"виноторговец\",),\n    \"assumption\": (\"допущение\",),\n    \"cam\": (\"кулачок\",),\n    \"morn\": (\"утренняя пора\",),",
-  "accept": [
-   "pytest tests/test_ru_bridge.py -q проходит"
-  ],
-  "status": "done",
-  "source": "night",
-  "done_commit": "b4a30bb"
- },
- {
-  "id": "ru-keys-batch-6",
-  "title": "ru_bridge: русские ключи партии 6",
-  "priority": "P3",
-  "area": "ru_bridge",
-  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"hardiness\": (\"закалённость\",),\nдобавь строки:\n    \"cog\": (\"зубчатое колесо\",),\n    \"tine\": (\"зубец\",),",
-  "accept": [
-   "pytest tests/test_ru_bridge.py -q проходит"
-  ],
-  "status": "done",
-  "source": "night",
-  "done_commit": "7bd02bf"
- },
- {
-  "id": "test-skills-extra-forms",
-  "title": "Тесты навыков: формы единиц, слова калькулятора, дата",
-  "priority": "P3",
-  "area": "tests_skills",
-  "spec": "В tests/test_skills.py в самый конец файла после функции test_registry_returns_answer добавь функции:\n\n\ndef test_units_locative_forms():\n    from algos.skills.units import try_units\n    assert try_units(\"сколько сантиметров в метре\")\n    assert try_units(\"сколько метров в миле\")\n    assert try_units(\"сколько килограммов в тонне\")\n    assert try_units(\"сколько килограммов в центнере\")\n\n\ndef test_calc_word_ops():\n    from algos.skills.calculator import try_calc\n    assert try_calc(\"сколько будет 10 вычесть 3\") == \"10-3 = 7\"\n    assert try_calc(\"сколько будет 10 прибавить 5\") == \"10+5 = 15\"\n\n\ndef test_date_forms_and_relative():\n    from algos.skills.datetime_skill import try_date\n    assert try_date(\"какая сегодняшняя дата\")\n    assert try_date(\"какой день недели позавчера\")",
-  "accept": [
-   "pytest tests/test_skills.py -q проходит"
-  ],
-  "status": "done",
-  "source": "night",
-  "attempts": 4,
-  "note": "сделано вручную 25.12: тесты в tests/test_skills.py, проходят"
+  "status": "todo",
+  "source": "user"
  },
  {
   "id": "ru-core-words-01",
@@ -1451,45 +1445,175 @@
   "source": "night"
  },
  {
-  "id": "datetime-month-nominative",
-  "title": "Дата: «какой сейчас месяц» — именительный падеж",
-  "priority": "P2",
-  "area": "datetime",
-  "spec": "В algos/skills/datetime_skill.py после строки `_MONTHS = (\"января\", \"февраля\", \"марта\", \"апреля\", \"мая\", \"июня\", \"июля\",`\nи следующей строки `           \"августа\", \"сентября\", \"октября\", \"ноября\", \"декабря\")` добавь строку:\n`_MONTHS_NOM = (\"январь\", \"февраль\", \"март\", \"апрель\", \"май\", \"июнь\", \"июль\", \"август\", \"сентябрь\", \"октябрь\", \"ноябрь\", \"декабрь\")`\nи замени строку `                answer = \"Сейчас %s.\" % _MONTHS[day.month - 1]` на\n`                answer = \"Сейчас %s.\" % _MONTHS_NOM[day.month - 1]`.",
+  "id": "ru-core-words-home",
+  "title": "Простые слова: стол, стул, окно, дверь, дорога",
+  "priority": "P3",
+  "area": "ru_core",
+  "spec": "В algos/ru_core_words.py в самом конце словаря RU_CORE замени блок\n    \"обида\": \"Обида — горькое чувство, когда считаешь, что с тобой поступили несправедливо.\",\n    \"разочарование\": \"Разочарование — горечь от того, что ожидание не сбылось и человек оказался не таким.\",\n}\nна тот же блок с добавленными перед `}` строками:\n    \"стол\": \"Стол — предмет мебели с плоской столешницей и ножками, за которым едят, пишут или работают.\",\n    \"стул\": \"Стул — предмет мебели для сидения одного человека: сиденье, спинка и обычно четыре ножки.\",\n    \"окно\": \"Окно — проём в стене с рамой и стеклом, через который в помещение входит свет и виден вид наружу.\",\n    \"дверь\": \"Дверь — подвижная створка в проёме стены, через которую входят в помещение и выходят из него.\",\n    \"дорога\": \"Дорога — полоса земли или покрытие, по которому ездят и ходят между местами.\",",
   "accept": [
-   "pytest tests/test_skills.py -q проходит",
-   "какой сейчас месяц -> Сейчас декабрь."
+   "pytest tests/test_ru_bridge.py -q проходит",
+   "что такое стол -> стол"
   ],
   "status": "done",
   "source": "night",
-  "done_commit": "727461b"
+  "attempts": 4,
+  "note": "исправлено вручную 25.12: добавлены стол, стул, окно, дверь, дорога; core_word: точное слово важнее стема (сто/стол)"
  },
  {
-  "id": "calc-percent-of",
-  "title": "Калькулятор: «10% от 200»",
-  "priority": "P2",
-  "area": "calculator",
-  "spec": "В algos/skills/calculator.py в функции _to_expr после строки\n    text = re.sub(r\"(?<=\\d)\\s*,\\s*(?=\\d)\", \".\", text)\nдобавь строку (одним выражением, с переносом как удобно):\n    text = re.sub(r\"(\\d+(?:[.,]\\d+)?)\\s*(?:%|процент(?:ов|а)?)\\s*(?:от|из)\\s*(\\d+(?:[.,]\\d+)?)\", r\"\\1*\\2/100\", text)",
+  "id": "ru-coverage-batch-5",
+  "title": "Русские описания: партия 5",
+  "priority": "P3",
+  "area": "ru_descriptions",
+  "spec": "В algos/ru_descriptions.py в конце последнего блока RU_TEXT.update после блока\n    \"tine\": \"Зубец — отдельный острый выступ на головке вилки, трезубца или бороны. \"\n            \"Несколько зубцов сидят на одном общем стержне.\",\nдобавь строки:\n    \"genius quality\": \"Гениальность — высшая и редкая одарённость творческих способностей, исключительная природная сила ума и таланта. Она проявляется в создании нового и необычного.\",\n    \"plenty\": \"Изобилие — состояние, когда всего вдоволь и остаётся с запасом. Это щедрое и нестеснённое обилие благ.\",\n    \"benignancy\": \"Добросердечие — мягкое и доброе расположение нрава, приветливая и благосклонная доброта. Так называют доброе отношение к людям.\",\n    \"ley\": \"Закладной луг — временный травяной покров, зелёный дёрн, который на несколько лет оставляют на пашне. Потом его распахивают.\",\n    \"forbearance suffer\": \"Долготерпение — терпеливое и стойкое перенесение обиды, провинности или боли. Оно не отвечает гневом и местью.\",",
   "accept": [
-   "pytest tests/test_skills.py -q проходит",
-   "сколько будет 10% от 200 -> 20"
-  ],
-  "status": "done",
-  "source": "night",
-  "done_commit": "10761d3"
- },
- {
-  "id": "units-volume",
-  "title": "Навык units: объём (литр, миллилитр, кубометр)",
-  "priority": "P2",
-  "area": "units",
-  "spec": "В algos/skills/units.py добавь объёмные единицы. Замены:\n1) После строки `    \"унция\": (0.028349523, (\"унция\", \"унции\", \"унций\", \"унциях\")),` добавь строки:\n    \"л\": (1.0, (\"л\", \"литр\", \"литра\", \"литров\", \"литрах\", \"литре\")),\n    \"мл\": (0.001, (\"мл\", \"миллилитр\", \"миллилитра\", \"миллилитров\", \"миллилитрах\", \"миллилитре\")),\n    \"м3\": (1000.0, (\"м3\", \"кубометр\", \"кубометра\", \"кубометров\", \"кубометрах\", \"кубометре\")),\n2) После строки `_LENGTH = {\"мм\", \"см\", \"м\", \"км\", \"дюйм\", \"фут\", \"миля\", \"ярд\"}` добавь строку `_VOLUME = {\"л\", \"мл\", \"м3\"}`.\n3) Замени функцию `_group`:\n```\ndef _group(unit):\n    return \"length\" if unit in _LENGTH else \"mass\"\n```\nна:\n```\ndef _group(unit):\n    if unit in _LENGTH:\n        group = \"length\"\n    elif unit in _VOLUME:\n        group = \"volume\"\n    else:\n        group = \"mass\"\n    return group\n```\n4) В _DISPLAY перед строкой `    \"унция\": \"унции\",` добавь строку `    \"л\": \"л\", \"мл\": \"мл\", \"м3\": \"м3\",`.\n5) В _GEN_PL перед строкой `    \"унция\": \"унций\",` добавь строку `    \"л\": \"литров\", \"мл\": \"миллилитров\", \"м3\": \"кубометров\",`.\n6) В _SING после строки `         \"центнер\": \"центнер\", \"фунт\": \"фунт\", \"унция\": \"унция\"}` добавь варианты л/мл/м3 (перепиши строку так: `_SING = {... \"л\": \"литр\", \"мл\": \"миллилитр\", \"м3\": \"кубометр\", \"фунт\": \"фунт\", \"унция\": \"унция\"}`).\n7) В _PAUCAL аналогично добавь `\"л\": \"литра\", \"мл\": \"миллилитра\", \"м3\": \"кубометра\"`.",
-  "accept": [
-   "pytest tests/test_skills.py -q проходит",
-   "сколько литров в кубометре -> 1000 л",
-   "сколько миллилитров в литре -> 1000 мл"
+   "pytest tests/test_gap_descriptions.py tests/test_ru_bridge.py -q проходит"
   ],
   "status": "todo",
-  "source": "night"
+  "source": "user"
+ },
+ {
+  "id": "ru-coverage-batch-6",
+  "title": "Русские описания: партия 6",
+  "priority": "P3",
+  "area": "ru_descriptions",
+  "spec": "В algos/ru_descriptions.py в конце последнего блока RU_TEXT.update после блока\n    \"tine\": \"Зубец — отдельный острый выступ на головке вилки, трезубца или бороны. \"\n            \"Несколько зубцов сидят на одном общем стержне.\",\nдобавь строки:\n    \"deformity\": \"Уродство — состояние искажённости и обезображенности, отклонение от естественной формы и нормы. Так говорят о повреждённой или неправильной форме.\",\n    \"charge duty\": \"Порученная обязанность — доверенная забота и попечение о ком-то или чём-то. Это ответственность, возложенная на человека.\",\n    \"augmentation\": \"Умножение — действие по увеличению чего-либо, прибавление к уже существующему. Слово также значит рост и прибавку.\",\n    \"zeal quality\": \"Пыл — горячий и ревностный интерес к делу, сильное рвение и преданность работе. Пылкий человек отдаётся занятию целиком.\",\n    \"wholeheartedness\": \"Целостная преданность — качество отдавать делу всё сердце без остатка. Это полная и нераздельная искренность в поступках.\",",
+  "accept": [
+   "pytest tests/test_gap_descriptions.py tests/test_ru_bridge.py -q проходит"
+  ],
+  "status": "todo",
+  "source": "user"
+ },
+ {
+  "id": "ru-eval-add-cases",
+  "title": "ru_eval: +10 эталонных вопросов",
+  "priority": "P3",
+  "area": "ru_eval_set",
+  "spec": "В tests/ru_eval_set.py замени блок\n    (\"что такое язык\", \"language\", True),\n    (\"что такое сердце\", \"heart\", True),\n]\nна:\n    (\"что такое язык\", \"language\", True),\n    (\"что такое сердце\", \"heart\", True),\n    # --- двадцатая пачка: новые темы после ручного покрытия ---\n    (\"что такое ворсянка\", \"teasel\", True),\n    (\"что такое пиксида\", \"pyx\", True),\n    (\"что такое зазубрина\", \"barb\", True),\n    (\"что такое кукла\", \"doll\", True),\n    (\"что такое неподкупность\", \"incorruptibility\", True),\n    (\"что такое обруч\", \"hoop\", True),\n    (\"что такое октаво\", \"octavo\", True),\n    (\"что такое пика\", \"pica\", True),\n    (\"что такое ветошь\", \"rag\", True),\n    (\"что такое бюргер\", \"burgess\", True),\n]",
+  "accept": [
+   "pytest tests/test_ru_eval.py -q проходит",
+   "ru_eval проходит"
+  ],
+  "status": "todo",
+  "source": "user"
+ },
+ {
+  "id": "ru-eval-json",
+  "title": "Отчёт ru_eval в JSON",
+  "priority": "P3",
+  "area": "quality",
+  "spec": "В tools/ru_eval.py добавь флаг --json PATH: после прогона сохранять машинно-читаемый отчёт (список вопросов с полями question, ok, expected, got) в указанный файл. Без флага поведение не меняется.",
+  "accept": [
+   "тесты проходят",
+   "флаг --json пишет файл"
+  ],
+  "status": "done",
+  "source": "user",
+  "note": "сделано вручную 13.12: --json в обоих режимах"
+ },
+ {
+  "id": "ru-keys-batch-1",
+  "title": "ru_bridge: русские ключи партии 1",
+  "priority": "P3",
+  "area": "ru_bridge",
+  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"camaraderie\": (\"товарищеский дух\",),\nдобавь строки:\n    \"jack\": (\"бабка\", \"игральная бабка\"),\n    \"teasel\": (\"ворсянка\",),\n    \"lading\": (\"судовой груз\",),\n    \"shoddy\": (\"шодди\",),\n    \"cowrie\": (\"каури\",),",
+  "accept": [
+   "pytest tests/test_ru_bridge.py -q проходит"
+  ],
+  "status": "done",
+  "source": "night",
+  "attempts": 2,
+  "done_commit": "15c334e"
+ },
+ {
+  "id": "ru-keys-batch-2",
+  "title": "ru_bridge: русские ключи партии 2",
+  "priority": "P3",
+  "area": "ru_bridge",
+  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"spite\": (\"мелочная злоба\",),\nдобавь строки:\n    \"hoop\": (\"обруч\",),\n    \"octavo\": (\"октаво\",),\n    \"pica\": (\"пика\",),\n    \"rag\": (\"ветошь\", \"тряпьё\"),\n    \"burgess\": (\"бюргер\",),",
+  "accept": [
+   "pytest tests/test_ru_bridge.py -q проходит"
+  ],
+  "status": "done",
+  "source": "night",
+  "attempts": 1,
+  "done_commit": "1c3897f"
+ },
+ {
+  "id": "ru-keys-batch-3",
+  "title": "ru_bridge: русские ключи партии 3",
+  "priority": "P3",
+  "area": "ru_bridge",
+  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"malevolence\": (\"злонамеренность\", \"зложелательство\"),\nдобавь строки:\n    \"cockle\": (\"сердцевидка\",),\n    \"culet\": (\"калет\",),\n    \"curry\": (\"жировка\", \"жировка кожи\"),\n    \"gaff\": (\"багор\",),\n    \"goodman\": (\"домохозяин\",),",
+  "accept": [
+   "pytest tests/test_ru_bridge.py -q проходит"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "f3e7d97"
+ },
+ {
+  "id": "ru-keys-batch-4",
+  "title": "ru_bridge: русские ключи партии 4",
+  "priority": "P3",
+  "area": "ru_bridge",
+  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"bashfulness\": (\"стыдливость\", \"смущение\"),\nдобавь строки:\n    \"hump\": (\"горб\",),\n    \"pyx\": (\"пиксида\",),\n    \"sizing\": (\"проклейка\",),\n    \"must\": (\"муст\",),\n    \"paten\": (\"патена\",),",
+  "accept": [
+   "pytest tests/test_ru_bridge.py -q проходит"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "10e6dc6"
+ },
+ {
+  "id": "ru-keys-batch-5",
+  "title": "ru_bridge: русские ключи партии 5",
+  "priority": "P3",
+  "area": "ru_bridge",
+  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"silliness\": (\"дурашливость\", \"несерьёзность\"),\nдобавь строки:\n    \"tan\": (\"дубление\",),\n    \"vintner\": (\"виноторговец\",),\n    \"assumption\": (\"допущение\",),\n    \"cam\": (\"кулачок\",),\n    \"morn\": (\"утренняя пора\",),",
+  "accept": [
+   "pytest tests/test_ru_bridge.py -q проходит"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "b4a30bb"
+ },
+ {
+  "id": "ru-keys-batch-6",
+  "title": "ru_bridge: русские ключи партии 6",
+  "priority": "P3",
+  "area": "ru_bridge",
+  "spec": "В algos/ru_bridge.py в словаре RU_KEYS после строки\n    \"hardiness\": (\"закалённость\",),\nдобавь строки:\n    \"cog\": (\"зубчатое колесо\",),\n    \"tine\": (\"зубец\",),",
+  "accept": [
+   "pytest tests/test_ru_bridge.py -q проходит"
+  ],
+  "status": "done",
+  "source": "night",
+  "done_commit": "7bd02bf"
+ },
+ {
+  "id": "test-skills-extra-forms",
+  "title": "Тесты навыков: формы единиц, слова калькулятора, дата",
+  "priority": "P3",
+  "area": "tests_skills",
+  "spec": "В tests/test_skills.py в самый конец файла после функции test_registry_returns_answer добавь функции:\n\n\ndef test_units_locative_forms():\n    from algos.skills.units import try_units\n    assert try_units(\"сколько сантиметров в метре\")\n    assert try_units(\"сколько метров в миле\")\n    assert try_units(\"сколько килограммов в тонне\")\n    assert try_units(\"сколько килограммов в центнере\")\n\n\ndef test_calc_word_ops():\n    from algos.skills.calculator import try_calc\n    assert try_calc(\"сколько будет 10 вычесть 3\") == \"10-3 = 7\"\n    assert try_calc(\"сколько будет 10 прибавить 5\") == \"10+5 = 15\"\n\n\ndef test_date_forms_and_relative():\n    from algos.skills.datetime_skill import try_date\n    assert try_date(\"какая сегодняшняя дата\")\n    assert try_date(\"какой день недели позавчера\")",
+  "accept": [
+   "pytest tests/test_skills.py -q проходит"
+  ],
+  "status": "done",
+  "source": "night",
+  "attempts": 4,
+  "note": "сделано вручную 25.12: тесты в tests/test_skills.py, проходят"
+ },
+ {
+  "id": "why-causality-fallback",
+  "title": "Почему: ответ из причинных фактов описания",
+  "priority": "P3",
+  "area": "code",
+  "spec": "В core/mirro_core.py сделай две замены:\n1) блок\n    def try_why_curated(q):\n        # курируемые причины («почему память важна для обучения») точнее\n        # общего concept_special, который отвечает ближайшим планом из корпуса\n        ans = None\n        try:\n            from algos.knowledge_graph import _WHY_REASONS, _extract_why_concept, try_why as _f\n            if _extract_why_concept(q) in _WHY_REASONS:\n                ans = _f(q)\n        except Exception:\n            ans = None\n        return ans\nзамени на:\n    def try_why_curated(q):\n        # курируемые причины («почему память важна для обучения») точнее\n        # общего concept_special, который отвечает ближайшим планом из корпуса\n        ans = None\n        try:\n            from algos.knowledge_graph import _WHY_REASONS, _extract_why_concept, try_why as _f\n            if _extract_why_concept(q) in _WHY_REASONS:\n                ans = _f(q)\n        except Exception:\n            ans = None\n        return ans\n    def try_why_causality(q):\n        ans = None\n        try:\n            from algos import causality, concepts, ru_bridge\n            topic = ru_bridge.find_topic(q)\n            concept = concepts.build().get(topic) if topic else None\n            pieces = causality.for_concept(concept, limit=1) if concept else []\n            if pieces and pieces[0][0] == \"ru\" and \"почему\" in q.lower():\n                piece = pieces[0][1]\n                ans = \"Потому что \" + piece[0].lower() + piece[1:] if piece else None\n        except Exception:\n            ans = None\n        return ans\n2) блок\n        # курируемые причины — раньше общего concept_special\n        (\"why\", try_why_curated),\nзамени на:\n        # курируемые причины — раньше общего concept_special\n        (\"why\", try_why_curated),\n        (\"why\", try_why_causality),",
+  "accept": [
+   "pytest tests -q проходит"
+  ],
+  "status": "todo",
+  "source": "user"
  }
 ]
