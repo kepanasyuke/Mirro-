@@ -23,7 +23,7 @@ def main():
         log_line("будильник: сводка за сегодня уже есть — пропуск")
     elif acquire_summary_lock(wait_sec=5):
         try:
-            done = subprocess.run([PY, os.path.join(ROOT, "tools", "night_status.py")],
+            done = subprocess.run([PY, "-X", "utf8", os.path.join(ROOT, "tools", "night_status.py")],
                                   cwd=ROOT, capture_output=True, timeout=1800)
             text = (done.stdout or b"").decode("utf-8", "replace")
             log_line("будильник: сводка выполнена, код %s: %s"

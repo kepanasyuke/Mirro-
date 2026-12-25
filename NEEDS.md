@@ -74,6 +74,9 @@
       `--gzip-bak`), тесты `tests/test_rotate_logs.py`, вызов из `tools/night_status.py`.
 - [x] Бэкапы: `backups/backup_*.mirro.enc` ~225 МБ, последний 24.12 20:18;
       свободно на D: ~112 ГБ. Нет ретенции старых архивов.
+- [x] Русский текст последних 30 понятий (jack…tine) в `algos/ru_descriptions.py`;
+      ошибочные пары Викиданных отфильтрованы (`_BAD_WIKI_PAIRS`), smoke 22/22,
+      `gap_list`: 0 пробелов; pytest 1161 passed, 1 skipped, ru_eval 155/155.
 
 ## Риски
 - LLM-патчи даже с зелёными тестами могут ухудшить архитектуру — нужен ручной ревью

@@ -18,8 +18,11 @@ PY = sys.executable or "python"
 
 def run(args, timeout=1800):
     """Выполнить команду в корне проекта, вернуть (код, вывод). Один return: tuple."""
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     try:
-        done = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=timeout)
+        done = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=timeout, env=env)
         text = (done.stdout or b"").decode("utf-8", "replace")
         text += (done.stderr or b"").decode("utf-8", "replace")
         result = done.returncode, text

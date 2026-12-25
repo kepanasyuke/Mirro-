@@ -27,7 +27,7 @@ def _run_summary():
         log_line(result)
     elif acquire_summary_lock(wait_sec=2):
         try:
-            done = subprocess.run([PY, os.path.join(ROOT, "tools", "night_status.py")],
+            done = subprocess.run([PY, "-X", "utf8", os.path.join(ROOT, "tools", "night_status.py")],
                                   cwd=ROOT, capture_output=True, timeout=3600)
             text = (done.stdout or b"").decode("utf-8", "replace")
             log_line("сводка выполнена, код %s: %s" % (done.returncode, text.strip()[:200]))

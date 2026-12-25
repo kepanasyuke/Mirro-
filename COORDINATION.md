@@ -1077,3 +1077,15 @@ u_eval **155/155**, qa_cases 14/14, полный регресс **1112 passed,
   (test_units_implied_one).
   (3) Полный pytest tests -q: 1157 passed, 1 skipped; check_single_return 111 baseline,
   новых 0; check_duplicates новых 0.
+
+- 24.12.2026 (вечер, «стал умнее») — **русский текст последних 30 пробелов и smoke.**
+  (1) В algos/ru_descriptions.py добавлены 30 русских описаний (jack…tine):
+  gap_list — 0 пробелов, с русским текстом 3485 из 5576, RU_TEXT 1891.
+  (2) В algos/concepts.py _BAD_WIKI_PAIRS дополнен 24 ошибочными парами Викиданных
+  (pyx→компас, tan→дания, cam→камерун, rag→академия и др.) — русские заголовки
+  исправлены (Пиксида, Дубление, Кулачок, Ветошь…).
+  (3) tools/smoke_questions.py: «почему небо синее» ожидает why (курируемая причина).
+  (4) tests/test_gap_descriptions.py: +4 регресса (TestFinalGapDescriptions).
+  (5) Проверки: smoke 22/22; pytest tests -q: 1161 passed, 1 skipped (313.57 с);
+  check_duplicates новых 0; check_single_return 111 baseline, новых 0; ru_eval 155/155;
+  dialog_eval 10/10.

@@ -50,6 +50,12 @@ class TestNightStatusReport(unittest.TestCase):
         src = Path(night_status.__file__).read_text("utf-8")
         self.assertIn("--save", src)
 
+    def test_run_child_prints_utf8(self):
+        code, text = night_status.run(
+            [night_status.PY, "-c", "print('кодировка \\u2248 ok')"], timeout=60)
+        self.assertEqual(code, 0)
+        self.assertIn("кодировка ≈ ok", text)
+
 
 if __name__ == "__main__":
     unittest.main()

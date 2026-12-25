@@ -20,7 +20,7 @@ LOG = os.path.join(REPO, "logs", "dev_executor.log")
 LOCK = os.path.join(REPO, "tools", ".executor.lock")
 STAMP = os.path.join(REPO, "tools", ".executor_last")
 PY = sys.executable
-COOLDOWN_MIN = int(os.environ.get("MIRRO_EXEC_COOLDOWN_MIN", "180"))
+COOLDOWN_MIN = int(os.environ.get("MIRRO_EXEC_COOLDOWN_MIN", "45"))
 RAM_MIN_MB = 2500
 PATCH_LIMIT = 40000
 ALLOWED = ("core/", "scripts/", "algos/", "tools/", "tests/", "web/")
@@ -41,6 +41,12 @@ CONTEXT = {
                  "core/mirro_core.py"],
     "data": ["tools/auto_kg_update.py"],
     "code": ["core/mirro_core.py"],
+    "units": ["algos/skills/units.py"],
+    "calculator": ["algos/skills/calculator.py"],
+    "datetime": ["algos/skills/datetime_skill.py"],
+    "ru_bridge": ["algos/ru_bridge.py"],
+    "ru_core": ["algos/ru_core_words.py"],
+    "tests_skills": ["tests/test_skills.py"],
 }
 ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
 
@@ -94,7 +100,8 @@ def pick_task(tasks, wanted=None):
     ready = [t for t in tasks if t.get("status") == "todo"]
     if wanted:
         ready = [t for t in ready if t.get("id") == wanted]
-    ready.sort(key=lambda t: (ORDER.get(t.get("priority"), 9), t.get("id", "")))
+    ready.sort(key=lambda t: (ORDER.get(t.get("priority"), 9),
+                              int(t.get("attempts", 0) or 0), t.get("id", "")))
     return ready[0] if ready else None
 
 
