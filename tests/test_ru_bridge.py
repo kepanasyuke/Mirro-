@@ -73,6 +73,13 @@ class TestRussianAnswer(unittest.TestCase):
             self.assertIsNotNone(found, query)
             self.assertTrue(found["content"].startswith(head))
 
+    def test_core_word_exact_match_wins(self):
+        for query, topic in (("что такое сто", "сто"),
+                             ("что такое стол", "стол")):
+            found = bridge(query)
+            self.assertIsNotNone(found, query)
+            self.assertEqual(found["topic"], topic)
+
     def test_core_dictionary_is_russian_and_complete(self):
         from algos.ru_core_words import RU_CORE
         bad = [word for word, text in RU_CORE.items()

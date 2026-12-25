@@ -1154,12 +1154,18 @@ def core_word(query):
     """Русское слово из своего словаря (вода, хлеб, жизнь). Один return: str/None."""
     from algos.ru_core_words import RU_CORE
 
-    stems = _stems(query)
-    best, best_len = None, 0
-    for word in RU_CORE:
-        if _hits(stems, [_stem_ru(word)]) and len(word) > best_len:
-            best, best_len = word, len(word)
-    return best
+    words = [w for w in _norm_q(query).split() if len(w) > 2]
+    exact = [w for w in words if w in RU_CORE]
+    if exact:
+        result = max(exact, key=len)
+    else:
+        stems = _stems(query)
+        best, best_len = None, 0
+        for word in RU_CORE:
+            if _hits(stems, [_stem_ru(word)]) and len(word) > best_len:
+                best, best_len = word, len(word)
+        result = best
+    return result
 
 
 def bridge(query):

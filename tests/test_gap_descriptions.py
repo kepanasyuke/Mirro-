@@ -91,6 +91,56 @@ class TestRussianBatchDescriptions(unittest.TestCase):
         self.assertGreaterEqual(len(RU_TEXT), 1800)
 
 
+class TestFinalGapDescriptions(unittest.TestCase):
+    """Последние 30 понятий без русского текста: описания и чистка алиасов."""
+    KEYS = ("jack", "teasel", "doll", "incorruptibility", "lading", "shoddy",
+            "barb", "cowrie", "hoop", "octavo", "pica", "rag", "burgess",
+            "cockle", "culet", "curry", "gaff", "goodman", "hump", "pyx",
+            "sizing", "must", "paten", "tan", "vintner", "assumption",
+            "cam", "morn", "cog", "tine")
+
+    def test_all_entries_in_registry(self):
+        registry = concepts.build()
+        for key in self.KEYS:
+            text = (registry.get(key) or {}).get("ru") or ""
+            self.assertGreater(len(text), 25, key)
+            self.assertTrue(text[0].isupper(), key)
+
+    def test_no_concepts_without_russian_text(self):
+        from algos import self_metrics
+        self.assertEqual(self_metrics.missing_russian(0), [])
+
+    def test_bridge_answers_new_terms(self):
+        pairs = (("что такое ворсянка", "teasel"),
+                 ("что такое обруч", "hoop"),
+                 ("что такое октаво", "octavo"),
+                 ("что такое ветошь", "rag"),
+                 ("что такое бюргер", "burgess"),
+                 ("что такое багор", "gaff"),
+                 ("что такое пиксида", "pyx"),
+                 ("что такое дубление", "tan"),
+                 ("что такое кулачок", "cam"),
+                 ("что такое пика", "pica"),
+                 ("что такое горб", "hump"))
+        for query, topic in pairs:
+            res = ru_bridge.bridge(query)
+            self.assertIsNotNone(res, query)
+            self.assertEqual(res["topic"], topic, query)
+            self.assertIn("—", res["content"])
+
+    def test_bad_wikidata_aliases_removed(self):
+        registry = concepts.build()
+        labels = (("pyx", "компас"), ("tan", "дания"), ("cam", "камерун"),
+                  ("rag", "королевская галисийская академия"),
+                  ("pica", "сороки"), ("octavo", "октава"))
+        for topic, label in labels:
+            self.assertIn((topic, label), concepts._BAD_WIKI_PAIRS)
+        for topic, alias in (("pyx", "компас"), ("tan", "дания"),
+                             ("cam", "камерун")):
+            aliases = (registry.get(topic) or {}).get("aliases") or ()
+            self.assertNotIn(alias, aliases, topic)
+
+
 class TestMemoryLearningFact(unittest.TestCase):
     def test_why_memory_answers_from_curated_reasons(self):
         from core import mirro_core as mc
