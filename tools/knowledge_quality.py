@@ -302,7 +302,8 @@ def _dialogue_quality(log_path):
     """Метрики лога диалогов: отказы и проблемные запросы. Один return: dict."""
     path = Path(log_path) if log_path else ROOT / "data" / "dialogue_log.jsonl"
     result = {"available": False, "total": 0, "unknown": 0, "unknown_share": 0.0,
-              "strategies": {}, "problem_queries": [], "repeated": []}
+              "strategies": {}, "problem_queries": [], "repeated": [],
+              "learn_candidates": []}
     if path.exists():
         total = 0
         unknown = 0
@@ -339,10 +340,13 @@ def _dialogue_quality(log_path):
                         sorted(problems.items(), key=lambda kv: -kv[1])[:5]]
         repeated = [f"{q[:60]} ×{n}" for q, n in
                     sorted(queries.items(), key=lambda kv: -kv[1])[:5] if n > 1]
+        learn_candidates = [{"query": q[:120], "count": n} for q, n in
+                            sorted(problems.items(), key=lambda kv: -kv[1])[:10]
+                            if len(q) >= 4]
         result = {"available": True, "total": total, "unknown": unknown,
                   "unknown_share": round(unknown / max(1, total), 4),
                   "strategies": top_strategies, "problem_queries": problem_list,
-                  "repeated": repeated}
+                  "repeated": repeated, "learn_candidates": learn_candidates}
     return result
 
 
