@@ -69,6 +69,13 @@ def test_units_locative_forms():
     assert try_units("сколько килограммов в центнере") == "1 центнер — это 100 кг."
 
 
+def test_units_volume_forms():
+    assert try_units("сколько литров в кубометре") == "1 кубометр — это 1000 л."
+    assert try_units("сколько миллилитров в литре") == "1 литр — это 1000 мл."
+    assert try_units("2 литра в миллилитрах") == "2 литра — это 2000 мл."
+    assert try_units("500 миллилитров в литрах") == "500 миллилитров — это 0.5 л."
+
+
 def test_calc_word_ops():
     from algos.skills.calculator import try_calc
     assert try_calc("сколько будет 10 вычесть 3") == "10-3 = 7"
