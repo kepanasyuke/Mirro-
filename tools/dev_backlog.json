@@ -1240,8 +1240,9 @@
    "pytest tests/test_ru_bridge.py -q проходит",
    "что такое пол -> пол"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "70ec3d2"
  },
  {
   "id": "ru-core-words-03",
