@@ -91,6 +91,7 @@ def tidy_base(self_dir, apply=False, backup_dir=None):
                 lines = []
             kept = []
             seen = set()
+            seen_q = set()
             nonempty = 0
             for raw in lines:
                 line = raw.strip()
@@ -111,10 +112,13 @@ def tidy_base(self_dir, apply=False, backup_dir=None):
                             stats["dropped_junk"] += 1
                         else:
                             pair = (inst.lower(), out.lower())
-                            if pair in seen:
+                            qkey = _kq_fact_key(inst)
+                            if pair in seen or (qkey and qkey in seen_q):
                                 stats["dropped_dup"] += 1
                             else:
                                 seen.add(pair)
+                                if qkey:
+                                    seen_q.add(qkey)
                                 kept.append(line)
             stats["kept"] += len(kept)
             stats["after_bytes"] += sum(len(x.encode("utf-8")) + 1 for x in kept)

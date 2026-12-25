@@ -8,7 +8,6 @@
 {"instruction": "Как сделать/создать: Генерация SVG-схем и графиков", "input": "domain=design", "output": "Инструкция: draw.io / Mermaid / inline SVG charts для отчётов"}
 {"instruction": "Как сделать/создать: Вёрстка HTML-отчётов (дашборды)", "input": "domain=design", "output": "Инструкция: Полностью автономные offline HTML-страницы с CSS/SVG-чартами"}
 {"instruction": "Как сделать/создать: Карты мыслей (mind-map)", "input": "domain=design", "output": "Инструкция: Интерактивная HTML-схема «Швейцарская сетка» с коллапсом веток"}
-{"instruction": "Как сделать/создать: Презентации (PPTX)", "input": "domain=design", "output": "Инструкция: Корпоративные слайды с анимациями, диаграммами, картинками"}
 {"instruction": "Как сделать/создать: Генерация изображений", "input": "domain=design", "output": "Инструкция: GigaChat/Kandinsky: текст → JPEG/PNG для слайдов и отчётов"}
 {"instruction": "Как сделать/создать: Работа с графикой (GIMP)", "input": "domain=design", "output": "Инструкция: Кадрирование, сжатие, подписи, водяные знаки, склейка, конвертация"}
 {"instruction": "Как сделать/создать: Обработка растровых изображений", "input": "domain=design", "output": "Инструкция: Через Sharp/Node.js: resize, crop, compress, watermark"}
