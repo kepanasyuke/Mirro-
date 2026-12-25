@@ -57,3 +57,25 @@ def test_units_implied_one():
 def test_registry_returns_answer():
     assert try_skill("сколько километров в 5 милях")
     assert try_skill("привет") is None
+
+
+def test_units_locative_forms():
+    assert try_units("сколько сантиметров в метре") == "1 м — это 100 см."
+    assert try_units("сколько метров в миле") == "1 миля — это 1609.344 м."
+    assert try_units("сколько сантиметров в футе") == "1 фут — это 30.48 см."
+    assert try_units("сколько сантиметров в ярде") == "1 ярд — это 91.44 см."
+    assert try_units("сколько граммов в фунте") == "1 фунт — это 453.59237 г."
+    assert try_units("сколько килограммов в тонне") == "1 т — это 1000 кг."
+    assert try_units("сколько килограммов в центнере") == "1 центнер — это 100 кг."
+
+
+def test_calc_word_ops():
+    from algos.skills.calculator import try_calc
+    assert try_calc("сколько будет 10 вычесть 3") == "10-3 = 7"
+    assert try_calc("сколько будет 10 прибавить 5") == "10+5 = 15"
+
+
+def test_date_forms_and_relative():
+    from algos.skills.datetime_skill import try_date
+    assert try_date("какая сегодняшняя дата")
+    assert try_date("какой день недели позавчера").startswith("Позавчера")
