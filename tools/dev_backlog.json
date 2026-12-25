@@ -1428,8 +1428,9 @@
    "pytest tests/test_ru_bridge.py -q проходит",
    "что такое голубь -> голубь"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "a2443a7"
  },
  {
   "id": "ru-core-words-16",
