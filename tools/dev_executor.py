@@ -47,6 +47,13 @@ CONTEXT = {
     "ru_bridge": ["algos/ru_bridge.py"],
     "ru_core": ["algos/ru_core_words.py"],
     "tests_skills": ["tests/test_skills.py"],
+    "ru_descriptions": ["algos/ru_descriptions.py"],
+    "knowledge_quality": ["tools/knowledge_quality.py"],
+    "causality": ["algos/causality.py"],
+    "ru_eval_set": ["tests/ru_eval_set.py"],
+    "ru_eval": ["tools/ru_eval.py"],
+    "module_knowledge": ["algos/module_knowledge.py"],
+    "dialogue_memory": ["algos/dialogue_memory.py"],
 }
 ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
 
