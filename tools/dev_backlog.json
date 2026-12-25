@@ -1187,7 +1187,8 @@
    "pytest tests -q проходит"
   ],
   "status": "todo",
-  "source": "user"
+  "source": "user",
+  "attempts": 1
  },
  {
   "id": "knowledge-tidy-question-dups",
@@ -1212,7 +1213,8 @@
    "pytest tests -q проходит"
   ],
   "status": "todo",
-  "source": "user"
+  "source": "user",
+  "attempts": 1
  },
  {
   "id": "ru-core-words-01",
@@ -1224,8 +1226,9 @@
    "pytest tests/test_ru_bridge.py -q проходит",
    "что такое кровать -> кровать"
   ],
-  "status": "todo",
-  "source": "night"
+  "status": "done",
+  "source": "night",
+  "done_commit": "8d7cfc2"
  },
  {
   "id": "ru-core-words-02",
@@ -1658,7 +1661,9 @@
    "pytest tests/test_ru_bridge.py -q проходит"
   ],
   "status": "todo",
-  "source": "user"
+  "source": "user",
+  "attempts": 2,
+  "last_error": "o the \"fixture\" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\"\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
  },
  {
   "id": "dialog-log-learn-candidates",
@@ -1695,6 +1700,7 @@
    "pytest tests -q проходит"
   ],
   "status": "todo",
-  "source": "user"
+  "source": "user",
+  "attempts": 1
  }
 ]
