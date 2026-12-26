@@ -111,10 +111,28 @@ def _parse_pair(query):
     return pair
 
 
+def _temp_conv(query):
+    """Перевод температур Цельсий <-> Фаренгейт. Один return: str|None."""
+    text = (query or "").lower().replace("°", " ").replace("ё", "е")
+    result = None
+    m = re.search(r"(-?\d+(?:[.,]\d+)?)\s*(?:градус\w*\s+)?(?:c|цельси\w*|celsius)\b.*?(?:в|это)\s*(?:градус\w*\s+)?(?:f|фаренгейт\w*|fahrenheit)", text)
+    if m:
+        value = float(m.group(1).replace(",", "."))
+        pretty = ("%.2f" % (value * 9 / 5 + 32)).rstrip("0").rstrip(".")
+        result = "%s °C — это %s °F." % (m.group(1), pretty)
+    else:
+        m = re.search(r"(-?\d+(?:[.,]\d+)?)\s*(?:градус\w*\s+)?(?:f|фаренгейт\w*|fahrenheit)\b.*?(?:в|это)\s*(?:градус\w*\s+)?(?:c|цельси\w*|celsius)", text)
+        if m:
+            value = float(m.group(1).replace(",", "."))
+            pretty = ("%.2f" % ((value - 32) * 5 / 9)).rstrip("0").rstrip(".")
+            result = "%s °F — это %s °C." % (m.group(1), pretty)
+    return result
+
+
 def try_units(query):
     """Перевод, если в вопросе есть число и две совместимые единицы."""
-    pair = _parse_pair(query)
-    result = None
+    result = _temp_conv(query)
+    pair = _parse_pair(query) if result is None else None
     if pair is not None:
         num_text, value, source, target = pair
         converted = value * _UNITS[source][0] / _UNITS[target][0]

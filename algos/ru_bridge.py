@@ -1068,6 +1068,26 @@ _TEXT_KEYS = _text_keys()
 _TOPIC_STEMS = {"key": None, "rows": []}
 
 
+def _fuzzy_topic(query):
+    """Нечёткое совпадение слов запроса со словарём. Один return: str|None."""
+    import difflib
+    words = [w for w in _norm_q(query).split() if len(w) > 3 and w not in _QUESTION_STOP]
+    candidates = {}
+    for topic, keys in RU_KEYS.items():
+        if topic in _EN_KB:
+            for key in keys:
+                candidates.setdefault(key.lower().strip(), topic)
+    for name, topic in _TEXT_KEYS.items():
+        candidates.setdefault(name.lower().strip(), topic)
+    result = None
+    for word in words:
+        match = difflib.get_close_matches(word, list(candidates), n=1, cutoff=0.84)
+        if match:
+            result = candidates[match[0]]
+            break
+    return result
+
+
 def _topic_stems():
     """Для каждого кандидата find_topic — (тема, ключи, нижние ключи, стеммы
     ключей). Стемминг ключей (~5 тыс.) делается один раз, а не на каждый запрос."""
@@ -1110,6 +1130,8 @@ def find_topic(query):
         if score > best_hits:
             best = topic
             best_hits = score
+    if best is None:
+        best = _fuzzy_topic(query)
     return best
 
 

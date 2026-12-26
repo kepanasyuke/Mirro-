@@ -11,6 +11,8 @@ from algos.skills.datetime_skill import try_date
 WEEKDAYS = ("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")
 MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
           "августа", "сентября", "октября", "ноября", "декабря")
+MONTHS_NOM = ("январь", "февраль", "март", "апрель", "май", "июнь", "июль",
+              "август", "сентябрь", "октябрь", "ноябрь", "декабрь")
 
 
 def test_calc_star():
@@ -81,7 +83,7 @@ def test_date_weekday_only():
 
 def test_date_month_and_year():
     today = date.today()
-    assert MONTHS[today.month - 1] in try_date("какой сейчас месяц")
+    assert MONTHS_NOM[today.month - 1] in try_date("какой сейчас месяц")
     assert str(today.year) in try_date("какой сейчас год")
 
 

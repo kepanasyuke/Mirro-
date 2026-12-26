@@ -2026,6 +2026,19 @@ def _try_direct_handlers(prompt):
         except Exception:
             ans = None
         return ans
+    def try_why_causality(q):
+        ans = None
+        try:
+            from algos import causality, concepts, ru_bridge
+            topic = ru_bridge.find_topic(q)
+            concept = concepts.build().get(topic) if topic else None
+            pieces = causality.for_concept(concept, limit=1) if concept else []
+            if pieces and pieces[0][0] == "ru" and "почему" in q.lower():
+                piece = pieces[0][1]
+                ans = "Потому что " + piece[0].lower() + piece[1:] if piece else None
+        except Exception:
+            ans = None
+        return ans
     def try_function_knowledge(q):
         ans = None
         try:
@@ -2176,6 +2189,7 @@ def _try_direct_handlers(prompt):
         ("work_author", try_work_author),
         # курируемые причины — раньше общего concept_special
         ("why", try_why_curated),
+        ("why", try_why_causality),
         # сравнение, связи, причина, подсчёт и статистика — до общего определения,
         # иначе ответ на любое упоминание темы съедает их
         ("concept_special", try_concept_special),

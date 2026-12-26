@@ -4,7 +4,7 @@
 Один return у try_date: str|None.
 """
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 _MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
            "августа", "сентября", "октября", "ноября", "декабря")
@@ -17,6 +17,7 @@ _ALLOWED = {
     "год", "года", "на", "дворе", "и", "а",
 }
 _SHIFTS = {"завтра": 1, "послезавтра": 2, "вчера": -1, "позавчера": -2}
+_TIME_WORDS = {"который", "час", "часа", "часов", "сейчас", "время", "времени", "сколько", "теперь", "на", "часах"}
 
 
 def _today():
@@ -27,11 +28,29 @@ def _full(day):
     return "%d %s %d года" % (day.day, _MONTHS[day.month - 1], day.year)
 
 
+def _days_between(query):
+    """Сколько дней до Нового года. Один return: str|None."""
+    text = (query or "").lower().replace("ё", "е")
+    result = None
+    if "сколько" in text and "дн" in text and ("новый год" in text or "нового года" in text):
+        today = _today()
+        days = (date(today.year + 1, 1, 1) - today).days
+        result = "До Нового года осталось %d дн." % days
+    return result
+
+
 def try_date(query):
     """Ответ про сегодняшнюю дату или None."""
     words = re.findall(r"[a-zа-яё]+", (query or "").lower().replace("ё", "е"))
+    _days_answer = _days_between(query)
     shift_word = next((w for w in words if w in _SHIFTS), None)
-    if shift_word:
+    asks_time = "час" in words or "время" in words or "времени" in words
+    if asks_time:
+        now = datetime.now()
+        answer = None
+        if all(w in _TIME_WORDS for w in words):
+            answer = "Сейчас %02d:%02d." % (now.hour, now.minute)
+    elif shift_word:
         if any(w not in _ALLOWED and w not in _SHIFTS for w in words):
             answer = None
         else:
@@ -50,9 +69,11 @@ def try_date(query):
             if asks_weekday:
                 answer = "Сегодня %s, %s." % (weekday, _full(day))
             elif {"месяц", "месяца"} & set(words):
-                answer = "Сейчас %s." % _MONTHS[day.month - 1]
+                answer = "Сейчас %s." % _MONTHS_NOM[day.month - 1]
             elif {"год", "года"} & set(words):
                 answer = "Сейчас %d год." % day.year
             else:
                 answer = "Сегодня %s, %s." % (_full(day), weekday)
+    if _days_answer is not None:
+        answer = _days_answer
     return answer

@@ -2776,11 +2776,21 @@ class FunctionKnowledge:
 fk = FunctionKnowledge()
 
 
+_TYPO_FIXES = {
+    "скока": "сколько", "сколко": "сколько", "превет": "привет",
+    "пожалуста": "пожалуйста", "спосибо": "спасибо",
+    "можеш": "можешь", "хачу": "хочу", "зделать": "сделать",
+}
+
+
 def _norm_q(q):
     """Нормализует строку для поиска по теме. Не-строка → «». Один return: str."""
     result = ""
     if isinstance(q, str):
-        result = _re.sub(r"[^а-яёa-z0-9]+", " ", q.lower()).strip()
+        text = q.lower()
+        for wrong, right in _TYPO_FIXES.items():
+            text = text.replace(wrong, right)
+        result = _re.sub(r"[^а-яёa-z0-9]+", " ", text).strip()
     return result
 
 

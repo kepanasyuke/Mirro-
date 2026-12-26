@@ -54,6 +54,7 @@ class DialogueMemory:
         self.pos_words = {"спасибо","отлично","круто","здорово","супер","люблю","нравится","помогло","класс","отличн","здоров","радуе"}
         self.neg_words = {"плохо","грустно","злюсь","не работает","ошибка","не получается","жаль","ужас","ненавижу","разочар","сложно"}
         self._persist_path = None
+        self.user_name = ""
         self._pending = []                          # реплики, вытесненные deque
         self._evicted = 0                           # их суммарное число
         self.load()
@@ -80,6 +81,7 @@ class DialogueMemory:
             if os.path.exists(path):
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
+                self.user_name = str(data.get("user_name") or "").strip()
                 self.topics = deque([t for t in (data.get("topics") or []) if isinstance(t, (list, tuple))][-(self.topics.maxlen or 8):],
                                     maxlen=self.topics.maxlen)
                 ctx_rows = [c for c in (data.get("context") or []) if isinstance(c, (list, tuple))]
@@ -120,7 +122,8 @@ class DialogueMemory:
                     "emotion": float(self.emotion or 0.0),
                     "summary": [s for s in (self.summary or []) if isinstance(s, str)],
                     # вытесненные реплики, ещё не влитые в резюме
-                    "pending": [[str(x) for x in list(c)] for c in (self._pending or [])][-60:]}
+                    "pending": [[str(x) for x in list(c)] for c in (self._pending or [])][-60:],
+                    "user_name": str(getattr(self, "user_name", "") or "")}
             tmp = str(path) + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
@@ -137,6 +140,10 @@ class DialogueMemory:
         if isinstance(user_text, str) and user_text.strip():
             if not isinstance(bot_reply, str):
                 bot_reply = str(bot_reply or "")
+            name_match = _re.search(r"меня зовут\s+([А-ЯЁA-Z][а-яёa-z-]+)",
+                                  user_text, _re.I)
+            if name_match:
+                self.user_name = name_match.group(1)
             kw = _keywords(user_text)
             if kw:
                 t = tuple(kw[:4])
@@ -232,11 +239,14 @@ dm = DialogueMemory()
 _SAY_TOPIC_TRIGGERS = ["помнишь что я говорил", "помнишь про", "что мы обсуждали",
                         "о чём мы говорили", "что я просил", "что я просила",
                         "в прошлый раз", "недавно говорил", "недавно говорила",
-                        "помнишь о", "о чём шла речь", "что я спрашивал"]
+                        "помнишь о", "о чём шла речь", "что я спрашивал",
+                        "что я говорил", "что я говорила", "о чем мы говорили",
+                        "что мы говорили", "напомни что я спрашивал"]
 _MOOD_TRIGGERS = ["как у нас разговор", "наше настроение", "как протекает", "какой тон",
                   "настроение диалога", "тон разговора", "как мы общаемся"]
 _MEM_TRIGGERS = ["сколько ты помнишь", "что ты помнишь", "твоя память",
                  "сколько реплик помнишь", "что у тебя в памяти"]
+_NAME_TRIGGERS = ["как меня зовут", "мое имя", "моё имя", "как звать"]
 
 
 def _answer_topic(q):
@@ -268,7 +278,9 @@ def try_dialogue_memory(query):
     ans = None
     if isinstance(query, str) and query.strip():
         q = query.strip().lower()
-        if _has_trigger(q, _SAY_TOPIC_TRIGGERS):
+        if _has_trigger(q, _NAME_TRIGGERS):
+            ans = ("Тебя зовут " + dm.user_name + ".") if getattr(dm, "user_name", "") else "Ты ещё не говорил, как тебя зовут."
+        elif _has_trigger(q, _SAY_TOPIC_TRIGGERS):
             ans = _answer_topic(q)
         elif _has_trigger(q, _MOOD_TRIGGERS):
             ans = dm.mood()

@@ -43,6 +43,11 @@ def resolve(query):
     """Тема по вопросу: сначала мост, затем реестр. Один return: str/None."""
     found = bridge(query)
     topic = (found or {}).get("topic")
+    if (found or {}).get("strategy") == "ru_core":
+        from algos.ru_bridge import find_topic
+        canonical = find_topic(query)
+        if canonical:
+            topic = canonical
     if topic is None:
         hit = concepts.find(query)
         topic = (hit or {}).get("concept", {}).get("name")
@@ -71,6 +76,22 @@ def check(case):
     ok = right_topic and (has_text if must_answer else not text or right_topic)
     return {"query": query, "expected": expected, "topic": topic,
             "answered": bool(text), "russian": _is_russian(text or ""), "ok": ok}
+
+
+def _category(query):
+    """Категория вопроса для разреза оценки. Один return: str."""
+    low = (query or "").lower()
+    if "отличается" in low or "сравни" in low:
+        result = "сравнение"
+    elif "почему" in low or "зачем" in low:
+        result = "причина"
+    elif "сколько" in low or "посчитай" in low:
+        result = "расчёт"
+    elif low.startswith("как ") or " работает" in low:
+        result = "как"
+    else:
+        result = "определение"
+    return result
 
 
 def save_json(path, rows):
@@ -174,6 +195,18 @@ def main(argv):
         answered = [item for item in asked if item["answered"]]
         negative = [item for item in results if not item["expected"]]
         silent = [item for item in negative if not item["answered"]]
+
+        cats = {}
+        for item in results:
+            cat = _category(item["query"])
+            pair = cats.setdefault(cat, [0, 0])
+            pair[0] += 1
+            if item["ok"]:
+                pair[1] += 1
+        print("\nпо категориям:")
+        for cat in sorted(cats):
+            total_cat, ok_cat = cats[cat]
+            print("  %-14s %d/%d" % (cat, ok_cat, total_cat))
 
         print("вопросов:            %d" % len(results))
         print("прошли:              %d (%.0f%%)" % (passed, 100.0 * passed / len(results)))
