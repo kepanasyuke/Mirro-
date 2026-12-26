@@ -1793,7 +1793,8 @@
       "старые backup_*.mirro.enc сверх 5 последних удаляются"
     ],
     "status": "todo",
-    "source": "user"
+    "source": "user",
+    "attempts": 1
   },
   {
     "id": "thin-index-lazy",
@@ -1833,7 +1834,8 @@
       "фраза «это не то» после ответа сохраняет кандидата обратной связи"
     ],
     "status": "todo",
-    "source": "user"
+    "source": "user",
+    "attempts": 1
   },
   {
     "id": "answer-source-labels",
@@ -1846,7 +1848,8 @@
       "в ответе различаются источник graph / base / article / skill"
     ],
     "status": "todo",
-    "source": "user"
+    "source": "user",
+    "attempts": 1
   },
   {
     "id": "skills-datetime-temp-tests",
@@ -2686,7 +2689,8 @@
       "скрипт выводит статус последнего бэкапа"
     ],
     "status": "todo",
-    "source": "user"
+    "source": "user",
+    "attempts": 1
   },
   {
     "id": "night-worker-stop-test",
@@ -3018,6 +3022,316 @@
     "accept": [
       "CHANGELOG.md существует",
       "записи соответствуют git log"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-python-ast",
+    "title": "Код: разбор Python через AST",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Добавить в algos модуль разбора Python-кода через ast: список функций, классов, импортов и вызовов, корректная обработка SyntaxError. Использовать в навыке code_writer и покрыть тестами в tests/test_skill_code.py.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "разбор функций/классов/импортов работает"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-explain-snippet",
+    "title": "Код: объяснение фрагмента по-русски",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Расширить code_writer: на запросы «объясни код/что делает этот код» разбирать переданный Python-фрагмент (AST + ключевые конструкции) и давать краткое русское объяснение без внешних API. Добавить маршрут в try_code и тесты.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "объясни код возвращает русский ответ"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-traceback-diagnose",
+    "title": "Код: разбор traceback и подсказка исправления",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Добавить навык разбора Python traceback: определить тип/текст ошибки, файл и строку, объяснить причину по-русски и предложить 2-3 варианта исправления для NameError, SyntaxError, IndentationError, TypeError, KeyError, IndexError, AttributeError, ValueError, ZeroDivisionError, ModuleNotFoundError.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "разные traceback дают причину и совет"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-repo-search",
+    "title": "Код: поиск символов и файлов по проекту",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Добавить инструмент поиска по репозиторию: по запросу находить файлы, определения функций/классов и вхождения подстроки, выдавать file:line и короткий сниппет, ограничивать число результатов и игнорировать .git/__pycache__.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "поиск находит функцию и путь к файлу"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-context-select",
+    "title": "Код: подбор контекстных файлов для задачи",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить подбор релевантных файлов и сниппетов под кодовую задачу по ключевым словам, именам функций и импортам; ограничивать суммарный объём контекста и покрыть тестом на временном проекте.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-generate-python",
+    "title": "Код: генерация Python по ТЗ",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Усилить code_writer для Python: функции, классы, CLI-скрипты по описанию, с проверкой синтаксиса и безопасным запуском; поддержать русские и английские запросы. Покрыть тестами с подменённым local-провайдером.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "сгенерированный Python компилируется"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-generate-web",
+    "title": "Код: генерация HTML/CSS/JS",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Расширить code_writer на HTML/CSS/JavaScript: подбирать язык по запросу, просить ответ в соответствующем блоке кода и проверять базовую сбалансированность тегов/скобок. Добавить тесты.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "запрос HTML/JS возвращает нужный блок"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-generate-sql",
+    "title": "Код: генерация SQL-запросов",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить навык SQL: SELECT/JOIN/GROUP BY/INSERT/UPDATE/CREATE TABLE по русскому описанию, ответ в блоке ```sql, базовая проверка ключевых слов и запрет опасного DROP/DELETE без подтверждения. Тесты.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-generate-shell",
+    "title": "Код: Bash, PowerShell и примеры Java",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Расширить code_writer на Bash/PowerShell и простые примеры на Java: выбор языка по запросу, соответствующий блок кода, предупреждение о потенциально разрушительных командах без их выполнения. Тесты.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-unified-diff",
+    "title": "Код: правки в unified diff",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Добавить режим правки файлов через unified diff: формировать патч, проверять его через git apply --check во временной копии и не применять при ошибке. Покрыть тестом на временном репозитории.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "невалидный патч отклоняется"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-fix-by-tests",
+    "title": "Код: цикл исправления по тестам",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Добавить цикл «правка → pytest → повтор» до 3 попыток: запускать указанный тест/файл, передавать ошибку обратно локальному провайдеру, останавливаться при успехе или лимите попыток. Тесты с моками.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "цикл не превышает 3 попыток"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-write-tests",
+    "title": "Код: генерация pytest-тестов",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Добавить навык генерации pytest-тестов по исходнику функции или описанию: покрыть обычный случай, границы и ошибки, предложить assert-проверки; проверять синтаксис тестов. Тесты.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-sandbox-run",
+    "title": "Код: безопасный запуск сниппетов",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Усилить безопасный запуск кода: отдельный процесс, таймаут, ограничение памяти где возможно, пустой/ограниченный env, временный cwd, запрет опасных импортов и вызовов; возвращать код/вывод/ошибку без падения сервера.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит",
+      "опасный код не выполняется"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-lint-review",
+    "title": "Код: ревью стиля и антипаттернов",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить базовое ревью Python-кода: неиспользуемые импорты/переменные, голые except, изменяемые значения по умолчанию, сравнение с None через ==, небезопасный eval/open; выдавать список замечаний с номерами строк. Тесты.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-template-library",
+    "title": "Код: библиотека готовых шаблонов",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить набор учебных шаблонов кода: чтение CSV, работа с JSON, HTTP-клиент через urllib, простой CLI на argparse, парсер аргументов; каждый с примером и тестом. Не выполнять сетевые вызовы в тестах.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-eval-benchmark",
+    "title": "Код: бенчмарк задач с автопроверкой",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить набор из 50 кодовых задач с эталонными тестами и прогон pass@1: сохранять результат в logs, считать успех только после запуска тестов. Начать с 10 Python-задач и расширить до 50.",
+    "accept": [
+      "pytest tests -q проходит",
+      "scripts для оценки выводят pass@1"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-eval-ru",
+    "title": "Код: русские формулировки бенчмарка",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить русские формулировки к кодовым задачам (не менее 25): «напиши функцию», «исправь ошибку», «что делает функция», сохраняя эталонные тесты и ожидаемые ответы.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-learning-feedback",
+    "title": "Код: обучение на неудачных кодовых ответах",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Сохранять неудачные генерации кода (ошибка синтаксиса/тестов/запуска) в отдельный журнал и использовать последние удачные примеры как few-shot подсказки для code_writer; тесты без реального провайдера.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-router-intents",
+    "title": "Код: маршрутизация кодовых запросов",
+    "priority": "P1",
+    "area": "code",
+    "spec": "Расширить маршрутизацию на запросы «напиши код», «найди ошибку в коде», «что делает функция», «исправь баг», «напиши тест», «объясни код» — направлять в code_writer, не перехватывая вопросы «что такое Python». Тесты.",
+    "accept": [
+      "pytest tests/test_skill_code.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-multifile-edit",
+    "title": "Код: правка нескольких файлов с отчётом",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить аккуратный сценарий правки 2-3 файлов: показать список изменений, проверить синтаксис/тесты, при ошибке откатить только изменённые файлы. Тесты на временной папке.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "code-export-file",
+    "title": "Код: сохранение ответа в файл",
+    "priority": "P2",
+    "area": "code",
+    "spec": "Добавить экспорт сгенерированного кода/тестов/патча в файл с расширением .py, .js, .sql, .html, .css, .ps1 или .sh по запросу пользователя, с безопасным именем и без перезаписи без подтверждения. Тесты.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "answer-self-check",
+    "title": "Умнее: самопроверка ответа перед выдачей",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Добавить второй проход проверки ответа: согласованность с найденными фактами, отсутствие противоречий и выдуманных сущностей; при провале возвращать уточняющий/честный ответ. Покрыть тестами.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "query-decompose",
+    "title": "Умнее: разбиение сложного вопроса на подшаги",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Добавить декомпозицию сложных вопросов с несколькими частями («X и Y», «сравни», «сначала..., потом...»): выделять подвопросы, отвечать по каждому и собирать итог без потери фактов. Тесты.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "strict-grounding",
+    "title": "Умнее: строгая опора на найденные факты",
+    "priority": "P2",
+    "area": "answers",
+    "spec": "Добавить режим строгой опоры: если для вопроса нет факта/описания/причины в базе или графе, честно отвечать «не знаю», не подставляя ближайшее понятие; срабатывать для фактических вопросов и иметь исключения для навыков. Тесты.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "failure-to-task",
+    "title": "Умнее: превращать неудачи в новые задачи",
+    "priority": "P3",
+    "area": "reasoning",
+    "spec": "Добавить инструмент, который по логу неудачных вопросов/ответов формирует черновик новой задачи для tools/dev_backlog.json (id, spec, accept) без автоматической записи в бэклог; тесты.",
+    "accept": [
+      "pytest tests -q проходит"
     ],
     "status": "todo",
     "source": "user"
