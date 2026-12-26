@@ -1768,5 +1768,145 @@
     "attempts": 1,
     "done_commit": "7f0f7bc",
     "done_note": "выполнено вручную 26.12.2026 (ускоренный режим); pytest tests -q: 1167 passed, 1 skipped"
+  },
+  {
+    "id": "knowledge-tidy-crossfile-dups",
+    "title": "Чистка базы: убирать дубли вопросов между файлами",
+    "priority": "P2",
+    "area": "knowledge_quality",
+    "spec": "В tools/knowledge_quality.py в tidy_base() перенеси множества seen и seen_q на уровень перед циклом по файлам, чтобы дубли вопросов удалялись и между разными jsonl-файлами. Существующие проверки качества должны проходить, а отчёт должен показывать 0 дублей вопросов.",
+    "accept": [
+      "pytest tests/test_knowledge_quality.py tests/test_knowledge_cleanup.py -q проходит",
+      "knowledge_quality показывает 0 дублей вопросов"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "backup-retention",
+    "title": "Бэкапы: автоудаление старых зашифрованных копий",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Добавить ретенцию бэкапов backups/backup_*.mirro.enc: после успешного создания нового бэкапа удалять старые, оставляя 5 самых свежих. Не трогать файлы вне backups/, логировать число удалённых, добавить тест на временной папке.",
+    "accept": [
+      "pytest tests -q проходит",
+      "старые backup_*.mirro.enc сверх 5 последних удаляются"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "thin-index-lazy",
+    "title": "Тонкий индекс: ленивая загрузка тяжёлого индекса сервера",
+    "priority": "P2",
+    "area": "performance",
+    "spec": "Сделать ленивую загрузку тяжёлых индексов Mirro, чтобы сервер стартовал быстрее и держал меньше RAM (~1.2-1.5 ГБ). Индексы должны догружаться при первом запросе, /health остаётся 200, поведение ответов не меняется.",
+    "accept": [
+      "pytest tests -q проходит",
+      "/health отвечает 200",
+      "снижен расход RAM или время старта"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "single-return-knowledge-graph",
+    "title": "Техдолг: убрать нарушения одного return в knowledge_graph.py",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Сократить нарушения правила «один return» в algos/knowledge_graph.py (baseline 111) без изменения поведения функций. Сначала самые простые функции, после каждой партии прогонять тесты и tools/check_single_return.py.",
+    "accept": [
+      "pytest tests -q проходит",
+      "tools/check_single_return.py: новых нарушений нет, число в knowledge_graph.py снижено"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "answer-feedback-loop",
+    "title": "Ответы: ловить «это не то» и сохранять обратную связь",
+    "priority": "P2",
+    "area": "dialogue",
+    "spec": "Распознавать реплики обратной связи («это не то», «неправильно», «не так») после ответа Mirro и сохранять пару вопрос/ответ как кандидата на пересмотр (например, в data/feedback или selflog), не ломая обычный диалог. Добавить тест.",
+    "accept": [
+      "pytest tests -q проходит",
+      "фраза «это не то» после ответа сохраняет кандидата обратной связи"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "answer-source-labels",
+    "title": "Ответы: показывать источник (граф / база / статья)",
+    "priority": "P2",
+    "area": "answers",
+    "spec": "Добавить в метаданные ответа и/или аккуратную пометку указание источника: граф знаний, русская база, статья или навык. Не ломать существующие тексты ответов и формат API; добавить тесты на основные стратегии.",
+    "accept": [
+      "pytest tests -q проходит",
+      "в ответе различаются источник graph / base / article / skill"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "skills-datetime-temp-tests",
+    "title": "Тесты навыков: месяц, время, Новый год, температуры",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить регрессионные тесты в tests/test_skills.py и tests/test_skills_calc_date.py: какой сейчас месяц -> именительный падеж; который час / сколько времени -> формат Сейчас HH:MM.; сколько дней до нового года -> «До Нового года осталось N дн.»; 100 градусов цельсия в фаренгейты -> 212 °F; 212 фаренгейта в цельсий -> 100 °C.",
+    "accept": [
+      "pytest tests/test_skills.py tests/test_skills_calc_date.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialogue-memory-name-tests",
+    "title": "Тесты памяти диалога: имя пользователя и новые триггеры",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты в tests/test_dialogue_memory.py: распознавание «меня зовут X» в remember(), ответ на «как меня зовут», сохранение и загрузка user_name в JSON, срабатывание новых формулировок «что я говорил», «о чем мы говорили», «напомни что я спрашивал».",
+    "accept": [
+      "pytest tests/test_dialogue_memory.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-typo-fuzzy-tests",
+    "title": "Тесты русского слоя: опечатки и нечёткий поиск",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты в tests/test_ru_bridge.py: нормализация опечаток «скока» -> «сколько», «превет» -> «привет», «пожалуста» -> «пожалуйста» в module_knowledge._norm_q; нечёткий поиск find_topic для опечатанного слова с одной-двумя ошибками.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-eval-categories-tests",
+    "title": "Тесты ru_eval: категории и сохранение разреза",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты в tests/test_ru_eval.py для _category(): сравнение, причина, расчёт, как, определение; проверить, что разрез по категориям выводится и не ломает основной проход ru_eval.",
+    "accept": [
+      "pytest tests/test_ru_eval.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "graph-edge-typing",
+    "title": "Граф знаний: типизация связей",
+    "priority": "P2",
+    "area": "knowledge_graph",
+    "spec": "Провести типизацию связей графа знаний: выровнять типы рёбер, добавить проверки на допустимые типы и не ломать существующие форматы сохранения/загрузки. Изменения делать аккуратно, с тестами графа и причинности.",
+    "accept": [
+      "pytest tests/test_concept_graph.py tests/test_causality.py -q проходит",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
   }
 ]
