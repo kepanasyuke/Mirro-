@@ -1908,5 +1908,1118 @@
     ],
     "status": "todo",
     "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-7",
+    "title": "Русские описания: партия 7",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: ox, ale, arc, arm, asp. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-8",
+    "title": "Русские описания: партия 8",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: ass, awl, awn, bat, bog. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-9",
+    "title": "Русские описания: партия 9",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: bow, box, bun, buy, can. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-10",
+    "title": "Русские описания: партия 10",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: caw, cod, coo, cow, cup. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-11",
+    "title": "Русские описания: партия 11",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: cur, cut, den, doe, dun. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-12",
+    "title": "Русские описания: партия 12",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: dye, ear, ebb, ell, elm. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-13",
+    "title": "Русские описания: партия 13",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: eve, ewe, fee, fen, fob. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-14",
+    "title": "Русские описания: партия 14",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: gig, gum, hem, hen, hew. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-15",
+    "title": "Русские описания: партия 15",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: hit, hob, hoe, hoy, hub. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-16",
+    "title": "Русские описания: партия 16",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: jet, jug, key, kid, lip. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-17",
+    "title": "Русские описания: партия 17",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: mew, mud, mug, nap, net. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-18",
+    "title": "Русские описания: партия 18",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: nib, nun, owe, peg, pen. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-19",
+    "title": "Русские описания: партия 19",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: pin, pip, pry, ram, rat. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-20",
+    "title": "Русские описания: партия 20",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: red, rep, rib, rod, rue. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-21",
+    "title": "Русские описания: партия 21",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: rug, sap, sob, son, sow. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-coverage-batch-22",
+    "title": "Русские описания: партия 22",
+    "priority": "P2",
+    "area": "ru_descriptions",
+    "spec": "В algos/ru_descriptions.py в последнем блоке RU_TEXT.update добавь русские описания для ключей: sty, tar, teg, tom, top. Смысл бери из соответствующих записей _EN_KB; каждое описание 1-2 предложения на русском, ключи должны точно совпадать.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py tests/test_gap_descriptions.py -q проходит",
+      "RU_TEXT содержит все темы партии"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-19",
+    "title": "Простые слова: книга, парта, класс, задание, вопрос",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: книга, парта, класс, задание, вопрос. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое книга -> книга"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-20",
+    "title": "Простые слова: ответ, пример, задача, правило, буква",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: ответ, пример, задача, правило, буква. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое ответ -> ответ"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-21",
+    "title": "Простые слова: предложение, рассказ, стих, песня, музыка",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: предложение, рассказ, стих, песня, музыка. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое предложение -> предложение"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-22",
+    "title": "Простые слова: танец, игрушка, мяч, самокат, теплоход",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: танец, игрушка, мяч, самокат, теплоход. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое танец -> танец"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-23",
+    "title": "Простые слова: аэропорт, покупка, бумажник, карта, копейка",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: аэропорт, покупка, бумажник, карта, копейка. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое аэропорт -> аэропорт"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-24",
+    "title": "Простые слова: банк, профессия, здоровье, болезнь, кашель",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: банк, профессия, здоровье, болезнь, кашель. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое банк -> банк"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-25",
+    "title": "Простые слова: спорт, футбол, победа, счёт, форма",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: спорт, футбол, победа, счёт, форма. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое спорт -> спорт"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-26",
+    "title": "Простые слова: зарядка, завтрак, обед, ужин, полдник",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: зарядка, завтрак, обед, ужин, полдник. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое зарядка -> зарядка"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-27",
+    "title": "Простые слова: блюдо, макароны, кисель, посуда, сковорода",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: блюдо, макароны, кисель, посуда, сковорода. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое блюдо -> блюдо"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-28",
+    "title": "Простые слова: чайник, полотенце, ванна, душ, умывальник",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: чайник, полотенце, ванна, душ, умывальник. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое чайник -> чайник"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-29",
+    "title": "Простые слова: мыло, шампунь, расчёска, шарф, носок",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: мыло, шампунь, расчёска, шарф, носок. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое мыло -> мыло"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-core-words-30",
+    "title": "Простые слова: туфли, морж, тюлень, кит, акула",
+    "priority": "P2",
+    "area": "ru_core",
+    "spec": "В algos/ru_core_words.py в словарь RU_CORE добавь пять слов: туфли, морж, тюлень, кит, акула. Для каждого дай краткое понятное русское определение в стиле уже имеющихся записей; не дублируй существующие ключи.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит",
+      "что такое туфли -> туфли"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-knowledge-quality-tidy",
+    "title": "Тесты: tidy_base и качество знаний",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить в tests/test_knowledge_quality.py тесты tidy_base: пустые строки, битые записи, мусорные записи, точные дубли, дубли вопросов с разными ответами, режим apply с бэкапом. Не удалять старые тесты.",
+    "accept": [
+      "pytest tests/test_knowledge_quality.py tests/test_knowledge_cleanup.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-knowledge-cleanup-junk",
+    "title": "Тесты: отсев мусорных записей базы",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты на _tidy_record_ok и _kq_fact_key: слишком короткие ответы, служебные заглушки, стоп-слова вопросов, разные падежи/пунктуация.",
+    "accept": [
+      "pytest tests/test_knowledge_cleanup.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-ru-bridge-core-words",
+    "title": "Тесты: словарь RU_CORE и точные совпадения",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Расширить tests/test_ru_bridge.py: непустые русские определения RU_CORE, точное совпадение важнее стема, обработка ё/е и регистра, ответ по-русски.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-units-conversions",
+    "title": "Тесты: единицы длины, массы, объёма и температуры",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить в tests/test_skills.py тесты try_units для длины/массы/объёма/температур: десятичная запятая, неявная единица, несовместимые единицы возвращают None, границы 0/100/212 °C/°F.",
+    "accept": [
+      "pytest tests/test_skills.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-datetime-variants",
+    "title": "Тесты: дата, время, месяц и Новый год",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить в tests/test_skills_calc_date.py тесты try_date: именительный падеж месяца, «который час»/«сколько времени» формат Сейчас HH:MM., дни до Нового года, сдвиги завтра/вчера, посторонние вопросы возвращают None.",
+    "accept": [
+      "pytest tests/test_skills_calc_date.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-dialogue-memory-persistence",
+    "title": "Тесты: сохранение и загрузка памяти диалога",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить в tests/test_dialogue_memory.py тесты на атомарное сохранение/загрузку JSON, user_name, лимиты topics/context, перенос вытесненных реплик в pending, битый файл не роняет загрузку.",
+    "accept": [
+      "pytest tests/test_dialogue_memory.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-dialogue-memory-pending",
+    "title": "Тесты: резюме и вытеснение реплик памяти",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты DialogueMemory на переполнение context, накопление pending и формирование summary после порога; проверить, что старые темы не теряются.",
+    "accept": [
+      "pytest tests/test_dialogue_memory.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-causality-fallback",
+    "title": "Тесты: причинный фолбэк try_why_causality",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты на try_why_causality: срабатывает только для вопроса «почему», берёт русскую причину из causality.for_concept и не ломает курируемые причины.",
+    "accept": [
+      "pytest tests/test_causality.py tests/test_core_helpers.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-dev-executor-provider-status",
+    "title": "Тесты: проверка провайдеров в dev_executor",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить в tests/test_dev_executor.py тесты статуса провайдеров: при local=False и без ключей исполнитель не тратит попытку и пишет «ждёт ключа»; при доступном local задача берётся.",
+    "accept": [
+      "pytest tests/test_dev_executor.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-night-worker-cutoff",
+    "title": "Тесты: cutoff и stop-флаг ночного воркера",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты для ближайшего cutoff 07:10, остановки по tools/night_worker.stop, инкремента attempts и перевода в needs_review после 4 попыток (на временных файлах).",
+    "accept": [
+      "pytest tests/test_dev_executor.py tests/test_night_audit.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-backup-retention",
+    "title": "Тесты: ретенция бэкапов",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тест ретенции backups/backup_*.mirro.enc на временной папке: сохраняются 5 самых свежих, более старые удаляются, файлы вне backups не затрагиваются.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-ru-eval-golden",
+    "title": "Тесты: целостность эталонного набора ru_eval",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить в tests/test_ru_eval.py проверки: все кейсы — кортежи из трёх элементов, 165 уникальных запросов, непустые ожидаемые темы, отсутствие дублей.",
+    "accept": [
+      "pytest tests/test_ru_eval.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "tests-module-knowledge-lookup",
+    "title": "Тесты: поиск по FunctionKnowledge",
+    "priority": "P3",
+    "area": "tests",
+    "spec": "Добавить тесты для algos/module_knowledge.py: поиск по имени функции и русскому описанию, регистр/пунктуация, неизвестный запрос не находит ложный ответ.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-health-metrics-cache",
+    "title": "Рефакторинг: кэш health-метрик в отдельный helper",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Вынести кэширование тяжёлых метрик /health в небольшую функцию/модуль с TTL, покрыть тестом: повторный запрос не пересчитывает граф, TTL истекает, ошибка не роняет health.",
+    "accept": [
+      "pytest tests/test_core_helpers.py -q проходит",
+      "/health отвечает 200"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-units-dispatch",
+    "title": "Рефакторинг: единый разбор единиц в units.py",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Упростить _parse_pair/try_units и _temp_conv без изменения поведения: один return на функцию, общие константы, читаемые ветки; добавить тесты граничных случаев.",
+    "accept": [
+      "pytest tests/test_skills.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-dialogue-memory-io",
+    "title": "Рефакторинг: атомарный JSON-I/O памяти диалога",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Вынести атомарную запись JSON в общий helper в dialogue_memory.py, использовать в save(), добавить тест на отсутствие .tmp после успешной записи и на ошибку записи.",
+    "accept": [
+      "pytest tests/test_dialogue_memory.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-ru-bridge-cache",
+    "title": "Рефакторинг: кэш стемов и индексов ru_bridge",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Упростить кэширование _topic_stems/_TEXT_KEYS, убедиться в отсутствии устаревших данных при изменении словарей, покрыть тестом.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-ru-eval-report",
+    "title": "Рефакторинг: сборка отчёта ru_eval",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Выделить из main() функции сбора результатов и печати отчёта ru_eval.py, сохранить CLI-вывод и --json, добавить тест на формат отчёта.",
+    "accept": [
+      "pytest tests/test_ru_eval.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-night-status-runner",
+    "title": "Рефакторинг: шаги night_status в функции",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Разбить night_status.py на небольшие функции (запуск команды, сбор метрик, запись блока), не меняя формат NIGHT-RUN-REPORT.md; добавить тест.",
+    "accept": [
+      "pytest tests/test_night_status.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-knowledge-quality-cli",
+    "title": "Рефакторинг: CLI knowledge_quality",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Вынести аргументы и печать knowledge_quality.py в отдельные функции, сохранить коды выхода и режимы --tidy/--apply/--json/--save; тесты.",
+    "accept": [
+      "pytest tests/test_knowledge_quality.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "refactor-dev-executor-prompt",
+    "title": "Рефакторинг: сборка контекста и промпта исполнителя",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Вынести make_prompt и выбор контекста в чистые функции с тестами на --small и обычный режим, не меняя формат ответа провайдера.",
+    "accept": [
+      "pytest tests/test_dev_executor.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dedupe-code-group-one",
+    "title": "Техдолг: разобрать группу дублей кода",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Взять одну группу из отчёта tools/check_duplicates.py, вынести общий helper или удалить копию без изменения поведения; baseline новых дублей не растёт.",
+    "accept": [
+      "python tools/check_duplicates.py: новых дублей нет",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "single-return-small-files",
+    "title": "Техдолг: один return в небольших файлах",
+    "priority": "P3",
+    "area": "debt",
+    "spec": "Пройти отчёт tools/check_single_return.py и убрать нарушения в 1-2 небольших файлах вне knowledge_graph.py, не меняя поведения; baseline не растёт.",
+    "accept": [
+      "python tools/check_single_return.py: новых нарушений нет",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "units-area-conversion",
+    "title": "Единицы: площадь (м², см², км², га, сотка)",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить в algos/skills/units.py группу area: квадратные метр/сантиметр/километр, гектар, сотка; падежные формы и тесты. Проверка: 1 гектар в сотках -> 100 соток.",
+    "accept": [
+      "pytest tests/test_skills.py -q проходит",
+      "1 гектар в сотках -> 100 соток"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "units-speed-conversion",
+    "title": "Единицы: скорость (км/ч, м/с, мили/ч)",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить группу speed: км/ч, м/с, мили/ч; корректные формы и тесты. Проверка: 36 км/ч в м/с -> 10 м/с.",
+    "accept": [
+      "pytest tests/test_skills.py -q проходит",
+      "36 км/ч в м/с -> 10 м/с"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "units-pressure-conversion",
+    "title": "Единицы: давление (атм, кПа, мм рт. ст.)",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить группу pressure: атмосфера, килопаскаль, миллиметр ртутного столба; тесты. Проверка: 1 атм в кПа -> 101.325 кПа.",
+    "accept": [
+      "pytest tests/test_skills.py -q проходит",
+      "1 атм в кПа -> 101.325 кПа"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "datetime-days-until-date",
+    "title": "Дата: сколько дней до указанной даты",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Научить datetime_skill отвечать на «сколько дней до 1 января» и «сколько дней до 8 марта» для текущего года (если дата прошла — до следующего), с тестами.",
+    "accept": [
+      "pytest tests/test_skills_calc_date.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "calculator-discount",
+    "title": "Калькулятор: скидка и цена со скидкой",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить в calculator команды «скидка 20% от 1500» и «цена 1500 со скидкой 20%» с точным ответом и тестами; не ломать существующие операции.",
+    "accept": [
+      "pytest tests/test_skills.py tests/test_skills_calc_date.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "calculator-percent-increase",
+    "title": "Калькулятор: на сколько процентов больше/меньше",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить расчёт «на сколько процентов 120 больше 100» и «на сколько процентов 80 меньше 100» с округлением и тестами.",
+    "accept": [
+      "pytest tests/test_skills.py tests/test_skills_calc_date.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialogue-memory-last-topic",
+    "title": "Память диалога: вопрос «о чём говорили последний раз»",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить триггер и ответ на «о чём мы говорили последний раз»/«какая была последняя тема» через dm.last_topic() с вежливым ответом при пустой памяти; тесты.",
+    "accept": [
+      "pytest tests/test_dialogue_memory.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "dialogue-memory-forget-command",
+    "title": "Память диалога: команда «забудь наш разговор»",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить команду сброса памяти диалога по фразе «забудь наш разговор»/«очисти память»: очищать topics/context/summary/pending и сохранять пустое состояние; тесты.",
+    "accept": [
+      "pytest tests/test_dialogue_memory.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-bridge-synonym-pairs",
+    "title": "Русский слой: 20 новых синонимов-алиасов",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Расширить RU_KEYS в algos/ru_bridge.py двадцатью проверенными русскими синонимами существующих тем; все ключи должны ссылаться на существующие темы _EN_KB; добавить тесты find_topic.",
+    "accept": [
+      "pytest tests/test_ru_bridge.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ru-eval-category-json",
+    "title": "ru_eval: категории в JSON-отчёте",
+    "priority": "P2",
+    "area": "features",
+    "spec": "Добавить в --json отчёт поле с количеством вопросов и прошедших по категориям (сравнение/причина/расчёт/как/определение), не ломая прежний список строк; тест.",
+    "accept": [
+      "pytest tests/test_ru_eval.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "backup-restore-check",
+    "title": "Инфраструктура: проверка последнего бэкапа",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Добавить скрипт/функцию проверки последнего backups/backup_*.mirro.enc: файл существует, не пустой, возраст/размер выводятся в отчёт; не пытаться расшифровать без ключа.",
+    "accept": [
+      "pytest tests -q проходит",
+      "скрипт выводит статус последнего бэкапа"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "night-worker-stop-test",
+    "title": "Инфраструктура: тест штатной остановки воркера",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Добавить тест сценария: при наличии tools/night_worker.stop воркер завершает текущую итерацию, не берёт новые задачи и пишет в лог «стоп: время ...». Использовать временный путь/подмену.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "night-worker-env-config",
+    "title": "Инфраструктура: настройки воркера через окружение",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Вынести COOLDOWN_MIN, RAM_MIN_MB, CUTOFF и путь к логу/бэклогу ночного воркера в переменные окружения с прежними значениями по умолчанию; тесты конфигурации.",
+    "accept": [
+      "pytest tests/test_dev_executor.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "logs-rotate-dry-run",
+    "title": "Инфраструктура: --dry-run для rotate_logs.py",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Добавить в tools/rotate_logs.py флаг --dry-run: показывает, какие файлы были бы повернуты/удалены, ничего не меняя; тест на временной папке.",
+    "accept": [
+      "pytest tests/test_rotate_logs.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "health-slow-log",
+    "title": "Инфраструктура: лог медленных /health",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Логировать запросы /health дольше 1 секунды (без спама: не чаще раза в минуту) с длительностью и причиной; добавить тест/смоук.",
+    "accept": [
+      "pytest tests -q проходит",
+      "/health отвечает 200"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "runtime-files-gitignore-audit",
+    "title": "Инфраструктура: аудит runtime-файлов",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Проверить, что runtime-файлы (core/stats.json, models/model_state.json, tools/pairs_pool.json, tools/pairs_rejected.json, CODE-CHECKUP.md) не попадают в коммиты; при необходимости обновить .gitignore/инструкции и добавить проверку в тесты.",
+    "accept": [
+      "git status не показывает изменённые runtime-файлы после запуска сервера",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "night-report-week-summary",
+    "title": "Инфраструктура: недельная сводка NIGHT-RUN-REPORT",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Добавить в night_status.py/отдельный скрипт команду вывода последних 7 блоков проверки NIGHT-RUN-REPORT.md в коротком виде; тест на временном отчёте.",
+    "accept": [
+      "pytest tests/test_night_status.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "server-start-script",
+    "title": "Инфраструктура: скрипт запуска Mirro + Ollama",
+    "priority": "P2",
+    "area": "infra",
+    "spec": "Добавить scripts/start_mirro.ps1 или .py: поднять Ollama, дождаться порта 11434, запустить core/mirro_core.py с логами, проверить /health=200 и вывести PID; не убивать чужие процессы.",
+    "accept": [
+      "скрипт запускает сервисы и проверяет /health=200"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "causality-markers-more",
+    "title": "Причинность: больше русских маркеров",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Расширить списки причинных маркеров в algos/causality.py/связанных модулях формулировками «из-за», «благодаря», «вследствие», «по причине»; тесты на извлечение причины.",
+    "accept": [
+      "pytest tests/test_causality.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "causality-question-forms",
+    "title": "Причинность: вопросы «зачем» и «с какой целью»",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Научить причинный разбор отвечать на «зачем нужен X» и «с какой целью используют X» через существующие описания/причины; тесты и отсутствие выдумок.",
+    "accept": [
+      "pytest tests/test_causality.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "why-fallback-guards",
+    "title": "Причинность: защита why-фолбэка",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Добавить проверки, что try_why_causality не срабатывает на вопросы без «почему», не падает при пустом concept и не перекрывает курируемые _WHY_REASONS; тесты.",
+    "accept": [
+      "pytest tests/test_causality.py tests/test_core_helpers.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "graph-edge-types-report",
+    "title": "Граф: отчёт по типам связей",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Добавить функцию/скрипт подсчёта связей по типам в knowledge_graph и сохранение отчёта в logs; тест на маленьком графе.",
+    "accept": [
+      "pytest tests/test_concept_graph.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "graph-neighbors-depth-limit",
+    "title": "Граф: защита neighbors от глубоких циклов",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Ограничить глубину и защитить обход соседей от циклов/дублей, не меняя результаты на глубине 1; тесты на циклическом графе.",
+    "accept": [
+      "pytest tests/test_concept_graph.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "concept-compare-russian",
+    "title": "Сравнение понятий: больше русских формулировок",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Расширить распознавание сравнения («чем X отличается от Y», «в чём разница между X и Y», «сравни X и Y»), добавить тесты на русские запросы.",
+    "accept": [
+      "pytest tests/test_concept_graph.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "two-hop-path-tests",
+    "title": "Тесты: двухшаговые пути и fallback",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Добавить тесты two-hop: путь через промежуточное понятие, отсутствие пути, пустой вопрос и запрос без темы не дают ложного ответа.",
+    "accept": [
+      "pytest tests/test_two_hop.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "causality-empty-concept",
+    "title": "Причинность: пустой concept и пустые pieces",
+    "priority": "P2",
+    "area": "reasoning",
+    "spec": "Добавить тесты устойчивости causality.for_concept и try_why_causality при None/пустом concept, пустом списке причин и некорректном вводе.",
+    "accept": [
+      "pytest tests/test_causality.py -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ui-chat-health-status",
+    "title": "UI: исправить статус «сервер не запущен»",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Проверить и исправить health-check чата: корректный таймаут/повтор, обновление статуса после восстановления сервера, отсутствие ложного «не запущен» при медленном /health; ручная проверка в браузере.",
+    "accept": [
+      "статус показывает онлайн при /health=200",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ui-error-message-friendly",
+    "title": "UI: понятные сообщения об ошибках",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Заменить технические ошибки в чате на понятные пользователю сообщения (сервер недоступен, пустой ответ, таймаут), добавив подсказку повторить позже; не ломать логи.",
+    "accept": [
+      "ручная проверка основных ошибок",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "api-export-chat-json",
+    "title": "API/экспорт: выгрузка истории чата в JSON",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить скрипт/endpoint экспорта истории диалога в JSON с полями user/assistant/time, без изменения существующих запросов; тест на временном файле.",
+    "accept": [
+      "pytest tests -q проходит",
+      "экспортированный JSON валиден"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "api-query-timeout-config",
+    "title": "API: настраиваемый таймаут запросов",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить переменную окружения для таймаута тяжёлых запросов (с безопасным значением по умолчанию), покрыть тестом и описать в README; не менять текущее поведение по умолчанию.",
+    "accept": [
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "docs-skills-guide",
+    "title": "Документация: руководство по навыкам",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить docs/SKILLS.md с примерами навыков calculate/units/datetime/dialogue и правилами добавления нового навыка; ссылки из README.",
+    "accept": [
+      "docs/SKILLS.md существует",
+      "примеры соответствуют текущим ответам"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "docs-backlog-workflow",
+    "title": "Документация: процесс dev_backlog и ночного воркера",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить docs/BACKLOG.md: формат задач, поля status/attempts/accept, запуск night_worker, stop-флаг, cutoff 07:10 и правила ручного закрытия.",
+    "accept": [
+      "docs/BACKLOG.md существует"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "docs-ru-bridge-architecture",
+    "title": "Документация: архитектура русского моста",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить docs/RU_BRIDGE.md: порядок RU_CORE → RU_TEXT → _EN_KB/RU_KEYS, fuzzy-поиск, типичные ошибки и тесты.",
+    "accept": [
+      "docs/RU_BRIDGE.md существует"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "docs-health-monitoring",
+    "title": "Документация: мониторинг /health и логов",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить docs/HEALTH.md: что проверяет /health, TTL-кэш тяжёлых метрик, какие логи смотреть при зависании и как перезапускать сервер.",
+    "accept": [
+      "docs/HEALTH.md существует"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ui-mobile-theme",
+    "title": "UI: адаптивная тёмная тема на узких экранах",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Поправить CSS чата на ширине до 480px: сайдбар не перекрывает сообщения, поле ввода остаётся видимым, кнопки не обрезаются; проверить в браузере.",
+    "accept": [
+      "ручная проверка на 360px и 480px",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "ui-clear-dialog-button",
+    "title": "UI: кнопка очистки истории диалога",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить кнопку/действие очистки текущего диалога с подтверждением; не удалять базу знаний и память других чатов; проверить в UI.",
+    "accept": [
+      "ручная проверка кнопки",
+      "pytest tests -q проходит"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "api-health-fields",
+    "title": "API: расширенные поля /health",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить в /health безопасные поля version/uptime/provider_local без раскрытия ключей; сохранить код 200 и совместимость с фронтендом; тест.",
+    "accept": [
+      "pytest tests -q проходит",
+      "/health возвращает version и uptime"
+    ],
+    "status": "todo",
+    "source": "user"
+  },
+  {
+    "id": "docs-release-notes",
+    "title": "Документация: CHANGELOG за 25-26.12",
+    "priority": "P3",
+    "area": "docs",
+    "spec": "Добавить CHANGELOG.md с краткой сводкой ключевых изменений 25-26 декабря 2026 (навыки, база знаний, ru_eval, ночной воркер), сверить с git log.",
+    "accept": [
+      "CHANGELOG.md существует",
+      "записи соответствуют git log"
+    ],
+    "status": "todo",
+    "source": "user"
   }
 ]
